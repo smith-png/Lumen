@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.icons.Ph
 import android.Manifest
 import android.app.Activity
 import android.content.ComponentName
@@ -44,17 +45,6 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.MusicNote
-import androidx.compose.material.icons.outlined.VideoLibrary
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -78,6 +68,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -149,6 +140,7 @@ fun LumenAppScreen(
     val isExpandedTwoPane = windowSizeClass.widthSizeClass == WindowWidthSizeClass.Expanded
 
     var showSortSheet by remember { mutableStateOf(false) }
+    var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     var splashDismissed by remember { mutableStateOf(false) }
     val animationsEnabled = remember(context) { areSystemAnimationsEnabled(context) }
 
@@ -428,6 +420,7 @@ fun LumenAppScreen(
                                         onRequestFullPermissions = { permissionLauncher.launch(requiredPermissions) },
                                         onOpenSortSheet = { showSortSheet = true },
                                         miniPlayerBar = miniBarContent,
+                                        onOpenSettings = { settingsPage = SettingsPage.ROOT },
                                         viewModel = viewModel,
                                     )
                                 } else {
@@ -441,6 +434,7 @@ fun LumenAppScreen(
                                         onRequestFullPermissions = { permissionLauncher.launch(requiredPermissions) },
                                         onOpenSortSheet = { showSortSheet = true },
                                         miniPlayerBar = miniBarContent,
+                                        onOpenSettings = { settingsPage = SettingsPage.ROOT },
                                         viewModel = viewModel,
                                     )
                                 }
@@ -459,6 +453,11 @@ fun LumenAppScreen(
                 onSelectOrder = { order -> viewModel.setSortOrder(order) },
                 onDismiss = { showSortSheet = false },
             )
+        }
+
+        val page = settingsPage
+        if (page != null && fullScreenSession == null) {
+            SettingsScreen(page = page, onNavigate = { settingsPage = it })
         }
 
         AnimatedVisibility(
@@ -564,7 +563,7 @@ private fun BackgroundMiniPlayerBar(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            imageVector = if (isPlaying) Ph.PauseFill else Ph.PlayFill,
                             contentDescription = stringResource(
                                 if (isPlaying) R.string.player_cd_pause else R.string.player_cd_play,
                             ),
@@ -581,7 +580,7 @@ private fun BackgroundMiniPlayerBar(
                     modifier = Modifier.testTag("mini_player_next_button"),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.SkipNext,
+                        imageVector = Ph.SkipForwardFill,
                         contentDescription = stringResource(R.string.player_cd_next),
                         tint = MaterialTheme.colorScheme.onSurface,
                     )
@@ -593,7 +592,7 @@ private fun BackgroundMiniPlayerBar(
                 modifier = Modifier.testTag("mini_player_stop_button"),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Close,
+                    imageVector = Ph.X,
                     contentDescription = stringResource(R.string.mini_player_cd_stop),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -610,6 +609,7 @@ private fun PhoneAdaptiveShell(
     onRequestFullPermissions: () -> Unit,
     onOpenSortSheet: () -> Unit,
     miniPlayerBar: @Composable () -> Unit,
+    onOpenSettings: () -> Unit,
     viewModel: LumenViewModel,
 ) {
     Scaffold(
@@ -664,6 +664,7 @@ private fun PhoneAdaptiveShell(
             scrollStates = scrollStates,
             onRequestFullPermissions = onRequestFullPermissions,
             onOpenSortSheet = onOpenSortSheet,
+            onOpenSettings = onOpenSettings,
             viewModel = viewModel,
             modifier = Modifier
                 .fillMaxSize()
@@ -681,6 +682,7 @@ private fun TabletAdaptiveShell(
     onRequestFullPermissions: () -> Unit,
     onOpenSortSheet: () -> Unit,
     miniPlayerBar: @Composable () -> Unit,
+    onOpenSettings: () -> Unit,
     viewModel: LumenViewModel,
 ) {
     Row(
@@ -786,6 +788,7 @@ private fun TabletAdaptiveShell(
                 scrollStates = scrollStates,
                 onRequestFullPermissions = onRequestFullPermissions,
                 onOpenSortSheet = onOpenSortSheet,
+                onOpenSettings = onOpenSettings,
                 viewModel = viewModel,
                 modifier = Modifier
                     .weight(1f)
@@ -804,6 +807,7 @@ private fun LibraryMainBody(
     scrollStates: LibraryScrollStates,
     onRequestFullPermissions: () -> Unit,
     onOpenSortSheet: () -> Unit,
+    onOpenSettings: () -> Unit,
     viewModel: LumenViewModel,
     modifier: Modifier = Modifier,
 ) {
@@ -847,6 +851,8 @@ private fun LibraryMainBody(
             onOpenSortSheet = onOpenSortSheet,
             onToggleSortOrder = { viewModel.toggleSortOrder() },
             onRefresh = { viewModel.rescanLibrary() },
+            showBrandEmblem = !isTablet,
+            onOpenSettings = onOpenSettings,
         )
 
         if (uiState.permissionStatus == PermissionStatus.PARTIAL) {
@@ -923,9 +929,9 @@ private fun LibraryMainBody(
 }
 
 private fun tabIcon(tab: LibraryTab, selected: Boolean): ImageVector = when (tab) {
-    LibraryTab.VIDEOS -> if (selected) Icons.Rounded.VideoLibrary else Icons.Outlined.VideoLibrary
-    LibraryTab.MUSIC -> if (selected) Icons.Rounded.MusicNote else Icons.Outlined.MusicNote
-    LibraryTab.FOLDERS -> if (selected) Icons.Rounded.Folder else Icons.Outlined.Folder
+    LibraryTab.VIDEOS -> if (selected) Ph.FilmStripFill else Ph.FilmStrip
+    LibraryTab.MUSIC -> if (selected) Ph.MusicNoteFill else Ph.MusicNote
+    LibraryTab.FOLDERS -> if (selected) Ph.FolderFill else Ph.Folder
 }
 
 private fun tabLabelRes(tab: LibraryTab): Int = when (tab) {

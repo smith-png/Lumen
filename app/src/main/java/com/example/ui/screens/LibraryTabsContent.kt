@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.icons.Ph
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -36,10 +37,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
@@ -76,7 +73,6 @@ import com.example.ui.components.lumenSharedThumbnailBounds
 import com.example.ui.components.rememberLumenHaptics
 import com.example.ui.theme.LumenCharcoal
 import com.example.ui.theme.LumenCream
-import com.example.ui.theme.LumenMatteOrange
 import kotlinx.coroutines.launch
 
 @Composable
@@ -417,7 +413,7 @@ private fun FolderDetailSubheader(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = Icons.Rounded.Folder,
+                imageVector = Ph.Folder,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(22.dp),
@@ -565,7 +561,7 @@ private fun VideoMediaCard(
                         .padding(8.dp),
                     shape = RoundedCornerShape(4.dp),
                     color = LumenCharcoal.copy(alpha = 0.88f),
-                    border = BorderStroke(0.5.dp, LumenMatteOrange.copy(alpha = 0.6f)),
+                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
                 ) {
                     Text(
                         text = video.formattedResolution,
@@ -711,7 +707,7 @@ private fun CompactVideoRow(
             }
 
             Icon(
-                imageVector = Icons.Rounded.PlayArrow,
+                imageVector = Ph.PlayFill,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
@@ -860,7 +856,7 @@ private fun FolderMediaCard(
                 when {
                     previews.isEmpty() -> {
                         Icon(
-                            imageVector = Icons.Rounded.Folder,
+                            imageVector = Ph.Folder,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier
@@ -1021,7 +1017,7 @@ private fun ScrollToTopFab(
             modifier = Modifier.testTag("scroll_to_top_fab"),
         ) {
             Icon(
-                imageVector = Icons.Rounded.KeyboardArrowUp,
+                imageVector = Ph.CaretUp,
                 contentDescription = stringResource(R.string.cd_scroll_top),
             )
         }

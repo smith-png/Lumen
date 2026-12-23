@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.ui.icons.Ph
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.animation.AnimatedVisibilityScope
@@ -15,9 +16,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -173,8 +171,8 @@ fun MediaThumbnail(
         if (showFallback) {
             Icon(
                 imageVector = when (item) {
-                    is VideoItem -> Icons.Rounded.Movie
-                    is AudioItem -> Icons.Rounded.MusicNote
+                    is VideoItem -> Ph.FilmSlate
+                    is AudioItem -> Ph.MusicNote
                 },
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),

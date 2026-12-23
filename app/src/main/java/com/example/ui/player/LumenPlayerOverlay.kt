@@ -1,5 +1,6 @@
 package com.example.ui.player
 
+import com.example.ui.icons.Ph
 import android.app.Activity
 import android.content.ContentUris
 import android.content.Context
@@ -42,24 +43,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AspectRatio
-import androidx.compose.material.icons.rounded.AudioFile
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ClosedCaption
-import androidx.compose.material.icons.rounded.Forward10
-import androidx.compose.material.icons.rounded.Headphones
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Replay
-import androidx.compose.material.icons.rounded.Replay10
-import androidx.compose.material.icons.rounded.ScreenRotation
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -98,6 +81,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -906,7 +890,7 @@ fun LumenPlayerOverlay(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.LockOpen,
+                                        imageVector = Ph.LockOpen,
                                         contentDescription = stringResource(R.string.player_cd_unlock_controls),
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(18.dp),
@@ -1095,7 +1079,7 @@ fun LumenPlayerOverlay(
                             modifier = Modifier.testTag("resume_start_over_button"),
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Replay,
+                                imageVector = Ph.ArrowCounterClockwise,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(16.dp),
@@ -1357,7 +1341,7 @@ private fun PlayerTopBar(
             modifier = Modifier.testTag("player_minimize_button"),
         ) {
             Icon(
-                imageVector = Icons.Rounded.KeyboardArrowDown,
+                imageVector = Ph.CaretDown,
                 contentDescription = stringResource(R.string.player_cd_minimize),
                 tint = MaterialTheme.colorScheme.onSurface,
             )
@@ -1367,7 +1351,7 @@ private fun PlayerTopBar(
             modifier = Modifier.testTag("player_close_button"),
         ) {
             Icon(
-                imageVector = Icons.Rounded.Close,
+                imageVector = Ph.X,
                 contentDescription = stringResource(R.string.player_cd_close),
                 tint = MaterialTheme.colorScheme.onSurface,
             )
@@ -1423,7 +1407,7 @@ private fun PlayerTopBar(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Speed,
+                        imageVector = Ph.Gauge,
                         contentDescription = stringResource(R.string.player_cd_speed),
                         tint = if (kotlin.math.abs(playbackSpeed - 1.0f) > 0.02f) {
                             MaterialTheme.colorScheme.primary
@@ -1447,7 +1431,7 @@ private fun PlayerTopBar(
                     modifier = Modifier.testTag("player_background_audio_button"),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Headphones,
+                        imageVector = Ph.Headphones,
                         contentDescription = stringResource(R.string.player_cd_background_audio),
                         tint = if (backgroundAudioEnabled) {
                             MaterialTheme.colorScheme.primary
@@ -1462,7 +1446,7 @@ private fun PlayerTopBar(
                     modifier = Modifier.testTag("player_audio_tracks_button"),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.AudioFile,
+                        imageVector = Ph.FileAudio,
                         contentDescription = stringResource(R.string.player_cd_audio_tracks),
                         tint = MaterialTheme.colorScheme.onSurface,
                     )
@@ -1473,7 +1457,7 @@ private fun PlayerTopBar(
                     modifier = Modifier.testTag("player_subtitles_button"),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.ClosedCaption,
+                        imageVector = Ph.ClosedCaptioning,
                         contentDescription = stringResource(R.string.player_cd_subtitles),
                         tint = if (subtitlesActive) {
                             MaterialTheme.colorScheme.primary
@@ -1488,7 +1472,7 @@ private fun PlayerTopBar(
                     modifier = Modifier.testTag("player_aspect_button"),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.AspectRatio,
+                        imageVector = Ph.FrameCorners,
                         contentDescription = stringResource(R.string.player_cd_aspect),
                         tint = if (aspectMode != VideoAspectMode.FIT) {
                             MaterialTheme.colorScheme.primary
@@ -1503,7 +1487,7 @@ private fun PlayerTopBar(
                     modifier = Modifier.testTag("player_rotate_button"),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.ScreenRotation,
+                        imageVector = Ph.DeviceRotate,
                         contentDescription = stringResource(R.string.player_cd_rotate),
                         tint = MaterialTheme.colorScheme.onSurface,
                     )
@@ -1514,7 +1498,7 @@ private fun PlayerTopBar(
                     modifier = Modifier.testTag("player_lock_controls_button"),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Lock,
+                        imageVector = Ph.Lock,
                         contentDescription = stringResource(R.string.player_cd_lock_controls),
                         tint = MaterialTheme.colorScheme.onSurface,
                     )
@@ -1620,7 +1604,7 @@ private fun PlayerControlsFooter(
                 modifier = Modifier.testTag("player_previous_button"),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.SkipPrevious,
+                    imageVector = Ph.SkipBackFill,
                     contentDescription = stringResource(R.string.player_cd_previous),
                     tint = if (hasPrevious) {
                         MaterialTheme.colorScheme.onSurface
@@ -1642,11 +1626,14 @@ private fun PlayerControlsFooter(
                     .size(48.dp)
                     .testTag("player_replay_10_button"),
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Replay10,
-                    contentDescription = stringResource(R.string.player_cd_replay_10),
-                    modifier = Modifier.size(26.dp),
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Ph.ArrowCounterClockwise,
+                        contentDescription = stringResource(R.string.player_cd_replay_10),
+                        modifier = Modifier.size(30.dp),
+                    )
+                    Text(text = "10", fontSize = 8.sp, lineHeight = 8.sp)
+                }
             }
 
             Surface(
@@ -1665,7 +1652,7 @@ private fun PlayerControlsFooter(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        imageVector = if (isPlaying) Ph.PauseFill else Ph.PlayFill,
                         contentDescription = stringResource(
                             if (isPlaying) R.string.player_cd_pause else R.string.player_cd_play,
                         ),
@@ -1685,11 +1672,14 @@ private fun PlayerControlsFooter(
                     .size(48.dp)
                     .testTag("player_forward_10_button"),
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Forward10,
-                    contentDescription = stringResource(R.string.player_cd_forward_10),
-                    modifier = Modifier.size(26.dp),
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Ph.ArrowClockwise,
+                        contentDescription = stringResource(R.string.player_cd_forward_10),
+                        modifier = Modifier.size(30.dp),
+                    )
+                    Text(text = "10", fontSize = 8.sp, lineHeight = 8.sp)
+                }
             }
 
             IconButton(
@@ -1698,7 +1688,7 @@ private fun PlayerControlsFooter(
                 modifier = Modifier.testTag("player_next_button"),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.SkipNext,
+                    imageVector = Ph.SkipForwardFill,
                     contentDescription = stringResource(R.string.player_cd_next),
                     tint = if (hasNext) {
                         MaterialTheme.colorScheme.onSurface

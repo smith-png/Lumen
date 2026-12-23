@@ -1,5 +1,6 @@
 package com.example.ui.player
 
+import com.example.ui.icons.Ph
 import androidx.annotation.OptIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -20,14 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AudioFile
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ClosedCaption
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.FileOpen
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SubtitlesOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -371,7 +364,7 @@ fun AudioTrackSelectorSheet(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.AudioFile,
+                            imageVector = Ph.FileAudio,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -454,7 +447,7 @@ fun SubtitleSelectorSheet(
                     .testTag("load_external_srt_button"),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.FileOpen,
+                    imageVector = Ph.FileArrowUp,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                 )
@@ -473,7 +466,7 @@ fun SubtitleSelectorSheet(
                 subtitle = "",
                 selected = offSelected,
                 enabled = true,
-                leadingIcon = Icons.Rounded.SubtitlesOff,
+                leadingIcon = Ph.SubtitlesSlash,
                 onClick = {
                     haptics.tick()
                     onDisableSubtitles()
@@ -497,7 +490,7 @@ fun SubtitleSelectorSheet(
                         subtitle = track.subtitle,
                         selected = !subtitlesDisabled && track.isSelected,
                         enabled = track.isSupported,
-                        leadingIcon = Icons.Rounded.ClosedCaption,
+                        leadingIcon = Ph.ClosedCaptioning,
                         onClick = {
                             haptics.click()
                             onSelectSubtitle(track)
@@ -582,7 +575,7 @@ private fun TrackOptionRow(
             }
             if (selected) {
                 Icon(
-                    imageVector = Icons.Rounded.Check,
+                    imageVector = Ph.Check,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp),
@@ -626,7 +619,7 @@ fun UnsupportedFormatErrorCard(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Rounded.ErrorOutline,
+                            imageVector = Ph.WarningCircle,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(28.dp),
@@ -693,7 +686,7 @@ fun UnsupportedFormatErrorCard(
                                 .testTag("error_next_button"),
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.SkipNext,
+                                imageVector = Ph.SkipForwardFill,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp),
                             )

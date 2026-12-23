@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.ui.icons.Ph
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
@@ -31,15 +32,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.Sort
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -91,6 +83,8 @@ fun LibraryTopHeader(
     onToggleSortOrder: () -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
+    showBrandEmblem: Boolean = true,
+    onOpenSettings: () -> Unit = {},
 ) {
     val haptics = rememberLumenHaptics()
     val showFolderBack = activeTab == LibraryTab.FOLDERS && selectedFolder != null && !isTwoPaneTablet
@@ -139,7 +133,7 @@ fun LibraryTopHeader(
                                 modifier = Modifier.testTag("folder_back_button"),
                             ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    imageVector = Ph.ArrowLeft,
                                     contentDescription = stringResource(R.string.cd_back_to_folders),
                                     tint = MaterialTheme.colorScheme.onSurface,
                                 )
@@ -170,7 +164,8 @@ fun LibraryTopHeader(
                         ) {
                             LumenLogoLockup(
                                 emblemHeight = 22.dp,
-                                showWordmark = useFullWordmarkLockup,
+                                showWordmark = useFullWordmarkLockup || !showBrandEmblem,
+                                showEmblem = showBrandEmblem,
                                 contentDescription = stringResource(R.string.cd_lumen_logo),
                             )
                             if (itemSummaryLabel.isNotEmpty()) {
@@ -195,7 +190,7 @@ fun LibraryTopHeader(
                     modifier = Modifier.testTag("search_toggle_button"),
                 ) {
                     Icon(
-                        imageVector = if (isSearchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
+                        imageVector = if (isSearchExpanded) Ph.X else Ph.MagnifyingGlass,
                         contentDescription = stringResource(R.string.cd_search),
                         tint = if (isSearchExpanded || searchQuery.isNotEmpty()) {
                             MaterialTheme.colorScheme.primary
@@ -213,7 +208,7 @@ fun LibraryTopHeader(
                     modifier = Modifier.testTag("sort_button"),
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.Sort,
+                        imageVector = Ph.SortAscending,
                         contentDescription = stringResource(R.string.cd_sort),
                         tint = MaterialTheme.colorScheme.onSurface,
                     )
@@ -228,7 +223,7 @@ fun LibraryTopHeader(
                     modifier = Modifier.testTag("refresh_library_button"),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Refresh,
+                        imageVector = Ph.ArrowsClockwise,
                         contentDescription = stringResource(R.string.cd_refresh),
                         tint = if (isRefreshing) {
                             MaterialTheme.colorScheme.primary
@@ -238,6 +233,20 @@ fun LibraryTopHeader(
                         modifier = Modifier.graphicsLayer {
                             rotationZ = if (isRefreshing) refreshRotation else 0f
                         },
+                    )
+                }
+
+                IconButton(
+                    onClick = {
+                        haptics.tick()
+                        onOpenSettings()
+                    },
+                    modifier = Modifier.testTag("settings_button"),
+                ) {
+                    Icon(
+                        imageVector = Ph.GearSix,
+                        contentDescription = "Settings",
+                        tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }
@@ -304,7 +313,7 @@ private fun LibrarySearchBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = Icons.Rounded.Search,
+                imageVector = Ph.MagnifyingGlass,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(20.dp),
@@ -345,7 +354,7 @@ private fun LibrarySearchBar(
                     modifier = Modifier.testTag("clear_search_button"),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
+                        imageVector = Ph.X,
                         contentDescription = stringResource(R.string.cd_clear_search),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp),
@@ -414,9 +423,9 @@ private fun SortStatusStrip(
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = if (sortOrder == SortOrder.DESCENDING) {
-                        Icons.Rounded.ArrowDownward
+                        Ph.ArrowDown
                     } else {
-                        Icons.Rounded.ArrowUpward
+                        Ph.ArrowUp
                     },
                     contentDescription = stringResource(
                         if (sortOrder == SortOrder.DESCENDING) R.string.sort_order_desc else R.string.sort_order_asc,
@@ -469,7 +478,7 @@ fun SortBottomSheet(
                 OrderToggleChip(
                     label = stringResource(R.string.sort_order_desc),
                     selected = currentOrder == SortOrder.DESCENDING,
-                    icon = Icons.Rounded.ArrowDownward,
+                    icon = Ph.ArrowDown,
                     onClick = {
                         haptics.tick()
                         onSelectOrder(SortOrder.DESCENDING)
@@ -479,7 +488,7 @@ fun SortBottomSheet(
                 OrderToggleChip(
                     label = stringResource(R.string.sort_order_asc),
                     selected = currentOrder == SortOrder.ASCENDING,
-                    icon = Icons.Rounded.ArrowUpward,
+                    icon = Ph.ArrowUp,
                     onClick = {
                         haptics.tick()
                         onSelectOrder(SortOrder.ASCENDING)
@@ -532,7 +541,7 @@ fun SortBottomSheet(
                         )
                         if (isSelected) {
                             Icon(
-                                imageVector = Icons.Rounded.Check,
+                                imageVector = Ph.Check,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(20.dp),

@@ -85,7 +85,17 @@ fun LumenTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    val colorScheme = if (darkTheme) LumenDarkColorScheme else LumenLightColorScheme
+    val accent = AccentStore.current
+    val base = if (darkTheme) LumenDarkColorScheme else LumenLightColorScheme
+    val container = if (darkTheme) accent.containerDark else accent.containerLight
+    val colorScheme = base.copy(
+        primary = accent.color,
+        primaryContainer = container,
+        tertiary = accent.color,
+        tertiaryContainer = container,
+        surfaceTint = accent.color,
+        inversePrimary = accent.color,
+    )
 
     MaterialTheme(
         colorScheme = colorScheme,

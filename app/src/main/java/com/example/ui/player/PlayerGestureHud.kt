@@ -1,5 +1,6 @@
 package com.example.ui.player
 
+import com.example.ui.icons.Ph
 import android.app.Activity
 import android.content.Context
 import android.media.AudioManager
@@ -26,15 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeDown
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.BrightnessHigh
-import androidx.compose.material.icons.rounded.BrightnessLow
-import androidx.compose.material.icons.rounded.BrightnessMedium
-import androidx.compose.material.icons.rounded.Forward10
-import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -138,16 +130,16 @@ fun VerticalGestureCapsuleHud(
     ) {
         val icon = when (kind) {
             PlayerGestureKind.BRIGHTNESS -> when {
-                clamped < 0.3f -> Icons.Rounded.BrightnessLow
-                clamped < 0.7f -> Icons.Rounded.BrightnessMedium
-                else -> Icons.Rounded.BrightnessHigh
+                clamped < 0.3f -> Ph.SunDim
+                clamped < 0.7f -> Ph.Sun
+                else -> Ph.SunFill
             }
             PlayerGestureKind.VOLUME -> when {
-                percent == 0 -> Icons.AutoMirrored.Rounded.VolumeOff
-                clamped < 0.5f -> Icons.AutoMirrored.Rounded.VolumeDown
-                else -> Icons.AutoMirrored.Rounded.VolumeUp
+                percent == 0 -> Ph.SpeakerSlash
+                clamped < 0.5f -> Ph.SpeakerLow
+                else -> Ph.SpeakerHigh
             }
-            PlayerGestureKind.NONE -> Icons.Rounded.BrightnessMedium
+            PlayerGestureKind.NONE -> Ph.Sun
         }
 
         val label = when (kind) {
@@ -175,7 +167,7 @@ fun VerticalGestureCapsuleHud(
                     tint = if (percent == 0 && kind == PlayerGestureKind.VOLUME) {
                         com.example.ui.theme.CreamMutedInk
                     } else {
-                        com.example.ui.theme.LumenMatteOrange
+                        MaterialTheme.colorScheme.primary
                     },
                     modifier = Modifier.size(22.dp),
                 )
@@ -193,7 +185,7 @@ fun VerticalGestureCapsuleHud(
                             .fillMaxWidth()
                             .fillMaxHeight(fraction = animatedFill)
                             .clip(RoundedCornerShape(4.dp))
-                            .background(com.example.ui.theme.LumenMatteOrange),
+                            .background(MaterialTheme.colorScheme.primary),
                     )
                 }
 
@@ -221,7 +213,7 @@ fun DoubleTapSeekFeedback(
         Surface(
             shape = RoundedCornerShape(10.dp),
             color = com.example.ui.theme.LumenCharcoal.copy(alpha = 0.90f),
-            border = BorderStroke(1.dp, com.example.ui.theme.LumenMatteOrange.copy(alpha = 0.65f)),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
             modifier = Modifier.testTag("double_tap_seek_feedback"),
         ) {
             Row(
@@ -230,12 +222,12 @@ fun DoubleTapSeekFeedback(
             ) {
                 Icon(
                     imageVector = if (direction == DoubleTapSeekDirection.BACKWARD) {
-                        Icons.Rounded.Replay10
+                        Ph.ArrowCounterClockwise
                     } else {
-                        Icons.Rounded.Forward10
+                        Ph.ArrowClockwise
                     },
                     contentDescription = null,
-                    tint = com.example.ui.theme.LumenMatteOrange,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(24.dp),
                 )
                 Spacer(modifier = Modifier.width(6.dp))

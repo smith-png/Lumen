@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import com.example.ui.screens.LumenAppScreen
+import com.example.ui.theme.AccentStore
 import com.example.ui.theme.LumenTheme
 
 class MainActivity : ComponentActivity() {
@@ -26,5 +27,10 @@ class MainActivity : ComponentActivity() {
                 LumenAppScreen(windowSizeClass = windowSizeClass)
             }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) AccentStore.syncLauncherIcon(this)
     }
 }

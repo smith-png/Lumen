@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.ui.icons.Ph
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -24,15 +25,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.SearchOff
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -56,7 +48,6 @@ import com.example.R
 import com.example.model.LibraryTab
 import com.example.model.PermissionStatus
 import com.example.ui.theme.LumenCharcoal
-import com.example.ui.theme.LumenMatteOrange
 
 @Composable
 fun PermissionGateScreen(
@@ -95,9 +86,9 @@ fun PermissionGateScreen(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Rounded.LockOpen,
+                                imageVector = Ph.LockOpen,
                                 contentDescription = null,
-                                tint = LumenMatteOrange,
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(30.dp),
                             )
                         }
@@ -146,7 +137,7 @@ fun PermissionGateScreen(
                         horizontalArrangement = Arrangement.Center,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Shield,
+                            imageVector = Ph.ShieldCheck,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(16.dp),
@@ -198,7 +189,7 @@ fun PermissionGateScreen(
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Settings,
+                            imageVector = Ph.GearSix,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(18.dp),
@@ -370,31 +361,31 @@ fun LibraryEmptyState(
 
     when {
         isSearchEmpty -> {
-            icon = Icons.Rounded.SearchOff
+            icon = Ph.MagnifyingGlassMinus
             titleRes = R.string.empty_search_title
             subtitleRes = R.string.empty_search_subtitle
             actionLabelRes = R.string.action_clear_search
         }
         isFolderDetail -> {
-            icon = Icons.Rounded.FolderOpen
+            icon = Ph.FolderOpen
             titleRes = R.string.empty_folder_detail_title
             subtitleRes = R.string.empty_folder_detail_subtitle
             actionLabelRes = R.string.action_rescan
         }
         tab == LibraryTab.VIDEOS -> {
-            icon = Icons.Rounded.VideoLibrary
+            icon = Ph.FilmStrip
             titleRes = R.string.empty_videos_title
             subtitleRes = R.string.empty_videos_subtitle
             actionLabelRes = R.string.action_rescan
         }
         tab == LibraryTab.MUSIC -> {
-            icon = Icons.Rounded.MusicNote
+            icon = Ph.MusicNote
             titleRes = R.string.empty_music_title
             subtitleRes = R.string.empty_music_subtitle
             actionLabelRes = R.string.action_rescan
         }
         else -> {
-            icon = Icons.Rounded.FolderOpen
+            icon = Ph.FolderOpen
             titleRes = R.string.empty_folders_title
             subtitleRes = R.string.empty_folders_subtitle
             actionLabelRes = R.string.action_rescan
@@ -459,7 +450,7 @@ fun LibraryEmptyState(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             ) {
                 Icon(
-                    imageVector = if (isSearchEmpty) Icons.Rounded.SearchOff else Icons.Rounded.Refresh,
+                    imageVector = if (isSearchEmpty) Ph.MagnifyingGlassMinus else Ph.ArrowsClockwise,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp),

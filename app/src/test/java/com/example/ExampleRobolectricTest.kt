@@ -78,13 +78,13 @@ class ExampleRobolectricTest {
         val launcher = ContextCompat.getDrawable(context, R.mipmap.ic_launcher)
         val launcherRound = ContextCompat.getDrawable(context, R.mipmap.ic_launcher_round)
         val background = ContextCompat.getDrawable(context, R.drawable.ic_launcher_background)
-        val foreground = ContextCompat.getDrawable(context, R.drawable.ic_launcher_foreground)
+        val foreground = ContextCompat.getDrawable(context, R.drawable.ic_launcher_fg_orange)
         val monochrome = ContextCompat.getDrawable(context, R.drawable.ic_launcher_monochrome)
 
         assertTrue(launcher is AdaptiveIconDrawable)
         assertTrue(launcherRound is AdaptiveIconDrawable)
         assertTrue(background is VectorDrawable)
-        assertTrue(foreground is VectorDrawable)
+        assertTrue(foreground is android.graphics.drawable.BitmapDrawable)
         assertTrue(monochrome is VectorDrawable)
         assertNotNull((launcher as AdaptiveIconDrawable).monochrome)
     }
