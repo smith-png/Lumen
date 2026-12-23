@@ -1,0 +1,108 @@
+<resources>
+    <string name="app_name">Lumen</string>
+    <string name="tab_videos">Videos</string>
+    <string name="tab_music">Music</string>
+    <string name="tab_folders">Folders</string>
+
+    <string name="search_placeholder">Search videos, music, folders…</string>
+    <string name="cd_search">Search library</string>
+    <string name="cd_clear_search">Clear search</string>
+    <string name="cd_sort">Sort library</string>
+    <string name="cd_refresh">Rescan media library</string>
+    <string name="cd_back_to_folders">Back to folders</string>
+    <string name="cd_scroll_top">Scroll to top</string>
+    <string name="cd_lumen_logo">Lumen prism emblem</string>
+
+    <string name="sort_sheet_title">Sort By</string>
+    <string name="sort_date">Date Modified</string>
+    <string name="sort_name">Name</string>
+    <string name="sort_duration">Duration</string>
+    <string name="sort_size">File Size</string>
+    <string name="sort_order_asc">Ascending</string>
+    <string name="sort_order_desc">Descending</string>
+
+    <string name="loading_title">Scanning your library</string>
+    <string name="loading_subtitle">Indexing local videos, music, and folders offline…</string>
+
+    <string name="empty_videos_title">No videos found</string>
+    <string name="empty_videos_subtitle">Local video files stored on your device will appear here automatically.</string>
+    <string name="empty_music_title">No music found</string>
+    <string name="empty_music_subtitle">Local songs, albums, and audio files will appear here automatically.</string>
+    <string name="empty_folders_title">No media folders</string>
+    <string name="empty_folders_subtitle">Folders containing playable video or audio files will appear here.</string>
+    <string name="empty_folder_detail_title">This folder is empty</string>
+    <string name="empty_folder_detail_subtitle">No playable media files remain in this folder.</string>
+    <string name="empty_search_title">No matching media</string>
+    <string name="empty_search_subtitle">No files or folders match your current search query.</string>
+
+    <string name="action_rescan">Rescan Library</string>
+    <string name="action_clear_search">Clear Search</string>
+    <string name="action_grant_access">Grant Media Access</string>
+    <string name="action_open_settings">Open App Settings</string>
+    <string name="action_allow_full_access">Allow All</string>
+
+    <string name="permission_title">Access your local media</string>
+    <string name="permission_subtitle">Lumen reads videos, music, and folders directly from your device. Everything stays 100% offline with zero tracking or ads.</string>
+    <string name="permission_denied_title">Media access required</string>
+    <string name="permission_denied_subtitle">Permission to read local videos and music was denied. Grant access below or enable media permissions in System Settings.</string>
+    <string name="partial_access_notice">Showing selected media only. Grant full access to see your entire library.</string>
+
+    <string name="unknown_artist">Unknown Artist</string>
+    <string name="unknown_album">Unknown Album</string>
+    <string name="internal_storage">Device Storage</string>
+
+    <string name="player_now_playing">Now Playing</string>
+    <string name="player_cd_close">Close player</string>
+    <string name="player_cd_play">Play</string>
+    <string name="player_cd_pause">Pause</string>
+    <string name="player_cd_previous">Previous item</string>
+    <string name="player_cd_next">Next item</string>
+    <string name="player_cd_replay_10">Rewind 10 seconds</string>
+    <string name="player_cd_forward_10">Forward 10 seconds</string>
+    <string name="player_cd_rotate">Rotate screen</string>
+    <string name="player_cd_aspect">Cycle aspect ratio</string>
+    <string name="player_cd_speed">Playback speed</string>
+    <string name="player_cd_audio_tracks">Audio tracks</string>
+    <string name="player_cd_subtitles">Subtitles</string>
+
+    <string name="player_aspect_fit">Fit</string>
+    <string name="player_aspect_fill">Fill</string>
+    <string name="player_aspect_stretch">Stretch</string>
+    <string name="player_aspect_16_9">16:9</string>
+    <string name="player_aspect_4_3">4:3</string>
+
+    <string name="player_speed_title">Playback Speed</string>
+    <string name="player_speed_reset">Reset 1.0×</string>
+
+    <string name="player_audio_title">Audio Track</string>
+    <string name="player_audio_none">No selectable audio tracks found.</string>
+    <string name="player_subtitles_title">Subtitles</string>
+    <string name="player_subtitles_off">Off</string>
+    <string name="player_subtitles_none">No embedded subtitles found.</string>
+    <string name="player_load_srt">Load external .srt file</string>
+    <string name="player_srt_invalid">Please choose a valid .srt subtitle file.</string>
+    <string name="player_srt_loaded">Loaded subtitle: %1$s</string>
+
+    <string name="player_resumed_from">Resumed from %1$s</string>
+    <string name="player_start_over">Start Over</string>
+
+    <string name="player_error_generic">Unable to play this media file.</string>
+    <string name="player_error_unsupported_title">Unsupported Format</string>
+    <string name="player_error_unsupported_body">This device cannot decode the media container or codec (%1$s). Try another file or track.</string>
+    <string name="player_error_missing_title">File Unavailable</string>
+    <string name="player_error_missing_body">This file could not be opened. It may have been moved, renamed, or deleted.</string>
+    <string name="player_error_close">Back to Library</string>
+    <string name="player_error_next">Play Next</string>
+
+    <string name="player_brightness_label">Brightness</string>
+    <string name="player_volume_label">Volume</string>
+    <string name="player_cd_minimize">Minimize to background</string>
+    <string name="player_cd_lock_controls">Lock player controls</string>
+    <string name="player_cd_unlock_controls">Unlock player controls</string>
+    <string name="player_controls_locked">Controls locked</string>
+    <string name="player_background_audio_on">Background audio enabled</string>
+    <string name="player_background_audio_off">Background audio paused on exit</string>
+    <string name="player_cd_background_audio">Toggle background playback</string>
+    <string name="mini_player_cd_open">Open full-screen player</string>
+    <string name="mini_player_cd_stop">Stop playback</string>
+</resources>

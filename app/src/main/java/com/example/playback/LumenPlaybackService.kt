@@ -1,0 +1,110 @@
+package com.example.playback
+
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.Player
+import androidx.media3.common.util.BackgroundExecutor
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import com.example.MainActivity
+import java.util.concurrent.Executor
+
+@OptIn(UnstableApi::class)
+class LumenPlaybackService : MediaSessionService() {
+
+    private var mediaSession: MediaSession? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        configureBackgroundExecutor(this)
+
+        val trackSelector = DefaultTrackSelector(this)
+        val audioAttributes = AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+            .build()
+
+        val player = ExoPlayer.Builder(this)
+            .setTrackSelector(trackSelector)
+            .setAudioAttributes(audioAttributes, true)
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_LOCAL)
+            .build()
+
+        val launchIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val sessionActivityPendingIntent = PendingIntent.getActivity(
+            this,
+            0,
+            launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        mediaSession = MediaSession.Builder(this, player)
+            .setSessionActivity(sessionActivityPendingIntent)
+            .build()
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
+        return mediaSession
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val player = mediaSession?.player
+        if (player == null ||
+            !player.playWhenReady ||
+            player.mediaItemCount == 0 ||
+            player.playbackState == Player.STATE_ENDED
+        ) {
+            stopSelf()
+        }
+    }
+
+    override fun onDestroy() {
+        mediaSession?.run {
+            player.release()
+            release()
+            mediaSession = null
+        }
+        super.onDestroy()
+    }
+
+    internal companion object {
+        private const val CAR_CONNECTION_AUTHORITY = "androidx.car.app.connection"
+        private const val AUTO_OBSERVER_PREFIX = "androidx.media3.session.AndroidAutoConnectionStateObserver"
+
+        @Volatile
+        private var executorConfigured = false
+
+        fun configureBackgroundExecutor(context: Context) {
+            if (executorConfigured) return
+            synchronized(this) {
+                if (executorConfigured) return
+                val hasCarProvider = runCatching {
+                    context.packageManager.resolveContentProvider(CAR_CONNECTION_AUTHORITY, 0) != null
+                }.getOrDefault(false)
+
+                if (!hasCarProvider) {
+                    val defaultExecutor = BackgroundExecutor.get()
+                    BackgroundExecutor.set(
+                        Executor { command ->
+                            if (command.javaClass.name.startsWith(AUTO_OBSERVER_PREFIX)) {
+                                return@Executor
+                            }
+                            defaultExecutor.execute(command)
+                        },
+                    )
+                }
+                executorConfigured = true
+            }
+        }
+    }
+}

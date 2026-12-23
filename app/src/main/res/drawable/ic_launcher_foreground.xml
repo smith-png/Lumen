@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Flat matte Burnt Orange (#C8733F) geometric chamfered L emblem + inner right triangle -->
+    <path
+        android:fillColor="#C8733F"
+        android:pathData="M45 34 L45 64 L70 64 L79 74 L29 74 L29 47 Z" />
+    <path
+        android:fillColor="#C8733F"
+        android:pathData="M51 43 L68 59.5 L51 59.5 Z" />
+</vector>
