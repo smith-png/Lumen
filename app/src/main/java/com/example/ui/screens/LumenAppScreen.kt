@@ -525,6 +525,8 @@ fun LumenAppScreen(
 
         val shownPage = if (fullScreenSession == null) settingsPage else null
         var lastPage by remember { mutableStateOf(SettingsPage.ROOT) }
+        val screen = androidx.compose.ui.platform.LocalConfiguration.current
+        val twoPane = screen.screenWidthDp >= 840 && screen.screenHeightDp >= 480
         if (shownPage != null) lastPage = shownPage
         AnimatedVisibility(
             visible = shownPage != null,
@@ -540,6 +542,8 @@ fun LumenAppScreen(
                             fadeIn(tween(180, delayMillis = 90))) togetherWith fadeOut(tween(90))
                     },
                     label = "settings_transition",
+                    // Two panes: keep the screen still; only the detail pane animates.
+                    contentKey = { if (twoPane) SettingsPage.ROOT else it },
                 ) { page ->
                     SettingsScreen(
                         page = page,

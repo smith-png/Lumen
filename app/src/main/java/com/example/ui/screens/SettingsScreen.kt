@@ -1,5 +1,10 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.ColumnScope
 import kotlinx.coroutines.launch
@@ -137,7 +142,13 @@ fun SettingsScreen(page: SettingsPage, onNavigate: (SettingsPage?) -> Unit, onRe
                             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                 Column(Modifier.weight(0.4f)) { section(SettingsPage.ROOT) }
                                 Column(Modifier.weight(0.6f)) {
-                                    section(if (page == SettingsPage.ROOT) SettingsPage.APPEARANCE else page)
+                                    AnimatedContent(
+                                        targetState = if (page == SettingsPage.ROOT) SettingsPage.APPEARANCE else page,
+                                        transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(90)) },
+                                        label = "settings_detail",
+                                    ) { detail ->
+                                        Column(Modifier.fillMaxWidth()) { section(detail) }
+                                    }
                                 }
                             }
                         } else {

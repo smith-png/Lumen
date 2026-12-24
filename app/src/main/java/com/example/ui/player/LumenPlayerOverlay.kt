@@ -35,9 +35,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -90,6 +88,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.geometry.Offset
+import kotlin.math.abs
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -246,6 +249,7 @@ fun LumenPlayerOverlay(
     var activeGestureKind by remember { mutableStateOf(PlayerGestureKind.NONE) }
     var gestureFraction by remember { mutableFloatStateOf(0.5f) }
     var gestureReleaseNonce by remember { mutableIntStateOf(0) }
+    var isGestureDragging by remember { mutableStateOf(false) }
     var lastHapticStep by remember { mutableIntStateOf(-1) }
     var lastHapticEdge by remember { mutableIntStateOf(0) } // -1 min, +1 max, 0 middle
     var doubleTapDirection by remember { mutableStateOf(DoubleTapSeekDirection.NONE) }
@@ -555,8 +559,8 @@ fun LumenPlayerOverlay(
     }
 
     // Auto-dismiss gesture HUD after drag ends
-    LaunchedEffect(gestureReleaseNonce) {
-        if (gestureReleaseNonce > 0) {
+    LaunchedEffect(gestureReleaseNonce, isGestureDragging) {
+        if (gestureReleaseNonce > 0 && !isGestureDragging) {
             delay(750L)
             activeGestureKind = PlayerGestureKind.NONE
         }
@@ -721,32 +725,58 @@ fun LumenPlayerOverlay(
                                     },
                                 )
                             }
-                            .pointerInput(isControlsLocked, errorInfo, stageSize) {
-                                detectVerticalDragGestures(
-                                    onDragStart = { startOffset ->
-                                        if (isControlsLocked || errorInfo != null || isHoldingSpeed ||
-                                            !PlayerPrefs.swipeBrightnessVolume
-                                        ) {
-                                            return@detectVerticalDragGestures
-                                        }
-                                        val isBrightnessSide = startOffset.x < stageSize.width / 2f
-                                        activeGestureKind = if (isBrightnessSide) {
-                                            gestureFraction = systemController.readCurrentBrightnessFraction()
-                                            lastHapticStep = (gestureFraction * 12f).roundToInt()
-                                            PlayerGestureKind.BRIGHTNESS
-                                        } else {
-                                            gestureFraction = systemController.readCurrentVolumeFraction()
-                                            lastHapticStep = -1
-                                            PlayerGestureKind.VOLUME
-                                        }
-                                        lastHapticEdge = 0
-                                    },
-                                    onVerticalDrag = { change, dragAmount ->
-                                        if (isControlsLocked || activeGestureKind == PlayerGestureKind.NONE) {
-                                            return@detectVerticalDragGestures
-                                        }
+                            // One detector for all one-finger swipes: each swipe locks to one axis.
+                            .pointerInput(isControlsLocked, errorInfo, player, session.sessionId) {
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                    // Leave the screen edges to Android's own system-bar swipes.
+                                    val edge = 48.dp.toPx()
+                                    if (isControlsLocked || errorInfo != null ||
+                                        down.position.y < edge || down.position.y > size.height - edge
+                                    ) {
+                                        return@awaitEachGesture
+                                    }
+                                    var overSlop = Offset.Zero
+                                    val first = awaitTouchSlopOrCancellation(down.id) { change, over ->
                                         change.consume()
-                                        val dragSpanPx = (stageSize.height * 0.65f).coerceAtLeast(240f)
+                                        overSlop = over
+                                    } ?: return@awaitEachGesture
+                                    if (isHoldingSpeed) return@awaitEachGesture
+
+                                    if (PlayerPrefs.swipeSeek && player != null && abs(overSlop.x) > abs(overSlop.y)) {
+                                        var dragPx = overSlop.x
+                                        seekStartMs = player.currentPosition.coerceAtLeast(0L)
+                                        seekPreviewMs = swipeSeekTarget(seekStartMs, dragPx, size.width, durationMs)
+                                        val finished = drag(first.id) { change ->
+                                            dragPx += change.positionChange().x
+                                            change.consume()
+                                            seekPreviewMs = swipeSeekTarget(seekStartMs, dragPx, size.width, durationMs)
+                                        }
+                                        if (finished) {
+                                            seekPreviewMs?.let {
+                                                player.seekTo(it)
+                                                positionMs = it
+                                            }
+                                        }
+                                        seekPreviewMs = null
+                                        return@awaitEachGesture
+                                    }
+
+                                    if (!PlayerPrefs.swipeBrightnessVolume) return@awaitEachGesture
+                                    isGestureDragging = true
+                                    activeGestureKind = if (down.position.x < size.width / 2f) {
+                                        gestureFraction = systemController.readCurrentBrightnessFraction()
+                                        lastHapticStep = (gestureFraction * 12f).roundToInt()
+                                        PlayerGestureKind.BRIGHTNESS
+                                    } else {
+                                        gestureFraction = systemController.readCurrentVolumeFraction()
+                                        lastHapticStep = -1
+                                        PlayerGestureKind.VOLUME
+                                    }
+                                    lastHapticEdge = 0
+
+                                    fun applyDrag(dragAmount: Float) {
+                                        val dragSpanPx = (size.height * 0.65f).coerceAtLeast(240f)
                                         val nextFraction = (gestureFraction - (dragAmount / dragSpanPx)).coerceIn(0f, 1f)
                                         gestureFraction = nextFraction
 
@@ -786,45 +816,19 @@ fun LumenPlayerOverlay(
                                             }
                                             PlayerGestureKind.NONE -> Unit
                                         }
-                                    },
-                                    onDragEnd = {
-                                        gestureReleaseNonce++
-                                    },
-                                    onDragCancel = {
-                                        gestureReleaseNonce++
-                                    },
-                                )
-                            }
-                            .pointerInput(isControlsLocked, errorInfo, player, session.sessionId) {
-                                var dragPx = 0f
-                                detectHorizontalDragGestures(
-                                    onDragStart = {
-                                        dragPx = 0f
-                                        if (!isControlsLocked && errorInfo == null && !isHoldingSpeed &&
-                                            PlayerPrefs.swipeSeek && player != null
-                                        ) {
-                                            seekStartMs = player.currentPosition.coerceAtLeast(0L)
-                                            seekPreviewMs = seekStartMs
-                                        }
-                                    },
-                                    onHorizontalDrag = { change, amount ->
-                                        if (seekPreviewMs != null) {
+                                    }
+
+                                    try {
+                                        applyDrag(overSlop.y)
+                                        drag(first.id) { change ->
+                                            applyDrag(change.positionChange().y)
                                             change.consume()
-                                            dragPx += amount
-                                            seekPreviewMs = swipeSeekTarget(
-                                                seekStartMs, dragPx, size.width, durationMs,
-                                            )
                                         }
-                                    },
-                                    onDragEnd = {
-                                        seekPreviewMs?.let {
-                                            player?.seekTo(it)
-                                            positionMs = it
-                                        }
-                                        seekPreviewMs = null
-                                    },
-                                    onDragCancel = { seekPreviewMs = null },
-                                )
+                                    } finally {
+                                        isGestureDragging = false
+                                        gestureReleaseNonce++
+                                    }
+                                }
                             }
                             // Two fingers. Last in the chain, so it sees events first and the
                             // one-finger gestures above stand down.
