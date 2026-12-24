@@ -3,12 +3,13 @@ package com.example.playback
 import android.content.Context
 import android.os.Looper
 import androidx.annotation.OptIn
+import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ForwardingRenderer
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.audio.AudioSink
-import androidx.media3.exoplayer.audio.ForwardingAudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.text.TextOutput
 
 /** The default renderers, with the manual delays from [SyncDelays] applied. */
@@ -36,24 +37,16 @@ class SyncRenderersFactory(context: Context) : DefaultRenderersFactory(context) 
         }
     }
 
-    // Audio: audio is the playback clock, so shifting the reported time moves the
-    // picture against the sound.
+    // Audio: the delay is applied to the samples, not to the clock. Shifting the clock made
+    // the picture freeze after every seek. Passthrough (encoded) output is not delayed.
     override fun buildAudioSink(
         context: Context,
         enableFloatOutput: Boolean,
         enableAudioOutputPlaybackParams: Boolean,
-    ): AudioSink? {
-        val sink = super.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams)
-            ?: return null
-        return object : ForwardingAudioSink(sink) {
-            override fun getCurrentPositionUs(sourceEnded: Boolean): Long {
-                val position = super.getCurrentPositionUs(sourceEnded)
-                return if (position == AudioSink.CURRENT_POSITION_NOT_SET) {
-                    position
-                } else {
-                    position + SyncDelays.audioUs
-                }
-            }
-        }
-    }
+    ): AudioSink =
+        DefaultAudioSink.Builder(context)
+            .setEnableFloatOutput(enableFloatOutput)
+            .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+            .setAudioProcessors(arrayOf<AudioProcessor>(AudioDelayProcessor()))
+            .build()
 }

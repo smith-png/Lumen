@@ -102,6 +102,7 @@
     <string name="player_controls_locked">Controls locked</string>
     <string name="player_background_audio_on">Background audio enabled</string>
     <string name="player_background_audio_off">Background audio paused on exit</string>
+    <string name="player_audio_delay_active">Audio delay %1$s ms</string>
     <string name="player_cd_background_audio">Toggle background playback</string>
     <string name="mini_player_cd_open">Open full-screen player</string>
     <string name="mini_player_cd_stop">Stop playback</string>

@@ -285,6 +285,16 @@ fun LumenPlayerOverlay(
 
     LaunchedEffect(currentMediaItem.id) { syncMode = null }
 
+    // A saved audio delay is easy to forget, so say when a file has one.
+    LaunchedEffect(currentMediaItem.id) {
+        SyncDelays.load(context, currentMediaItem.id.toString())
+        val audioMs = SyncDelays.audioUs / 1_000L
+        if (audioMs != 0L) {
+            val signed = if (audioMs > 0L) "+$audioMs" else "−${-audioMs}"
+            statusBannerText = context.getString(R.string.player_audio_delay_active, signed)
+        }
+    }
+
     // A later subtitle delay needs lines that have already gone by, so after the last
     // tap, step back far enough for the player to read them again.
     LaunchedEffect(subtitleReloadTick) {
