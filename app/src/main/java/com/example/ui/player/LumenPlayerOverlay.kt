@@ -71,6 +71,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -284,6 +285,8 @@ fun LumenPlayerOverlay(
         onMinimize()
     }
 
+    val latestMinimize by rememberUpdatedState(handleMinimize)
+
     // Picture-in-picture: mark the video as eligible, and show only the picture while in it.
     var inPip by remember { mutableStateOf(false) }
     DisposableEffect(currentMediaItem.id) {
@@ -312,7 +315,7 @@ fun LumenPlayerOverlay(
                 showLockedHint = false
                 haptics.tick()
             }
-            backgroundAudioEnabled -> {
+            currentMediaItem is VideoItem || backgroundAudioEnabled -> {
                 haptics.tick()
                 handleMinimize()
             }
@@ -812,6 +815,23 @@ fun LumenPlayerOverlay(
                                             }
                                         }
                                         seekPreviewMs = null
+                                        return@awaitEachGesture
+                                    }
+
+                                    // Swipe down in the middle third shrinks to the mini player.
+                                    if (overSlop.y > abs(overSlop.x) &&
+                                        down.position.x > size.width / 3f &&
+                                        down.position.x < size.width * 2f / 3f
+                                    ) {
+                                        var dragY = overSlop.y
+                                        val finished = drag(first.id) { change ->
+                                            dragY += change.positionChange().y
+                                            change.consume()
+                                        }
+                                        if (finished && dragY > 96.dp.toPx()) {
+                                            haptics.tick()
+                                            latestMinimize()
+                                        }
                                         return@awaitEachGesture
                                     }
 

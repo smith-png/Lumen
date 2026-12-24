@@ -99,6 +99,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.graphics.graphicsLayer
+import com.example.ui.player.FloatingMiniPlayer
+import com.example.ui.player.MiniVideo
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -360,12 +365,15 @@ fun LumenAppScreen(
     val fullScreenSession = if (uiState.isPlayerFullScreen) uiState.playbackSession else null
     val miniPlayerSession = if (!uiState.isPlayerFullScreen) uiState.playbackSession else null
 
-    // A video without background audio does not follow you to the Music tab.
-    LaunchedEffect(uiState.activeTab, miniPlayerSession?.currentItem) {
-        if (uiState.activeTab == LibraryTab.MUSIC && miniPlayerSession?.currentItem is VideoItem &&
-            !uiState.backgroundAudioEnabled
-        ) {
-            stopAndClosePlayer()
+    val togglePlayPause: () -> Unit = {
+        haptics.click()
+        mediaController?.let { c ->
+            if (c.isPlaying) {
+                c.pause()
+            } else {
+                if (c.playbackState == Player.STATE_ENDED) c.seekTo(0L)
+                c.play()
+            }
         }
     }
 
@@ -438,25 +446,23 @@ fun LumenAppScreen(
                             -> {
                                 val miniBarContent: @Composable () -> Unit = {
                                     AnimatedVisibility(
-                                        visible = miniPlayerSession != null,
+                                        // Wide screens show video in the floating card instead.
+                                        visible = miniPlayerSession != null &&
+                                            !(isTablet && miniPlayerSession.currentItem is VideoItem),
                                         enter = slideInVertically(spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)) { it } + fadeIn(),
                                         exit = slideOutVertically { it } + fadeOut(),
                                     ) {
-                                        miniPlayerSession?.let { bgSession ->
+                                        miniPlayerSession?.takeUnless { isTablet && it.currentItem is VideoItem }?.let { bgSession ->
                                             BackgroundMiniPlayerBar(
                                                 session = bgSession,
+                                                player = mediaController,
                                                 isPlaying = isPlaybackActive,
                                                 hasNext = mediaController?.hasNextMediaItem() == true,
                                                 onOpenFullScreen = {
                                                     haptics.tick()
                                                     viewModel.expandPlayer()
                                                 },
-                                                onTogglePlayPause = {
-                                                    haptics.click()
-                                                    mediaController?.let { c ->
-                                                        if (c.isPlaying) c.pause() else c.play()
-                                                    }
-                                                },
+                                                onTogglePlayPause = togglePlayPause,
                                                 onNext = {
                                                     haptics.tick()
                                                     mediaController?.seekToNextMediaItem()
@@ -519,6 +525,23 @@ fun LumenAppScreen(
                 }
             }
         }
+
+        val granted = uiState.permissionStatus == PermissionStatus.GRANTED ||
+            uiState.permissionStatus == PermissionStatus.PARTIAL
+        FloatingMiniPlayer(
+            item = miniPlayerSession?.currentItem?.takeIf { isTablet && granted && it is VideoItem },
+            player = mediaController,
+            isPlaying = isPlaybackActive,
+            onExpand = {
+                haptics.tick()
+                viewModel.expandPlayer()
+            },
+            onTogglePlayPause = togglePlayPause,
+            onClose = {
+                haptics.tick()
+                stopAndClosePlayer()
+            },
+        )
 
         PlaylistUi(uiState.videos + uiState.audios, uiState.playbackSession, viewModel)
 
@@ -601,6 +624,7 @@ fun LumenAppScreen(
 @Composable
 private fun BackgroundMiniPlayerBar(
     session: PlaybackSession,
+    player: Player?,
     isPlaying: Boolean,
     hasNext: Boolean,
     onOpenFullScreen: () -> Unit,
@@ -615,8 +639,31 @@ private fun BackgroundMiniPlayerBar(
         is VideoItem -> item.bucketName
     }
 
+    // A sideways swipe closes a video bar.
+    var swipeX by remember { mutableStateOf(0f) }
+    val close by rememberUpdatedState(onStopAndClose)
+    val swipe = if (item is VideoItem) {
+        Modifier
+            .graphicsLayer {
+                translationX = swipeX
+                alpha = 1f - (kotlin.math.abs(swipeX) / size.width).coerceIn(0f, 0.8f)
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragEnd = { if (kotlin.math.abs(swipeX) > size.width * 0.3f) close() else swipeX = 0f },
+                    onDragCancel = { swipeX = 0f },
+                ) { change, amount ->
+                    change.consume()
+                    swipeX += amount
+                }
+            }
+    } else {
+        Modifier
+    }
+
     Surface(
         modifier = modifier
+            .then(swipe)
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
             .lumenGlass()
@@ -634,13 +681,17 @@ private fun BackgroundMiniPlayerBar(
                 .padding(start = 10.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            MediaThumbnail(
-                item = item,
-                shape = CircleShape,
-                targetSizePx = 160,
-                fallbackIconSize = 22.dp,
-                modifier = Modifier.size(46.dp),
-            )
+            if (item is VideoItem) {
+                MiniVideo(player, Modifier.size(width = 96.dp, height = 54.dp).clip(RoundedCornerShape(16.dp)))
+            } else {
+                MediaThumbnail(
+                    item = item,
+                    shape = CircleShape,
+                    targetSizePx = 160,
+                    fallbackIconSize = 22.dp,
+                    modifier = Modifier.size(46.dp),
+                )
+            }
 
             Spacer(modifier = Modifier.width(12.dp))
 
