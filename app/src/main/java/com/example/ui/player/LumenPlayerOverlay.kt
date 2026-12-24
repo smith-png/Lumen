@@ -86,6 +86,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -974,15 +979,6 @@ fun LumenPlayerOverlay(
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .background(
-                                        Brush.verticalGradient(
-                                            colors = listOf(
-                                                LumenCharcoal.copy(alpha = 0.82f),
-                                                LumenCharcoal.copy(alpha = 0.14f),
-                                                LumenCharcoal.copy(alpha = 0.88f),
-                                            ),
-                                        ),
-                                    )
                                     .systemBarsPadding()
                                     .displayCutoutPadding(),
                             ) {
@@ -1657,27 +1653,19 @@ private fun PlayerTopBar(
             ) {
             // Speed geometric button
             val speedSource = remember { MutableInteractionSource() }
-            Surface(
-                onClick = onOpenSpeed,
-                interactionSource = speedSource,
-                shape = RoundedCornerShape(20.dp),
-                color = if (kotlin.math.abs(playbackSpeed - 1.0f) > 0.02f) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerLow
-                },
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = if (kotlin.math.abs(playbackSpeed - 1.0f) > 0.02f) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.outlineVariant
-                    },
-                ),
+            val speedChanged = kotlin.math.abs(playbackSpeed - 1.0f) > 0.02f
+            val speedColor = if (speedChanged) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+            Box(
                 modifier = Modifier
-                    .lumenPressScale(speedSource, 0.9f)
-                    .height(36.dp)
+                    .height(44.dp)
+                    .raised(
+                        speedSource,
+                        if (speedChanged) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        RoundedCornerShape(22.dp),
+                    )
+                    .clickable(speedSource, LocalIndication.current, onClick = onOpenSpeed)
                     .testTag("player_speed_button"),
+                contentAlignment = Alignment.Center,
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp),
@@ -1686,18 +1674,14 @@ private fun PlayerTopBar(
                     Icon(
                         imageVector = Ph.Gauge,
                         contentDescription = stringResource(R.string.player_cd_speed),
-                        tint = if (kotlin.math.abs(playbackSpeed - 1.0f) > 0.02f) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
+                        tint = speedColor,
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = formatSpeedLabel(playbackSpeed),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = speedColor,
                     )
                 }
             }
@@ -1708,15 +1692,11 @@ private fun PlayerTopBar(
                 PillButton(
                     onClick = onToggleBackgroundAudio,
                     modifier = Modifier.testTag("player_background_audio_button"),
+                    active = backgroundAudioEnabled,
                 ) {
                     Icon(
                         imageVector = Ph.Headphones,
                         contentDescription = stringResource(R.string.player_cd_background_audio),
-                        tint = if (backgroundAudioEnabled) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
                     )
                 }
 
@@ -1734,30 +1714,22 @@ private fun PlayerTopBar(
                 PillButton(
                     onClick = onOpenSubtitles,
                     modifier = Modifier.testTag("player_subtitles_button"),
+                    active = subtitlesActive,
                 ) {
                     Icon(
                         imageVector = Ph.ClosedCaptioning,
                         contentDescription = stringResource(R.string.player_cd_subtitles),
-                        tint = if (subtitlesActive) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
                     )
                 }
 
                 PillButton(
                     onClick = onCycleAspect,
                     modifier = Modifier.testTag("player_aspect_button"),
+                    active = aspectMode != VideoAspectMode.FIT,
                 ) {
                     Icon(
                         imageVector = Ph.FrameCorners,
                         contentDescription = stringResource(R.string.player_cd_aspect),
-                        tint = if (aspectMode != VideoAspectMode.FIT) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
                     )
                 }
 
@@ -1810,7 +1782,7 @@ private fun PlayerTopBar(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.overVideo(),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1818,8 +1790,8 @@ private fun PlayerTopBar(
             if (subtitle.isNotEmpty()) {
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelMedium.overVideo(),
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1851,14 +1823,6 @@ private fun PlayerControlsFooter(
     onForward10: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val playInteractionSource = remember { MutableInteractionSource() }
-    val playPressed by playInteractionSource.collectIsPressedAsState()
-    val playScale by animateFloatAsState(
-        targetValue = if (playPressed) 0.92f else 1f,
-        animationSpec = LumenMotion.SnappySpring,
-        label = "play_button_scale",
-    )
-
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -1899,13 +1863,13 @@ private fun PlayerControlsFooter(
         ) {
             Text(
                 text = MediaStoreScanner.formatDuration(positionMs),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelMedium.overVideo(),
+                color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 text = MediaStoreScanner.formatDuration(durationMs),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelMedium.overVideo(),
+                color = MaterialTheme.colorScheme.onSurface,
             )
         }
 
@@ -1946,29 +1910,20 @@ private fun PlayerControlsFooter(
                 }
             }
 
-            Surface(
+            PillButton(
                 onClick = onPlayPause,
-                interactionSource = playInteractionSource,
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier
-                    .size(60.dp)
-                    .graphicsLayer {
-                        scaleX = playScale
-                        scaleY = playScale
-                    }
-                    .testTag("player_play_pause_button"),
+                active = true,
+                size = 76.dp,
+                shape = RoundedCornerShape(26.dp),
+                modifier = Modifier.testTag("player_play_pause_button"),
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
+                Icon(
                         imageVector = if (isPlaying) Ph.PauseFill else Ph.PlayFill,
                         contentDescription = stringResource(
                             if (isPlaying) R.string.player_cd_pause else R.string.player_cd_play,
                         ),
-                        modifier = Modifier.size(34.dp),
-                    )
-                }
+                        modifier = Modifier.size(38.dp),
+                )
             }
 
             PillButton(
@@ -2004,6 +1959,12 @@ private fun PlayerControlsFooter(
         }
     }
 }
+
+/** A soft dark edge so light text stays readable on bright frames. */
+@Composable
+private fun TextStyle.overVideo(): TextStyle =
+    if (MaterialTheme.colorScheme.onSurface.luminance() < 0.5f) this
+    else copy(shadow = Shadow(Color.Black.copy(alpha = 0.85f), Offset(0f, 2f), 6f))
 
 fun buildExoMediaItem(
     item: MediaItem,

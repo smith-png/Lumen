@@ -5,7 +5,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
@@ -18,11 +17,10 @@ fun PlayerToolsButton() {
     val activity = LocalContext.current as? Activity
     var open by remember { mutableStateOf(false) }
     val active = PlayerTools.sleepEndsAt != null || PlayerTools.sleepAtEnd || PlayerTools.pointA != null
-    PillButton(onClick = { open = true }) {
+    PillButton(onClick = { open = true }, active = active) {
         Icon(
             Icons.Filled.MoreVert,
             contentDescription = "Player tools",
-            tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             @Composable
