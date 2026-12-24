@@ -426,14 +426,20 @@ fun LumenPlayerOverlay(
             hasRenderedFirstFrame = true
         }
 
+        // Saves under whatever the player holds now. Once playback is cleared it holds
+        // nothing, so closing cannot overwrite the saved position with zero.
+        fun saveProgress() {
+            val playingId = player.currentMediaItem?.mediaId ?: return
+            val item = session.queue.firstOrNull { it.id.toString() == playingId } ?: return
+            val pos = player.currentPosition.coerceAtLeast(0L)
+            val dur = player.duration.takeIf { it > 0L } ?: item.durationMs
+            onSavePlaybackPosition(item.id, pos, dur)
+        }
+
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
-                if (!playing) {
-                    val pos = player.currentPosition.coerceAtLeast(0L)
-                    val dur = player.duration.takeIf { it > 0L } ?: currentMediaItem.durationMs
-                    onSavePlaybackPosition(currentMediaItem.id, pos, dur)
-                }
+                if (!playing) saveProgress()
             }
 
             override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
@@ -513,9 +519,7 @@ fun LumenPlayerOverlay(
 
         player.addListener(listener)
         onDispose {
-            val pos = player.currentPosition.coerceAtLeast(0L)
-            val dur = player.duration.takeIf { it > 0L } ?: currentMediaItem.durationMs
-            onSavePlaybackPosition(currentMediaItem.id, pos, dur)
+            saveProgress()
             player.removeListener(listener)
         }
     }

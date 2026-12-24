@@ -99,6 +99,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.graphics.graphicsLayer
@@ -365,6 +366,20 @@ fun LumenAppScreen(
     val fullScreenSession = if (uiState.isPlayerFullScreen) uiState.playbackSession else null
     val miniPlayerSession = if (!uiState.isPlayerFullScreen) uiState.playbackSession else null
 
+    // The full player saves progress itself; this covers playback in the mini player.
+    LaunchedEffect(mediaController, miniPlayerSession?.currentItem, isPlaybackActive) {
+        val controller = mediaController ?: return@LaunchedEffect
+        val item = miniPlayerSession?.currentItem ?: return@LaunchedEffect
+        do {
+            val pos = controller.currentPosition
+            if (controller.currentMediaItem?.mediaId == item.id.toString() && pos >= 3_000L) {
+                val dur = controller.duration.takeIf { it > 0L } ?: item.durationMs
+                viewModel.savePlaybackPosition(item.id, pos, dur)
+            }
+            delay(2_000L)
+        } while (isPlaybackActive)
+    }
+
     val togglePlayPause: () -> Unit = {
         haptics.click()
         mediaController?.let { c ->
@@ -590,6 +605,8 @@ fun LumenAppScreen(
                             if (isTablet) MaterialTheme.colorScheme.outlineVariant else page,
                             panelShape,
                         )
+                        // Taps on blank parts of the panel must not reach the backdrop, which closes it.
+                        .pointerInput(Unit) { detectTapGestures() }
                         .testTag("settings_panel"),
                     targetState = lastPage,
                     transitionSpec = {

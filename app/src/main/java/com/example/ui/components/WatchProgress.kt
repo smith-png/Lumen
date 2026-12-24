@@ -7,6 +7,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -75,7 +76,10 @@ fun ContinueWatchingRow(videos: List<VideoItem>, onPlay: (VideoItem) -> Unit) {
     ) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Continue watching", style = MaterialTheme.typography.titleMedium)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // A newly watched video goes to the front; bring the row back so it is visible.
+        val rowState = rememberLazyListState()
+        LaunchedEffect(videos.firstOrNull()?.id) { rowState.scrollToItem(0) }
+        LazyRow(state = rowState, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(videos, key = { it.id }) { video ->
                 var menu by remember { mutableStateOf(false) }
                 val minutes = (video.durationMs - (progress[video.id]?.positionMs ?: 0L)) / 60_000L
