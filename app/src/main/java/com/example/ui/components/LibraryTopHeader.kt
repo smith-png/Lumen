@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -107,7 +108,7 @@ fun LibraryTopHeader(
             .padding(top = 10.dp, bottom = 6.dp),
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val useFullWordmarkLockup = maxWidth >= 330.dp
+            val useFullWordmarkLockup = maxWidth >= 340.dp
 
             Row(
                 modifier = Modifier
@@ -166,6 +167,7 @@ fun LibraryTopHeader(
                                 emblemHeight = 22.dp,
                                 showWordmark = useFullWordmarkLockup || !showBrandEmblem,
                                 showEmblem = showBrandEmblem,
+                                wordmarkWeight = if (isTwoPaneTablet) FontWeight.ExtraBold else FontWeight.Medium,
                                 contentDescription = stringResource(R.string.cd_lumen_logo),
                             )
                             if (itemSummaryLabel.isNotEmpty()) {

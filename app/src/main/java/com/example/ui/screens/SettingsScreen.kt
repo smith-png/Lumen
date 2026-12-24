@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -50,11 +51,28 @@ import com.example.ui.player.SubtitleStyleControls
 import com.example.ui.theme.AccentColor
 import com.example.ui.theme.AccentStore
 
-enum class SettingsPage { ROOT, ACCENT }
+enum class SettingsPage(val title: String, val summary: String = "") {
+    ROOT("Settings"),
+    APPEARANCE("Appearance", "Accent colour, AMOLED black"),
+    PLAYER("Player", "Playback and gestures"),
+    SUBTITLES("Subtitles", "Subtitle style"),
+    AUDIO("Audio", "Background audio, saved delays"),
+    LIBRARY("Library", "Rescan"),
+    ABOUT("About", "Version and licences"),
+    ACCENT("Accent colour"),
+}
 
 @Composable
 fun SettingsScreen(page: SettingsPage, onNavigate: (SettingsPage?) -> Unit, onRescan: () -> Unit) {
-    val back = { onNavigate(if (page == SettingsPage.ACCENT) SettingsPage.ROOT else null) }
+    val back = {
+        onNavigate(
+            when (page) {
+                SettingsPage.ROOT -> null
+                SettingsPage.ACCENT -> SettingsPage.APPEARANCE
+                else -> SettingsPage.ROOT
+            },
+        )
+    }
     BackHandler(onBack = back)
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -66,7 +84,8 @@ fun SettingsScreen(page: SettingsPage, onNavigate: (SettingsPage?) -> Unit, onRe
                 modifier = Modifier
                     .widthIn(max = 640.dp)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    // Each folder keeps its own scroll position, starting at the top.
+                    .verticalScroll(key(page) { rememberScrollState() })
                     .padding(horizontal = 16.dp, vertical = 10.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -75,30 +94,61 @@ fun SettingsScreen(page: SettingsPage, onNavigate: (SettingsPage?) -> Unit, onRe
                     }
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = if (page == SettingsPage.ROOT) "Settings" else "Accent colour",
+                        text = page.title,
                         style = MaterialTheme.typography.headlineSmall,
                     )
                 }
                 Spacer(Modifier.height(20.dp))
-                if (page == SettingsPage.ROOT) {
-                    AppearanceSection(onOpenAccent = { onNavigate(SettingsPage.ACCENT) })
-                    MoreSections(onRescan = onRescan)
-                } else {
-                    AccentPage()
+                when (page) {
+                    SettingsPage.ROOT -> FolderList(onOpen = { onNavigate(it) })
+                    SettingsPage.APPEARANCE -> AppearanceSection(onOpenAccent = { onNavigate(SettingsPage.ACCENT) })
+                    SettingsPage.PLAYER -> PlayerSection()
+                    SettingsPage.SUBTITLES -> SubtitleStyleControls(Modifier.padding(horizontal = 12.dp))
+                    SettingsPage.AUDIO -> AudioSection()
+                    SettingsPage.LIBRARY -> LibrarySection(onRescan)
+                    SettingsPage.ABOUT -> AboutSection()
+                    SettingsPage.ACCENT -> AccentPage()
                 }
+                Spacer(Modifier.height(24.dp))
             }
         }
     }
 }
 
 @Composable
+private fun FolderList(onOpen: (SettingsPage) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SettingsPage.entries
+            .filter { it != SettingsPage.ROOT && it != SettingsPage.ACCENT }
+            .forEach { folder ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.medium)
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .clickable { onOpen(folder) }
+                        .testTag("settings_folder_${folder.name.lowercase()}")
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Ph.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(16.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(folder.title, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            folder.summary,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(Ph.CaretRight, contentDescription = null)
+                }
+            }
+    }
+}
+
+@Composable
 private fun AppearanceSection(onOpenAccent: () -> Unit) {
-    Text(
-        text = "Appearance",
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 12.dp, bottom = 8.dp),
-    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -152,16 +202,6 @@ private fun AppearanceSection(onOpenAccent: () -> Unit) {
 }
 
 @Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 12.dp, top = 24.dp, bottom = 8.dp),
-    )
-}
-
-@Composable
 private fun SwitchRow(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         modifier = Modifier
@@ -187,12 +227,7 @@ private fun SwitchRow(title: String, detail: String, checked: Boolean, onChange:
 }
 
 @Composable
-private fun MoreSections(onRescan: () -> Unit) {
-    val context = LocalContext.current
-    var delaysCleared by remember { mutableStateOf(false) }
-    var rescanStarted by remember { mutableStateOf(false) }
-
-    SectionTitle("Player")
+private fun PlayerSection() {
     SwitchRow("Resume playback", "Continue where you stopped",
         PlayerPrefs.resumePlayback, PlayerPrefs::updateResumePlayback)
     SwitchRow("Auto-play next video", "Next name in the same folder",
@@ -207,11 +242,13 @@ private fun MoreSections(onRescan: () -> Unit) {
         PlayerPrefs.pinchZoom, PlayerPrefs::updatePinchZoom)
     SwitchRow("Hold for 2× speed", "While your finger stays down",
         PlayerPrefs.holdForSpeed, PlayerPrefs::updateHoldForSpeed)
+}
 
-    SectionTitle("Subtitles")
-    SubtitleStyleControls(Modifier.padding(horizontal = 12.dp))
+@Composable
+private fun AudioSection() {
+    val context = LocalContext.current
+    var delaysCleared by remember { mutableStateOf(false) }
 
-    SectionTitle("Audio")
     SwitchRow("Background audio", "Keep a video's sound playing after leaving Lumen",
         PlayerPrefs.backgroundAudio, PlayerPrefs::updateBackgroundAudio)
     TextButton(onClick = {
@@ -220,16 +257,22 @@ private fun MoreSections(onRescan: () -> Unit) {
     }) {
         Text(if (delaysCleared) "Delays cleared" else "Clear saved audio and subtitle delays")
     }
+}
 
-    SectionTitle("Library")
+@Composable
+private fun LibrarySection(onRescan: () -> Unit) {
+    var rescanStarted by remember { mutableStateOf(false) }
+
     TextButton(onClick = {
         onRescan()
         rescanStarted = true
     }) {
         Text(if (rescanStarted) "Rescan started" else "Rescan library")
     }
+}
 
-    SectionTitle("About")
+@Composable
+private fun AboutSection() {
     Column(Modifier.padding(horizontal = 12.dp)) {
         Text("Lumen ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
         Text(
@@ -238,7 +281,6 @@ private fun MoreSections(onRescan: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    Spacer(Modifier.height(24.dp))
 }
 
 @Composable

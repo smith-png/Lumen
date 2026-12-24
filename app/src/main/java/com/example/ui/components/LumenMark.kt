@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -33,7 +34,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ui.theme.AccentStore
 import com.example.ui.theme.CreamOutlineSubtle
@@ -165,11 +165,13 @@ fun LumenLogoLockup(
     applyMinimumClearSpace: Boolean = false,
     contentDescription: String? = null,
     showEmblem: Boolean = true,
+    wordmarkWeight: FontWeight = FontWeight.ExtraBold,
 ) {
     val colors = resolveLockupColors(variant, AccentStore.current.color)
     val clearSpace = if (applyMinimumClearSpace) emblemHeight * 0.55f else 0.dp
-    val wordmarkSizeSp = (emblemHeight.value * 0.92f).sp
-    val wordmarkTrackingSp = (emblemHeight.value * 0.045f).sp
+    // Sized from dp so the system font scale can't push the logo out of the header.
+    val wordmarkSizeSp = with(LocalDensity.current) { (emblemHeight * 0.92f).toSp() }
+    val wordmarkTrackingSp = with(LocalDensity.current) { (emblemHeight * 0.045f).toSp() }
     val gap = emblemHeight * 0.36f
 
     val contentModifier = modifier
@@ -202,12 +204,13 @@ fun LumenLogoLockup(
             Text(
                 text = "LUMEN",
                 fontFamily = SyneFontFamily,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = wordmarkWeight,
                 fontSize = wordmarkSizeSp,
                 lineHeight = wordmarkSizeSp,
                 letterSpacing = wordmarkTrackingSp,
                 color = colors.wordmark,
                 maxLines = 1,
+                softWrap = false,
             )
         }
     }
