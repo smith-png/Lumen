@@ -1,5 +1,6 @@
 package com.example.ui.player
 
+import com.example.ui.components.lumenPressScale
 import androidx.core.util.Consumer
 import androidx.core.app.PictureInPictureModeChangedInfo
 import androidx.activity.ComponentActivity
@@ -1640,59 +1641,18 @@ private fun PlayerTopBar(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 6.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(
-            onClick = onMinimize,
-            modifier = Modifier.testTag("player_minimize_button"),
-        ) {
-            Icon(
-                imageVector = Ph.CaretDown,
-                contentDescription = stringResource(R.string.player_cd_minimize),
-                tint = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-        IconButton(
-            onClick = onClose,
-            modifier = Modifier.testTag("player_close_button"),
-        ) {
-            Icon(
-                imageVector = Ph.X,
-                contentDescription = stringResource(R.string.player_cd_close),
-                tint = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-        Spacer(modifier = Modifier.width(4.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (subtitle.isNotEmpty()) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+    val narrow = LocalConfiguration.current.screenWidthDp < 600
+    val actions: @Composable () -> Unit = {
+        PillGroup {
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
             // Speed geometric button
+            val speedSource = remember { MutableInteractionSource() }
             Surface(
                 onClick = onOpenSpeed,
+                interactionSource = speedSource,
                 shape = RoundedCornerShape(20.dp),
                 color = if (kotlin.math.abs(playbackSpeed - 1.0f) > 0.02f) {
                     MaterialTheme.colorScheme.primaryContainer
@@ -1708,8 +1668,8 @@ private fun PlayerTopBar(
                     },
                 ),
                 modifier = Modifier
-                    .height(48.dp)
-                    .padding(vertical = 6.dp)
+                    .lumenPressScale(speedSource, 0.9f)
+                    .height(36.dp)
                     .testTag("player_speed_button"),
             ) {
                 Row(
@@ -1738,7 +1698,7 @@ private fun PlayerTopBar(
             PlayerToolsButton()
 
             if (isVideo) {
-                IconButton(
+                PillButton(
                     onClick = onToggleBackgroundAudio,
                     modifier = Modifier.testTag("player_background_audio_button"),
                 ) {
@@ -1753,7 +1713,7 @@ private fun PlayerTopBar(
                     )
                 }
 
-                IconButton(
+                PillButton(
                     onClick = onOpenAudioTracks,
                     modifier = Modifier.testTag("player_audio_tracks_button"),
                 ) {
@@ -1764,7 +1724,7 @@ private fun PlayerTopBar(
                     )
                 }
 
-                IconButton(
+                PillButton(
                     onClick = onOpenSubtitles,
                     modifier = Modifier.testTag("player_subtitles_button"),
                 ) {
@@ -1779,7 +1739,7 @@ private fun PlayerTopBar(
                     )
                 }
 
-                IconButton(
+                PillButton(
                     onClick = onCycleAspect,
                     modifier = Modifier.testTag("player_aspect_button"),
                 ) {
@@ -1794,7 +1754,7 @@ private fun PlayerTopBar(
                     )
                 }
 
-                IconButton(
+                PillButton(
                     onClick = onRotateClick,
                     modifier = Modifier.testTag("player_rotate_button"),
                 ) {
@@ -1805,7 +1765,7 @@ private fun PlayerTopBar(
                     )
                 }
 
-                IconButton(
+                PillButton(
                     onClick = onLockControls,
                     modifier = Modifier.testTag("player_lock_controls_button"),
                 ) {
@@ -1816,7 +1776,54 @@ private fun PlayerTopBar(
                     )
                 }
             }
+            }
         }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.End,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PillGroup {
+                PillButton(onClick = onMinimize, modifier = Modifier.testTag("player_minimize_button")) {
+                    Icon(Ph.CaretDown, stringResource(R.string.player_cd_minimize))
+                }
+                PillButton(onClick = onClose, modifier = Modifier.testTag("player_close_button")) {
+                    Icon(Ph.X, stringResource(R.string.player_cd_close))
+                }
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (subtitle.isNotEmpty()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+            if (!narrow) {
+                Spacer(modifier = Modifier.width(10.dp))
+                actions()
+            }
+        }
+        if (narrow) actions()
     }
 }
 
@@ -1905,12 +1912,11 @@ private fun PlayerControlsFooter(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
+        PillGroup(
+            modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth(),
+            arrangement = Arrangement.SpaceEvenly,
         ) {
-            IconButton(
+            PillButton(
                 onClick = onPrevious,
                 enabled = hasPrevious,
                 modifier = Modifier.testTag("player_previous_button"),
@@ -1927,16 +1933,9 @@ private fun PlayerControlsFooter(
                 )
             }
 
-            FilledTonalIconButton(
+            PillButton(
                 onClick = onReplay10,
-                shape = RoundedCornerShape(20.dp),
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                ),
-                modifier = Modifier
-                    .size(48.dp)
-                    .testTag("player_replay_10_button"),
+                modifier = Modifier.testTag("player_replay_10_button"),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
@@ -1951,11 +1950,11 @@ private fun PlayerControlsFooter(
             Surface(
                 onClick = onPlayPause,
                 interactionSource = playInteractionSource,
-                shape = RoundedCornerShape(24.dp),
+                shape = CircleShape,
                 color = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier
-                    .size(66.dp)
+                    .size(60.dp)
                     .graphicsLayer {
                         scaleX = playScale
                         scaleY = playScale
@@ -1973,16 +1972,9 @@ private fun PlayerControlsFooter(
                 }
             }
 
-            FilledTonalIconButton(
+            PillButton(
                 onClick = onForward10,
-                shape = RoundedCornerShape(20.dp),
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                ),
-                modifier = Modifier
-                    .size(48.dp)
-                    .testTag("player_forward_10_button"),
+                modifier = Modifier.testTag("player_forward_10_button"),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
@@ -1994,7 +1986,7 @@ private fun PlayerControlsFooter(
                 }
             }
 
-            IconButton(
+            PillButton(
                 onClick = onNext,
                 enabled = hasNext,
                 modifier = Modifier.testTag("player_next_button"),

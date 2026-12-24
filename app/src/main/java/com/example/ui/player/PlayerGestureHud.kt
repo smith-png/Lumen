@@ -14,6 +14,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -148,53 +149,34 @@ fun VerticalGestureCapsuleHud(
             PlayerGestureKind.NONE -> ""
         }
 
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = com.example.ui.theme.LumenCharcoal.copy(alpha = 0.92f),
-            border = BorderStroke(1.dp, com.example.ui.theme.CharcoalOutline),
+        Box(
             modifier = Modifier
-                .width(64.dp)
+                .width(52.dp)
+                .height(196.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f))
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
                 .testTag("gesture_hud_${kind.name.lowercase()}"),
         ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 14.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = label,
-                    tint = if (percent == 0 && kind == PlayerGestureKind.VOLUME) {
-                        com.example.ui.theme.CreamMutedInk
-                    } else {
-                        MaterialTheme.colorScheme.primary
-                    },
-                    modifier = Modifier.size(22.dp),
-                )
-
-                Box(
-                    modifier = Modifier
-                        .width(8.dp)
-                        .height(128.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(com.example.ui.theme.CharcoalHighest),
-                    contentAlignment = Alignment.BottomCenter,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .fillMaxHeight(fraction = animatedFill)
-                            .clip(RoundedCornerShape(50))
-                            .background(MaterialTheme.colorScheme.primary),
-                    )
-                }
-
-                Text(
-                    text = "$percent%",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = com.example.ui.theme.LumenCream,
-                )
-            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .fillMaxHeight(fraction = animatedFill)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+            )
+            Text(
+                text = "$percent%",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 14.dp),
+            )
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp).size(22.dp),
+            )
         }
     }
 }

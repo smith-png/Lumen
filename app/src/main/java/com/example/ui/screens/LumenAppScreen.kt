@@ -527,7 +527,7 @@ fun LumenAppScreen(
             }
         }
 
-        PlaylistUi(uiState.videos + uiState.audios, uiState.playbackSession, viewModel)
+        PlaylistUi(uiState.videos + uiState.audios, uiState.playbackSession, viewModel, playerOpen = fullScreenSession != null)
 
         if (showSortSheet) {
             SortBottomSheet(

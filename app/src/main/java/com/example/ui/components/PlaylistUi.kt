@@ -40,7 +40,7 @@ private fun Line(title: String, onClick: () -> Unit, actions: @Composable RowSco
 @Composable
 private fun Small(label: String, onClick: () -> Unit) = TextButton(onClick = onClick) { Text(label) }
 
-private fun <T> List<T>.moved(from: Int, to: Int): List<T> =
+internal fun <T> List<T>.moved(from: Int, to: Int): List<T> =
     if (to !in indices) this else toMutableList().also { it.add(to, it.removeAt(from)) }
 
 @Composable
@@ -65,7 +65,7 @@ private fun Sheet(title: String, onDismiss: () -> Unit, content: @Composable Col
 }
 
 @Composable
-fun PlaylistUi(items: List<MediaItem>, session: PlaybackSession?, viewModel: LumenViewModel) {
+fun PlaylistUi(items: List<MediaItem>, session: PlaybackSession?, viewModel: LumenViewModel, playerOpen: Boolean) {
     val context = LocalContext.current
     LaunchedEffect(Unit) { Playlists.load(context) }
     items.forEach { ItemActions.known[it.key()] = it }
@@ -98,34 +98,5 @@ fun PlaylistUi(items: List<MediaItem>, session: PlaybackSession?, viewModel: Lum
         }
     }
 
-    if (ItemActions.showPlaylists) {
-        var openName by remember { mutableStateOf<String?>(null) }
-        val close = { ItemActions.showPlaylists = false }
-        val name = openName?.takeIf { it in Playlists.all }
-        Sheet(name ?: "Playlists", close) {
-            if (name == null) {
-                if (Playlists.all.isEmpty()) Text("Long-press a video or song to start a playlist.")
-                Playlists.all.forEach { (n, keys) -> Line("$n (${keys.size})", { openName = n }) }
-            } else {
-                val keys = Playlists.all.getValue(name)
-                val found = keys.mapNotNull { ItemActions.known[it] }
-                Row {
-                    Small("Back") { openName = null }
-                    Small("Play all") { viewModel.playQueue(found, 0); close() }
-                    Small("Shuffle") { viewModel.playQueue(found.shuffled(), 0); close() }
-                    Small("Delete") { Playlists.delete(context, name); openName = null }
-                }
-                keys.forEachIndexed { i, key ->
-                    val item = ItemActions.known[key]
-                    Line(item?.title ?: "Missing file", {
-                        if (item != null) { viewModel.playQueue(found, found.indexOf(item)); close() }
-                    }) {
-                        Small("\u2191") { Playlists.set(context, name, keys.moved(i, i - 1)) }
-                        Small("\u2193") { Playlists.set(context, name, keys.moved(i, i + 1)) }
-                        Small("\u2715") { Playlists.set(context, name, keys - key) }
-                    }
-                }
-            }
-        }
-    }
+    if (ItemActions.showPlaylists && !playerOpen) PlaylistsPage(viewModel)
 }
