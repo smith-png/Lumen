@@ -1,0 +1,105 @@
+package com.example.ui.components
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.data.PlaybackPositionStore
+import com.example.data.WatchState
+import com.example.model.VideoItem
+import kotlinx.coroutines.launch
+
+private var lastProgress = emptyMap<Long, WatchState>()
+
+@Composable
+fun rememberWatchProgress(): Map<Long, WatchState> {
+    val context = LocalContext.current.applicationContext
+    val flow = remember(context) { PlaybackPositionStore(context).progress }
+    val progress by flow.collectAsState(initial = lastProgress)
+    SideEffect { lastProgress = progress }
+    return progress
+}
+
+private fun fraction(video: VideoItem, state: WatchState?): Float =
+    if (state == null || video.durationMs <= 0L) 0f
+    else (state.positionMs.toFloat() / video.durationMs).coerceIn(0f, 1f)
+
+/** Partly watched videos, newest first. Finished ones (over 95%) drop out. */
+fun continueWatching(videos: List<VideoItem>, progress: Map<Long, WatchState>): List<VideoItem> =
+    videos.filter { fraction(it, progress[it.id]).let { f -> f > 0f && f <= 0.95f } }
+        .sortedByDescending { progress[it.id]?.playedAt ?: 0L }
+        .take(10)
+
+@Composable
+fun WatchBar(video: VideoItem, modifier: Modifier = Modifier) {
+    val done = fraction(video, rememberWatchProgress()[video.id])
+    if (done > 0f) {
+        Box(
+            modifier.padding(horizontal = 10.dp, vertical = 5.dp).fillMaxWidth().height(3.dp)
+                .clip(RoundedCornerShape(50))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            Box(Modifier.fillMaxWidth(done).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun ContinueWatchingRow(videos: List<VideoItem>, onPlay: (VideoItem) -> Unit) {
+    val context = LocalContext.current.applicationContext
+    val scope = rememberCoroutineScope()
+    val progress = rememberWatchProgress()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Continue Watching", style = MaterialTheme.typography.titleMedium)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(videos, key = { it.id }) { video ->
+                var menu by remember { mutableStateOf(false) }
+                val minutes = (video.durationMs - (progress[video.id]?.positionMs ?: 0L)) / 60_000L
+                Column(
+                    Modifier.width(196.dp)
+                        .combinedClickable(onClick = { onPlay(video) }, onLongClick = { menu = true }),
+                ) {
+                    Box(Modifier.fillMaxWidth().height(110.dp)) {
+                        MediaThumbnail(
+                            item = video,
+                            shape = RoundedCornerShape(20.dp),
+                            targetSizePx = 480,
+                            fallbackIconSize = 30.dp,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        WatchBar(video, Modifier.align(Alignment.BottomCenter))
+                    }
+                    Text(video.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodyMedium)
+                    Text("${minutes.coerceAtLeast(1L)} min left",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Remove") },
+                            onClick = {
+                                menu = false
+                                scope.launch { PlaybackPositionStore(context).clearPosition(video.id) }
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

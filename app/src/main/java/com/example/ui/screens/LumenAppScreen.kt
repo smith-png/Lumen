@@ -332,6 +332,15 @@ fun LumenAppScreen(
     val fullScreenSession = if (uiState.isPlayerFullScreen) uiState.playbackSession else null
     val miniPlayerSession = if (!uiState.isPlayerFullScreen) uiState.playbackSession else null
 
+    // A video without background audio does not follow you to the Music tab.
+    LaunchedEffect(uiState.activeTab, miniPlayerSession?.currentItem) {
+        if (uiState.activeTab == LibraryTab.MUSIC && miniPlayerSession?.currentItem is VideoItem &&
+            !uiState.backgroundAudioEnabled
+        ) {
+            stopAndClosePlayer()
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()

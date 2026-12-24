@@ -9,7 +9,18 @@ import kotlinx.coroutines.flow.map
 
 private val Context.lumenPlaybackDataStore by preferencesDataStore(name = "lumen_playback_positions")
 
+data class WatchState(val positionMs: Long, val playedAt: Long)
+
 class PlaybackPositionStore(private val context: Context) {
+
+    /** Saved position and last-played time for every partly watched item. */
+    val progress = context.lumenPlaybackDataStore.data.map { prefs ->
+        prefs.asMap().entries.mapNotNull { (key, value) ->
+            val id = key.name.removePrefix("pos_").toLongOrNull()
+            if (!key.name.startsWith("pos_") || id == null) null
+            else id to WatchState(value as Long, prefs[longPreferencesKey("at_$id")] ?: 0L)
+        }.toMap()
+    }
 
     suspend fun getSavedPosition(mediaId: Long): Long {
         val key = longPreferencesKey("pos_$mediaId")
@@ -28,8 +39,10 @@ class PlaybackPositionStore(private val context: Context) {
                 val nearEnd = durationMs > 0L && positionMs >= (durationMs - RESUME_END_CLEAR_MS)
                 if (nearStart || nearEnd) {
                     prefs.remove(key)
+                    prefs.remove(longPreferencesKey("at_$mediaId"))
                 } else {
                     prefs[key] = positionMs
+                    prefs[longPreferencesKey("at_$mediaId")] = System.currentTimeMillis()
                 }
             }
         }
@@ -40,6 +53,7 @@ class PlaybackPositionStore(private val context: Context) {
         runCatching {
             context.lumenPlaybackDataStore.edit { prefs ->
                 prefs.remove(key)
+                prefs.remove(longPreferencesKey("at_$mediaId"))
             }
         }
     }

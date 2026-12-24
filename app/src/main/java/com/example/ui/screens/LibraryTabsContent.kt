@@ -1,5 +1,10 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import com.example.ui.components.rememberWatchProgress
+import com.example.ui.components.continueWatching
+import com.example.ui.components.ContinueWatchingRow
+import com.example.ui.components.WatchBar
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.layout.positionInWindow
@@ -113,6 +118,12 @@ fun VideosTabContent(
         derivedStateOf { gridState.firstVisibleItemIndex > 10 }
     }
 
+    val progress = rememberWatchProgress()
+    val resumable = if (isSearchActive) emptyList() else continueWatching(videos, progress)
+    LaunchedEffect(resumable.isEmpty()) {
+        if (gridState.firstVisibleItemIndex <= 1) gridState.scrollToItem(0)
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
         LazyVerticalGrid(
             state = gridState,
@@ -125,6 +136,11 @@ fun VideosTabContent(
                 .lumenHazeSource()
                 .testTag("videos_grid"),
         ) {
+            if (resumable.isNotEmpty()) {
+                item(key = "continue_watching", span = { GridItemSpan(maxLineSpan) }) {
+                    ContinueWatchingRow(resumable) { onPlayVideo(it, videos) }
+                }
+            }
             items(
                 items = videos,
                 key = { it.id },
@@ -590,6 +606,7 @@ private fun VideoMediaCard(
                 fallbackIconSize = 34.dp,
                 modifier = Modifier.fillMaxSize(),
             )
+            WatchBar(video, Modifier.align(Alignment.BottomCenter))
 
             if (video.formattedResolution.isNotEmpty()) {
                 Surface(
@@ -701,6 +718,7 @@ private fun CompactVideoRow(
                     fallbackIconSize = 24.dp,
                     modifier = Modifier.fillMaxSize(),
                 )
+                WatchBar(video, Modifier.align(Alignment.BottomCenter))
                 Surface(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
