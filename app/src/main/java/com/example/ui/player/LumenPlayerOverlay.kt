@@ -1886,19 +1886,11 @@ private fun PlayerControlsFooter(
             }
         }
 
-        Slider(
-            value = positionMs.coerceIn(0L, durationMs).toFloat(),
+        GlowSeekBar(
+            positionMs = positionMs,
+            durationMs = durationMs,
             onValueChange = onSeekChanged,
             onValueChangeFinished = onSeekFinished,
-            valueRange = 0f..durationMs.toFloat(),
-            colors = SliderDefaults.colors(
-                thumbColor = MaterialTheme.colorScheme.primary,
-                activeTrackColor = MaterialTheme.colorScheme.primary,
-                inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("player_seek_slider"),
         )
 
         Row(

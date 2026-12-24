@@ -1,5 +1,6 @@
 package com.example.ui.player
 
+import com.example.ui.components.LineSlider
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -22,7 +23,7 @@ fun AudioEffectsControls(modifier: Modifier = Modifier) {
         }
         if (booster != null) {
             Text("Volume boost: ${100 + AudioEffects.boost / 6}%", style = MaterialTheme.typography.titleMedium)
-            Slider(
+            LineSlider(
                 value = AudioEffects.boost.toFloat(),
                 onValueChange = { AudioEffects.updateBoost(it.roundToInt()) },
                 valueRange = 0f..600f,
@@ -43,7 +44,7 @@ fun AudioEffectsControls(modifier: Modifier = Modifier) {
             AudioEffects.levels.forEachIndexed { band, level ->
                 val hz = eq.getCenterFreq(band.toShort()) / 1000
                 Text("$hz Hz: ${level / 100} dB", style = MaterialTheme.typography.labelMedium)
-                Slider(
+                LineSlider(
                     value = level.toFloat(),
                     onValueChange = { AudioEffects.updateLevel(band, it.roundToInt()) },
                     valueRange = range[0].toFloat()..range[1].toFloat(),

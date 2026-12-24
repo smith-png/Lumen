@@ -1,5 +1,6 @@
 package com.example.ui.player
 
+import com.example.ui.components.LineSlider
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -86,7 +87,7 @@ fun SubtitleStyleControls(modifier: Modifier = Modifier) {
             "Height from the bottom: ${PlayerPrefs.subtitlePosition}%",
             style = MaterialTheme.typography.labelLarge,
         )
-        Slider(
+        LineSlider(
             value = PlayerPrefs.subtitlePosition.toFloat(),
             onValueChange = { PlayerPrefs.updateSubtitlePosition(it.roundToInt()) },
             valueRange = 0f..45f,
@@ -96,7 +97,7 @@ fun SubtitleStyleControls(modifier: Modifier = Modifier) {
             "Size: ${(PlayerPrefs.subtitleScale * 100).roundToInt()}%",
             style = MaterialTheme.typography.labelLarge,
         )
-        Slider(
+        LineSlider(
             value = PlayerPrefs.subtitleScale,
             onValueChange = { PlayerPrefs.updateSubtitleScale((it * 10).roundToInt() / 10f) },
             valueRange = 0.7f..2.2f,

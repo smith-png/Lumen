@@ -158,13 +158,25 @@ fun VerticalGestureCapsuleHud(
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
                 .testTag("gesture_hud_${kind.name.lowercase()}"),
         ) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .fillMaxHeight(fraction = animatedFill)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
-            )
+            val colors = com.example.ui.components.lineBarColors()
+            androidx.compose.foundation.Canvas(
+                Modifier.align(Alignment.Center).width(4.dp).height(112.dp),
+            ) {
+                val (rail, accent, head) = colors
+                val corner = androidx.compose.ui.geometry.CornerRadius(size.width / 2f)
+                drawRoundRect(rail, cornerRadius = corner)
+                val filled = size.height * animatedFill.coerceIn(0f, 1f)
+                if (filled > 0f) {
+                    drawRoundRect(
+                        brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                            listOf(head, accent), startY = size.height - filled, endY = size.height,
+                        ),
+                        topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - filled),
+                        size = androidx.compose.ui.geometry.Size(size.width, filled),
+                        cornerRadius = corner,
+                    )
+                }
+            }
             Text(
                 text = "$percent%",
                 style = MaterialTheme.typography.labelMedium,

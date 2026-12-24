@@ -1,5 +1,6 @@
 package com.example.ui.player
 
+import com.example.ui.components.LineSlider
 import com.example.ui.icons.Ph
 import androidx.annotation.OptIn
 import androidx.compose.foundation.BorderStroke
@@ -249,18 +250,13 @@ fun SpeedSelectorSheet(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            Slider(
+            LineSlider(
                 value = currentSpeed.coerceIn(0.25f, 3.0f),
                 onValueChange = { raw ->
                     val stepped = (raw * 20f).roundToInt() / 20f
                     onSelectSpeed(stepped.coerceIn(0.25f, 3.0f))
                 },
                 valueRange = 0.25f..3.0f,
-                colors = SliderDefaults.colors(
-                    thumbColor = MaterialTheme.colorScheme.primary,
-                    activeTrackColor = MaterialTheme.colorScheme.primary,
-                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("speed_slider"),

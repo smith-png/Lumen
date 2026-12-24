@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -51,12 +52,9 @@ fun continueWatching(videos: List<VideoItem>, progress: Map<Long, WatchState>): 
 fun WatchBar(video: VideoItem, modifier: Modifier = Modifier) {
     val done = fraction(video, rememberWatchProgress()[video.id])
     if (done > 0f) {
-        Box(
-            modifier.padding(horizontal = 10.dp, vertical = 5.dp).fillMaxWidth().height(3.dp)
-                .clip(RoundedCornerShape(50))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-        ) {
-            Box(Modifier.fillMaxWidth(done).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
+        val colors = lineBarColors()
+        Canvas(modifier.padding(horizontal = 10.dp, vertical = 5.dp).fillMaxWidth().height(4.dp)) {
+            drawLineBar(done, colors)
         }
     }
 }
