@@ -858,7 +858,6 @@ private fun LibraryMainBody(
             onOpenSortSheet = onOpenSortSheet,
             onToggleSortOrder = { viewModel.toggleSortOrder() },
             onRefresh = { viewModel.rescanLibrary() },
-            showBrandEmblem = !isTablet,
             onOpenSettings = onOpenSettings,
         )
 

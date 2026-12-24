@@ -19,7 +19,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -55,7 +55,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -84,7 +83,6 @@ fun LibraryTopHeader(
     onToggleSortOrder: () -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
-    showBrandEmblem: Boolean = true,
     onOpenSettings: () -> Unit = {},
 ) {
     val haptics = rememberLumenHaptics()
@@ -107,9 +105,7 @@ fun LibraryTopHeader(
             .background(MaterialTheme.colorScheme.background)
             .padding(top = 10.dp, bottom = 6.dp),
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val useFullWordmarkLockup = maxWidth >= 340.dp
-
+        Box(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -163,15 +159,7 @@ fun LibraryTopHeader(
                         Column(
                             modifier = Modifier.padding(vertical = 4.dp),
                         ) {
-                            LumenLogoLockup(
-                                emblemHeight = 22.dp,
-                                showWordmark = useFullWordmarkLockup || !showBrandEmblem,
-                                showEmblem = showBrandEmblem,
-                                wordmarkWeight = if (isTwoPaneTablet) FontWeight.ExtraBold else FontWeight.Medium,
-                                contentDescription = stringResource(R.string.cd_lumen_logo),
-                            )
                             if (itemSummaryLabel.isNotEmpty()) {
-                                Spacer(modifier = Modifier.height(3.dp))
                                 Text(
                                     text = itemSummaryLabel,
                                     style = MaterialTheme.typography.labelMedium,
@@ -382,32 +370,32 @@ private fun SortStatusStrip(
     ) {
         Surface(
             onClick = onOpenSortSheet,
-            shape = RoundedCornerShape(8.dp),
+            shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier
-                .height(48.dp)
+                .height(32.dp)
                 .testTag("sort_pill_button"),
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 14.dp),
+                modifier = Modifier.padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = sortFieldLabel(sortField),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(6.dp))
                 Box(
                     modifier = Modifier
                         .size(4.dp)
                         .background(MaterialTheme.colorScheme.primary),
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = sortDirectionShortLabel(sortField, sortOrder),
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -415,11 +403,11 @@ private fun SortStatusStrip(
 
         Surface(
             onClick = onToggleOrder,
-            shape = RoundedCornerShape(8.dp),
+            shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier
-                .size(48.dp)
+                .size(32.dp)
                 .testTag("sort_direction_toggle"),
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -433,7 +421,7 @@ private fun SortStatusStrip(
                         if (sortOrder == SortOrder.DESCENDING) R.string.sort_order_desc else R.string.sort_order_asc,
                     ),
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(14.dp),
                 )
             }
         }
