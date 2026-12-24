@@ -1,5 +1,9 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import com.example.ui.icons.Ph
 import androidx.compose.animation.core.RepeatMode
@@ -26,8 +30,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -60,17 +62,22 @@ fun PermissionGateScreen(
     val haptics = rememberLumenHaptics()
     val isPermanentlyDenied = permissionStatus == PermissionStatus.DENIED_PERMANENTLY
 
+    val frame = RoundedCornerShape(28.dp)
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .systemBarsPadding()
+            .padding(10.dp)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, frame)
+            .clip(frame)
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 32.dp),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
             modifier = Modifier.widthIn(max = 460.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            color = MaterialTheme.colorScheme.background,
         ) {
             Column(
                 modifier = Modifier
@@ -152,54 +159,26 @@ fun PermissionGateScreen(
 
                 Spacer(modifier = Modifier.height(28.dp))
 
-                Button(
+                PillAction(
+                    label = stringResource(R.string.action_grant_access),
                     onClick = {
                         haptics.click()
                         onRequestPermission()
                     },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                        .testTag("grant_media_access_button"),
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                ) {
-                    Text(
-                        text = stringResource(R.string.action_grant_access),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
+                    modifier = Modifier.fillMaxWidth().testTag("grant_media_access_button"),
+                    primary = true,
+                )
 
                 if (isPermanentlyDenied) {
                     Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedButton(
+                    PillAction(
+                        label = stringResource(R.string.action_open_settings),
                         onClick = {
                             haptics.tick()
                             onOpenSettings()
                         },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("open_app_settings_button"),
-                        shape = CircleShape,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    ) {
-                        Icon(
-                            imageVector = Ph.GearSix,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.action_open_settings),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
+                        modifier = Modifier.fillMaxWidth().testTag("open_app_settings_button"),
+                    )
                 }
             }
         }

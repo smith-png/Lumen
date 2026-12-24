@@ -947,7 +947,7 @@ private fun FolderMediaCard(
                             ) {
                                 MediaThumbnail(
                                     item = previews[0],
-                                    shape = RoundedCornerShape(50),
+                                    shape = RoundedCornerShape(6.dp),
                                     targetSizePx = 200,
                                     fallbackIconSize = 20.dp,
                                     modifier = Modifier
@@ -956,7 +956,7 @@ private fun FolderMediaCard(
                                 )
                                 MediaThumbnail(
                                     item = previews[1],
-                                    shape = RoundedCornerShape(50),
+                                    shape = RoundedCornerShape(6.dp),
                                     targetSizePx = 200,
                                     fallbackIconSize = 20.dp,
                                     modifier = Modifier
@@ -973,7 +973,7 @@ private fun FolderMediaCard(
                                 ) {
                                     MediaThumbnail(
                                         item = previews[2],
-                                        shape = RoundedCornerShape(50),
+                                        shape = RoundedCornerShape(6.dp),
                                         targetSizePx = 200,
                                         fallbackIconSize = 20.dp,
                                         modifier = Modifier
@@ -983,7 +983,7 @@ private fun FolderMediaCard(
                                     if (previews.size >= 4) {
                                         MediaThumbnail(
                                             item = previews[3],
-                                            shape = RoundedCornerShape(50),
+                                            shape = RoundedCornerShape(6.dp),
                                             targetSizePx = 200,
                                             fallbackIconSize = 20.dp,
                                             modifier = Modifier
@@ -995,7 +995,7 @@ private fun FolderMediaCard(
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .fillMaxHeight()
-                                                .clip(RoundedCornerShape(50))
+                                                .clip(RoundedCornerShape(6.dp))
                                                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                                             contentAlignment = Alignment.Center,
                                         ) {

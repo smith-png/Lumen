@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.ui.graphics.Color
 import com.example.ui.icons.Ph
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.ui.draw.clip
@@ -70,25 +71,29 @@ fun PlaylistsTabContent(
             val keys = Playlists.all[name].orEmpty()
             val found = keys.mapNotNull { ItemActions.known[it] }
             val shown = keys.filter { ItemActions.known[it]?.title.orEmpty().contains(query, true) }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Action(Ph.ArrowLeft, "Back") { openName = null }
-                Text(
-                    name,
-                    Modifier.weight(1f).padding(start = 8.dp),
-                    style = MaterialTheme.typography.titleLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Action(Ph.PencilSimple, "Rename") { renaming = name }
-                Action(Ph.Trash, "Delete") { deleting = setOf(name) }
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+            ) {
+                Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Action(Ph.ArrowLeft, "Back") { openName = null }
+                    Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                        Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            if (keys.size == 1) "1 item" else "${keys.size} items",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Action(Ph.PencilSimple, "Rename") { renaming = name }
+                    Action(Ph.Trash, "Delete") { deleting = setOf(name) }
+                }
             }
-            Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { viewModel.playQueue(found, 0) }, enabled = found.isNotEmpty()) { Text("Play all") }
-                FilledTonalButton(
-                    onClick = { viewModel.playQueue(found.shuffled(), 0) },
-                    enabled = found.isNotEmpty(),
-                ) { Text("Shuffle") }
-                OutlinedButton(onClick = { picking = true }) { Text("Add") }
+            Row(Modifier.padding(top = 10.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PillAction("Play all", { viewModel.playQueue(found, 0) }, primary = true, enabled = found.isNotEmpty())
+                PillAction("Shuffle", { viewModel.playQueue(found.shuffled(), 0) }, enabled = found.isNotEmpty())
+                PillAction("Add", { picking = true })
             }
             if (keys.isEmpty()) Empty("This playlist is empty.", "Add videos and songs") { picking = true }
             LazyColumn(
@@ -99,7 +104,7 @@ fun PlaylistsTabContent(
                 items(shown, key = { it }) { k ->
                     val i = keys.indexOf(k)
                     val item = ItemActions.known[k]
-                    Entry(item?.title ?: "Missing file", item?.let { detail(it) }.orEmpty(), {
+                    Entry(item, item?.title ?: "Missing file", item?.let { detail(it) }.orEmpty(), {
                         if (item != null) viewModel.playQueue(found, found.indexOf(item))
                     }) {
                         // Moving is off while searching, because hidden rows would be skipped over.
@@ -151,24 +156,34 @@ fun PlaylistsTabContent(
                     val keys = Playlists.all[n].orEmpty()
                     val picked = n in marked
                     val toggle = { selected = if (picked) marked - n else marked + n }
-                    Column(
-                        Modifier.clip(MaterialTheme.shapes.large).combinedClickable(
-                            onClick = {
-                                if (marked.isEmpty()) {
-                                    viewModel.setSearchExpanded(false) // or the list search would hide items
-                                    openName = n
-                                } else {
-                                    toggle()
-                                }
-                                Unit
-                            },
-                            onLongClick = { toggle() },
-                        ),
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(24.dp))
+                            .combinedClickable(
+                                onClick = {
+                                    if (marked.isEmpty()) {
+                                        viewModel.setSearchExpanded(false) // or the list search would hide items
+                                        openName = n
+                                    } else {
+                                        toggle()
+                                    }
+                                    Unit
+                                },
+                                onLongClick = { toggle() },
+                            ),
+                        shape = RoundedCornerShape(24.dp),
+                        color = if (picked) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLow
+                        },
                     ) {
+                    Column(Modifier.padding(10.dp)) {
                         Cover(keys.firstNotNullOfOrNull { ItemActions.known[it] }, picked)
                         Text(
                             n,
-                            Modifier.padding(top = 6.dp),
+                            Modifier.padding(start = 2.dp, top = 8.dp),
                             style = MaterialTheme.typography.titleSmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -177,7 +192,9 @@ fun PlaylistsTabContent(
                             if (keys.size == 1) "1 item" else "${keys.size} items",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 2.dp),
                         )
+                    }
                     }
                 }
             }
@@ -202,20 +219,19 @@ fun PlaylistsTabContent(
         }
     }
     if (deleting.isNotEmpty()) {
-        AlertDialog(
-            onDismissRequest = { deleting = emptySet() },
-            title = { Text(if (deleting.size == 1) "Delete ${deleting.first()}?" else "Delete ${deleting.size} playlists?") },
-            text = { Text("Your files stay on the device.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    Playlists.deleteAll(context, deleting)
-                    openName = null
-                    selected = emptySet()
-                    deleting = emptySet()
-                }) { Text("Delete") }
+        LumenDialog(
+            title = if (deleting.size == 1) "Delete ${deleting.first()}?" else "Delete ${deleting.size} playlists?",
+            confirmLabel = "Delete",
+            onConfirm = {
+                Playlists.deleteAll(context, deleting)
+                openName = null
+                selected = emptySet()
+                deleting = emptySet()
             },
-            dismissButton = { TextButton(onClick = { deleting = emptySet() }) { Text("Cancel") } },
-        )
+            onDismiss = { deleting = emptySet() },
+        ) {
+            Text("Your files stay on the device.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
@@ -270,10 +286,12 @@ private fun ColumnScope.Picker(name: String, onDone: () -> Unit) {
         Action(Ph.X, "Cancel") { onDone() }
         Text("Add to $name", Modifier.weight(1f).padding(horizontal = 8.dp),
             style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Button(
-            onClick = { Playlists.add(context, name, selected.toList()); onDone() },
+        PillAction(
+            if (selected.isEmpty()) "Add" else "Add ${selected.size}",
+            { Playlists.add(context, name, selected.toList()); onDone() },
+            primary = true,
             enabled = selected.isNotEmpty(),
-        ) { Text(if (selected.isEmpty()) "Add" else "Add ${selected.size}") }
+        )
     }
     OutlinedTextField(
         value = query,
@@ -297,7 +315,7 @@ private fun ColumnScope.Picker(name: String, onDone: () -> Unit) {
         items(shown, key = { it.key() }) { item ->
             val k = item.key()
             val toggle = { selected = if (k in selected) selected - k else selected + k }
-            Entry(item.title, detail(item), toggle) {
+            Entry(item, item.title, detail(item), toggle) {
                 Checkbox(checked = k in selected, onCheckedChange = { toggle() })
             }
         }
@@ -310,16 +328,25 @@ private fun Action(icon: ImageVector, label: String, enabled: Boolean = true, on
 }
 
 @Composable
-private fun Entry(title: String, subtitle: String, onClick: () -> Unit, actions: @Composable RowScope.() -> Unit) {
+private fun Entry(item: MediaItem?, title: String, subtitle: String, onClick: () -> Unit, actions: @Composable RowScope.() -> Unit) {
     Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
-            Modifier.clickable(onClick = onClick).padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            Modifier.clickable(onClick = onClick).padding(start = 10.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (item != null) {
+                MediaThumbnail(
+                    item,
+                    Modifier.width(104.dp).height(64.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    targetSizePx = 280,
+                )
+                Spacer(Modifier.width(14.dp))
+            }
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (subtitle.isNotEmpty()) {
@@ -345,24 +372,30 @@ private fun Empty(message: String, action: String, onClick: () -> Unit) {
 private fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onSave: (String) -> Boolean) {
     var value by remember { mutableStateOf(initial) }
     var taken by remember { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            OutlinedTextField(
-                value = value,
-                onValueChange = { value = it; taken = false },
-                singleLine = true,
-                isError = taken,
-                supportingText = { if (taken) Text("That name is already used.") },
-            )
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { if (onSave(value.trim())) onDismiss() else taken = true },
-                enabled = value.isNotBlank(),
-            ) { Text("Save") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+    LumenDialog(
+        title = title,
+        confirmLabel = "Save",
+        onConfirm = { if (onSave(value.trim())) onDismiss() else taken = true },
+        onDismiss = onDismiss,
+        confirmEnabled = value.isNotBlank(),
+    ) {
+        TextField(
+            value = value,
+            onValueChange = { value = it; taken = false },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("Playlist name") },
+            singleLine = true,
+            isError = taken,
+            supportingText = if (taken) ({ Text("That name is already used.") }) else null,
+            shape = RoundedCornerShape(24.dp),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                errorContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                errorIndicatorColor = Color.Transparent,
+            ),
+        )
+    }
 }
