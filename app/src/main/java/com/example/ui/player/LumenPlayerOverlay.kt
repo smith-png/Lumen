@@ -175,11 +175,8 @@ fun LumenPlayerOverlay(
         SystemMediaControllerHelper(context = context, activity = activity)
     }
 
-    var activeIndex by remember(session.sessionId) {
-        mutableIntStateOf(
-            player?.currentMediaItemIndex?.takeIf { it in session.queue.indices }
-                ?: session.currentIndex,
-        )
+    var activeIndex by remember(session.sessionId, session.queue) {
+        mutableIntStateOf(session.currentIndex)
     }
     var isPlaying by remember(player) { mutableStateOf(player?.isPlaying == true) }
     var hasRenderedFirstFrame by remember(session.sessionId, player) {
@@ -401,7 +398,7 @@ fun LumenPlayerOverlay(
     }
 
     // Observe active MediaController / Player without releasing it (owned by LumenPlaybackService)
-    DisposableEffect(player) {
+    DisposableEffect(player, session.sessionId, session.queue) {
         if (player == null) {
             return@DisposableEffect onDispose {}
         }
@@ -411,7 +408,9 @@ fun LumenPlayerOverlay(
         subtitlesDisabled = player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
         playbackSpeed = player.playbackParameters.speed
         val initialIdx = player.currentMediaItemIndex
-        if (initialIdx in session.queue.indices) {
+        if (initialIdx in session.queue.indices &&
+            player.currentMediaItem?.mediaId == session.queue[initialIdx].id.toString()
+        ) {
             activeIndex = initialIdx
         }
         if ((player.videoSize.width) > 0) {

@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.Icons
+import com.example.ui.components.ItemActions
+import com.example.ui.components.PlaylistUi
 import androidx.compose.material3.windowsizeclass.WindowHeightSizeClass
 import com.example.ui.components.splitsColumns
 import com.example.ui.components.rememberFold
@@ -247,6 +251,22 @@ fun LumenAppScreen(
         }
     }
 
+    // Mirror queue edits into the player without interrupting what is playing.
+    LaunchedEffect(mediaController, uiState.playbackSession?.queue) {
+        val controller = mediaController ?: return@LaunchedEffect
+        val session = uiState.playbackSession ?: return@LaunchedEffect
+        if (preparedSessionId != session.sessionId) return@LaunchedEffect
+        val wanted = session.queue.map { it.id.toString() }
+        if (wanted == List(controller.mediaItemCount) { controller.getMediaItemAt(it).mediaId }) return@LaunchedEffect
+        val at = wanted.indexOf(controller.currentMediaItem?.mediaId)
+        if (at < 0) return@LaunchedEffect
+        val current = controller.currentMediaItemIndex
+        controller.removeMediaItems(current + 1, controller.mediaItemCount)
+        controller.removeMediaItems(0, current)
+        controller.addMediaItems(0, session.queue.take(at).map { buildExoMediaItem(it) })
+        controller.addMediaItems(session.queue.drop(at + 1).map { buildExoMediaItem(it) })
+    }
+
     val requiredPermissions = remember { requiredMediaPermissions() }
 
     val computeRationale = {
@@ -486,6 +506,8 @@ fun LumenAppScreen(
             }
         }
 
+        PlaylistUi(uiState.videos + uiState.audios, uiState.playbackSession, viewModel)
+
         if (showSortSheet) {
             SortBottomSheet(
                 currentField = uiState.sortField,
@@ -708,6 +730,12 @@ private fun PhoneAdaptiveShell(
                     }
                     NavigationBarItem(
                         selected = false,
+                        onClick = { ItemActions.showPlaylists = true },
+                        icon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = "Playlists") },
+                        label = { Text("Lists", style = MaterialTheme.typography.labelLarge) },
+                    )
+                    NavigationBarItem(
+                        selected = false,
                         onClick = onOpenSettings,
                         icon = { Icon(Ph.GearSix, contentDescription = "Settings") },
                         label = { Text("Settings", style = MaterialTheme.typography.labelLarge) },
@@ -794,6 +822,9 @@ private fun TabletAdaptiveShell(
                         tag = "rail_tab_${tab.name.lowercase()}",
                         onClick = { onSelectTab(tab) },
                     )
+                }
+                RailPill(Icons.AutoMirrored.Filled.QueueMusic, "Lists", false, "playlists_button") {
+                    ItemActions.showPlaylists = true
                 }
                 RailPill(Ph.GearSix, "Settings", false, "settings_button", onOpenSettings)
             }

@@ -34,6 +34,7 @@ fun PlayerToolsButton() {
                 item("Picture-in-picture") { PlayerTools.enterPip(activity) }
                 HorizontalDivider()
             }
+            item("Queue") { com.example.ui.components.ItemActions.showQueue = true }
             val a = PlayerTools.pointA
             if (a == null) item("Repeat: set A") { PlayerTools.pointA = PlayerTools.positionMs }
             else if (PlayerTools.pointB == null) item("Repeat: set B") {

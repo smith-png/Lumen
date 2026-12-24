@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.ui.components.ItemActions
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import com.example.ui.components.rememberWatchProgress
 import com.example.ui.components.continueWatching
@@ -561,6 +564,7 @@ private fun FolderMediaItemsList(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun VideoMediaCard(
     video: VideoItem,
@@ -575,7 +579,8 @@ private fun VideoMediaCard(
             .fillMaxWidth()
             .lumenPressScale(interactionSource)
             .clip(RoundedCornerShape(20.dp))
-            .clickable(
+            .combinedClickable(
+                onLongClick = { ItemActions.target = video },
                 interactionSource = interactionSource,
                 indication = ripple(color = MaterialTheme.colorScheme.primary),
                 onClick = {
@@ -666,6 +671,7 @@ private fun VideoMediaCard(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CompactVideoRow(
     video: VideoItem,
@@ -680,7 +686,8 @@ private fun CompactVideoRow(
             .fillMaxWidth()
             .lumenPressScale(interactionSource, pressedScale = 0.98f)
             .clip(RoundedCornerShape(20.dp))
-            .clickable(
+            .combinedClickable(
+                onLongClick = { ItemActions.target = video },
                 interactionSource = interactionSource,
                 indication = ripple(color = MaterialTheme.colorScheme.primary),
                 onClick = {
@@ -773,6 +780,7 @@ private fun CompactVideoRow(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AudioMediaRow(
     track: AudioItem,
@@ -787,7 +795,8 @@ private fun AudioMediaRow(
             .fillMaxWidth()
             .lumenPressScale(interactionSource, pressedScale = 0.98f)
             .clip(RoundedCornerShape(20.dp))
-            .clickable(
+            .combinedClickable(
+                onLongClick = { ItemActions.target = track },
                 interactionSource = interactionSource,
                 indication = ripple(color = MaterialTheme.colorScheme.primary),
                 onClick = {

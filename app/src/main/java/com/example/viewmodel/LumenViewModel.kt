@@ -1,5 +1,6 @@
 package com.example.viewmodel
 
+import com.example.data.key
 import android.app.Application
 import android.database.ContentObserver
 import android.os.Handler
@@ -403,6 +404,40 @@ class LumenViewModel(application: Application) : AndroidViewModel(application) {
             isPlayerFullScreen.value = true
             backgroundAudioEnabled.value = item is AudioItem || PlayerPrefs.backgroundAudio
         }
+    }
+
+    fun playQueue(items: List<MediaItem>, index: Int) {
+        val item = items.getOrNull(index) ?: return
+        playbackSession.value = PlaybackSession(item, items, index, "playlist")
+        isPlayerFullScreen.value = true
+        backgroundAudioEnabled.value = item is AudioItem || PlayerPrefs.backgroundAudio
+    }
+
+    fun enqueue(item: MediaItem, next: Boolean) {
+        val s = playbackSession.value ?: return playQueue(listOf(item), 0)
+        val current = s.queue.getOrNull(s.currentIndex) ?: return
+        if (item.key() == current.key()) return
+        val rest = s.queue.filter { it.key() != item.key() }.toMutableList()
+        val at = rest.indexOf(current)
+        rest.add(if (next) at + 1 else rest.size, item)
+        setQueue(s, rest, current)
+    }
+
+    fun moveInQueue(from: Int, to: Int) {
+        val s = playbackSession.value ?: return
+        if (from !in s.queue.indices || to !in s.queue.indices) return
+        val queue = s.queue.toMutableList().also { it.add(to, it.removeAt(from)) }
+        setQueue(s, queue, s.queue[s.currentIndex])
+    }
+
+    fun removeFromQueue(index: Int) {
+        val s = playbackSession.value ?: return
+        if (index == s.currentIndex || index !in s.queue.indices) return
+        setQueue(s, s.queue.filterIndexed { i, _ -> i != index }, s.queue[s.currentIndex])
+    }
+
+    private fun setQueue(s: PlaybackSession, queue: List<MediaItem>, current: MediaItem) {
+        playbackSession.value = s.copy(queue = queue, currentItem = current, currentIndex = queue.indexOf(current))
     }
 
     fun updateSessionIndex(index: Int) {
