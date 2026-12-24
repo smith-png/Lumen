@@ -110,7 +110,6 @@ import com.example.ui.components.LibraryLoadingState
 import com.example.ui.components.LibraryTopHeader
 import com.example.ui.components.LocalAnimatedVisibilityScope
 import com.example.ui.components.LocalSharedTransitionScope
-import com.example.ui.components.LumenLogoLockup
 import com.example.ui.components.LumenLogoVariant
 import com.example.ui.components.LumenMark
 import com.example.ui.components.LumenMotion
@@ -125,7 +124,6 @@ import com.example.ui.player.buildExoMediaItem
 import com.example.viewmodel.LumenUiState
 import com.example.viewmodel.LumenViewModel
 import com.example.viewmodel.PlaybackSession
-import kotlinx.coroutines.delay
 
 private class LibraryScrollStates(
     val videosGridState: LazyGridState,
@@ -151,12 +149,13 @@ fun LumenAppScreen(
 
     var showSortSheet by remember { mutableStateOf(false) }
     var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
-    var splashDismissed by remember { mutableStateOf(false) }
+    // Saveable, so the splash plays on a fresh launch and not when the activity is recreated.
+    var splashDismissed by rememberSaveable { mutableStateOf(false) }
+    var splashPlayed by remember { mutableStateOf(false) }
     val animationsEnabled = remember(context) { areSystemAnimationsEnabled(context) }
 
-    LaunchedEffect(uiState.permissionStatus) {
-        if (uiState.permissionStatus != PermissionStatus.CHECKING && !splashDismissed) {
-            delay(if (animationsEnabled) 650L else 200L)
+    LaunchedEffect(uiState.permissionStatus, splashPlayed) {
+        if (splashPlayed && uiState.permissionStatus != PermissionStatus.CHECKING) {
             splashDismissed = true
         }
     }
@@ -488,29 +487,10 @@ fun LumenAppScreen(
         AnimatedVisibility(
             visible = !splashDismissed && fullScreenSession == null,
             enter = fadeIn(tween(0)),
-            exit = if (animationsEnabled) fadeOut(tween(durationMillis = 220)) else fadeOut(tween(0)),
+            exit = if (animationsEnabled) fadeOut(tween(durationMillis = 300)) else fadeOut(tween(0)),
         ) {
-            LumenSplashOverlay()
+            LumenSplashOverlay(animationsEnabled, onPlayed = { splashPlayed = true })
         }
-    }
-}
-
-@Composable
-private fun LumenSplashOverlay(
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .testTag("lumen_splash_screen"),
-        contentAlignment = Alignment.Center,
-    ) {
-        LumenLogoLockup(
-            emblemHeight = 36.dp,
-            applyMinimumClearSpace = true,
-            contentDescription = stringResource(R.string.cd_lumen_logo),
-        )
     }
 }
 

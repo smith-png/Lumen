@@ -16,16 +16,17 @@ enum class AccentColor(
     val containerLight: Color,
     val containerDark: Color,
     @DrawableRes val emblem: Int,
+    @DrawableRes val pane: Int,
     val launcherAlias: String,
 ) {
     ORANGE("Orange", LumenMatteOrange, OrangeContainerLight, OrangeContainerDark,
-        R.drawable.lumen_emblem_orange, "com.example.IconOrange"),
+        R.drawable.lumen_emblem_orange, R.drawable.lumen_pane_orange, "com.example.IconOrange"),
     TEAL("Teal", Color(0xFF2FB0A5), Color(0xFFCFE6E0), Color(0xFF13302D),
-        R.drawable.lumen_emblem_teal, "com.example.IconTeal"),
+        R.drawable.lumen_emblem_teal, R.drawable.lumen_pane_teal, "com.example.IconTeal"),
     VIOLET("Violet", Color(0xFF8A6BDB), Color(0xFFE0D8F2), Color(0xFF261F3D),
-        R.drawable.lumen_emblem_violet, "com.example.IconViolet"),
+        R.drawable.lumen_emblem_violet, R.drawable.lumen_pane_violet, "com.example.IconViolet"),
     ROSE("Rose", Color(0xFFD4537A), Color(0xFFF2D6DD), Color(0xFF3A1A25),
-        R.drawable.lumen_emblem_rose, "com.example.IconRose"),
+        R.drawable.lumen_emblem_rose, R.drawable.lumen_pane_rose, "com.example.IconRose"),
 }
 
 /** Holds the chosen accent and remembers it across app restarts. */
