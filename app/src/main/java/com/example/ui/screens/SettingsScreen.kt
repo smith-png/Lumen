@@ -263,7 +263,6 @@ private fun AppearanceSection(onOpenAccent: () -> Unit) {
 
     Spacer(Modifier.height(8.dp))
 
-    val context = LocalContext.current
     val haptics = rememberLumenHaptics()
     Row(
         modifier = Modifier
