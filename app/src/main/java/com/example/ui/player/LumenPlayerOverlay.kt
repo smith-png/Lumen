@@ -101,6 +101,7 @@ import com.example.data.MediaStoreScanner
 import com.example.model.AudioItem
 import com.example.model.MediaItem
 import com.example.model.VideoItem
+import com.example.playback.SyncDelays
 import com.example.ui.components.LumenMotion
 import com.example.ui.components.MediaSharedElementKey
 import com.example.ui.components.MediaThumbnail
@@ -199,6 +200,11 @@ fun LumenPlayerOverlay(
     }
     var activeCues by remember { mutableStateOf<List<String>>(emptyList()) }
 
+    var syncMode by remember { mutableStateOf<SyncMode?>(null) }
+    var syncDelayMs by remember { mutableLongStateOf(0L) }
+    var subtitleReloadTick by remember { mutableIntStateOf(0) }
+    var subtitleAppliedMs by remember { mutableLongStateOf(0L) }
+
     var errorInfo by remember { mutableStateOf<PlayerErrorInfo?>(null) }
     var statusBannerText by remember { mutableStateOf<String?>(null) }
     var resumedFromMs by remember(session.sessionId) {
@@ -258,6 +264,38 @@ fun LumenPlayerOverlay(
             }
             else -> handleClose()
         }
+    }
+
+    BackHandler(enabled = syncMode != null) { syncMode = null }
+
+    val openSyncPanel: (SyncMode) -> Unit = { mode ->
+        SyncDelays.load(context, currentMediaItem.id.toString())
+        syncDelayMs = if (mode == SyncMode.SUBTITLE) {
+            SyncDelays.subtitleUs / 1_000L
+        } else {
+            SyncDelays.audioUs / 1_000L
+        }
+        subtitleAppliedMs = SyncDelays.subtitleUs / 1_000L
+        subtitleReloadTick = 0
+        activeSheet = ActivePlayerSheet.NONE
+        controlsVisible = false
+        syncMode = mode
+    }
+
+    LaunchedEffect(currentMediaItem.id) { syncMode = null }
+
+    // A later subtitle delay needs lines that have already gone by, so after the last
+    // tap, step back far enough for the player to read them again.
+    LaunchedEffect(subtitleReloadTick) {
+        if (subtitleReloadTick == 0) return@LaunchedEffect
+        delay(800L)
+        val target = SyncDelays.subtitleUs / 1_000L
+        if (target > subtitleAppliedMs) {
+            player?.let {
+                it.seekTo((it.currentPosition - target.coerceAtLeast(0L) - 500L).coerceAtLeast(0L))
+            }
+        }
+        subtitleAppliedMs = target
     }
 
     // Reset brightness override when leaving the full-screen player
@@ -860,6 +898,32 @@ fun LumenPlayerOverlay(
                             }
                         }
 
+                        // Subtitle / audio delay panel
+                        syncMode?.let { mode ->
+                            if (!isControlsLocked && errorInfo == null) {
+                                SyncPanel(
+                                    mode = mode,
+                                    delayMs = syncDelayMs,
+                                    currentPositionMs = { player?.currentPosition ?: 0L },
+                                    onDelayChange = { requested ->
+                                        haptics.tick()
+                                        if (mode == SyncMode.SUBTITLE) {
+                                            SyncDelays.setSubtitleMs(context, requested)
+                                            syncDelayMs = SyncDelays.subtitleUs / 1_000L
+                                            subtitleReloadTick++
+                                        } else {
+                                            SyncDelays.setAudioMs(context, requested)
+                                            syncDelayMs = SyncDelays.audioUs / 1_000L
+                                        }
+                                    },
+                                    onClose = { syncMode = null },
+                                    modifier = Modifier
+                                        .align(Alignment.CenterEnd)
+                                        .padding(horizontal = 16.dp),
+                                )
+                            }
+                        }
+
                         // Unlock pill shown when user taps screen while locked
                         AnimatedVisibility(
                             visible = isControlsLocked && showLockedHint && errorInfo == null,
@@ -1174,6 +1238,7 @@ fun LumenPlayerOverlay(
                         )
                         .build()
                 },
+                onOpenDelay = { openSyncPanel(SyncMode.AUDIO) },
                 onDismiss = { activeSheet = ActivePlayerSheet.NONE },
             )
         }
@@ -1211,6 +1276,7 @@ fun LumenPlayerOverlay(
                         arrayOf("application/x-subrip", "text/plain", "text/*", "*/*"),
                     )
                 },
+                onOpenDelay = { openSyncPanel(SyncMode.SUBTITLE) },
                 onDismiss = { activeSheet = ActivePlayerSheet.NONE },
             )
         }

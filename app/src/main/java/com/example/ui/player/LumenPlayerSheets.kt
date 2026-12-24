@@ -325,6 +325,7 @@ fun SpeedSelectorSheet(
 fun AudioTrackSelectorSheet(
     audioTracks: List<SelectableTrackInfo>,
     onSelectTrack: (SelectableTrackInfo) -> Unit,
+    onOpenDelay: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val haptics = rememberLumenHaptics()
@@ -349,6 +350,21 @@ fun AudioTrackSelectorSheet(
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            OutlinedButton(
+                onClick = {
+                    onOpenDelay()
+                },
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .testTag("audio_delay_button"),
+            ) {
+                Text(text = "Audio delay", style = MaterialTheme.typography.labelLarge)
+            }
 
             Spacer(modifier = Modifier.height(14.dp))
 
@@ -404,6 +420,7 @@ fun SubtitleSelectorSheet(
     onDisableSubtitles: () -> Unit,
     onSelectSubtitle: (SelectableTrackInfo) -> Unit,
     onPickExternalSrt: () -> Unit,
+    onOpenDelay: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val haptics = rememberLumenHaptics()
@@ -428,6 +445,21 @@ fun SubtitleSelectorSheet(
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            OutlinedButton(
+                onClick = {
+                    onOpenDelay()
+                },
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .testTag("subtitle_delay_button"),
+            ) {
+                Text(text = "Subtitle delay", style = MaterialTheme.typography.labelLarge)
+            }
 
             Spacer(modifier = Modifier.height(14.dp))
 
