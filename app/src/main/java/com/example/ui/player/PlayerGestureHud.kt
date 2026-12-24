@@ -149,7 +149,7 @@ fun VerticalGestureCapsuleHud(
         }
 
         Surface(
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(20.dp),
             color = com.example.ui.theme.LumenCharcoal.copy(alpha = 0.92f),
             border = BorderStroke(1.dp, com.example.ui.theme.CharcoalOutline),
             modifier = Modifier
@@ -176,7 +176,7 @@ fun VerticalGestureCapsuleHud(
                     modifier = Modifier
                         .width(8.dp)
                         .height(128.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(RoundedCornerShape(50))
                         .background(com.example.ui.theme.CharcoalHighest),
                     contentAlignment = Alignment.BottomCenter,
                 ) {
@@ -184,7 +184,7 @@ fun VerticalGestureCapsuleHud(
                         modifier = Modifier
                             .fillMaxWidth()
                             .fillMaxHeight(fraction = animatedFill)
-                            .clip(RoundedCornerShape(4.dp))
+                            .clip(RoundedCornerShape(50))
                             .background(MaterialTheme.colorScheme.primary),
                     )
                 }
@@ -211,7 +211,7 @@ fun DoubleTapSeekFeedback(
         modifier = modifier,
     ) {
         Surface(
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(20.dp),
             color = com.example.ui.theme.LumenCharcoal.copy(alpha = 0.90f),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
             modifier = Modifier.testTag("double_tap_seek_feedback"),

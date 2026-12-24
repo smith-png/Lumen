@@ -420,7 +420,7 @@ private fun FolderDetailSubheader(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
@@ -540,7 +540,7 @@ private fun VideoMediaCard(
         modifier = Modifier
             .fillMaxWidth()
             .lumenPressScale(interactionSource)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(20.dp))
             .clickable(
                 interactionSource = interactionSource,
                 indication = ripple(color = MaterialTheme.colorScheme.primary),
@@ -563,11 +563,11 @@ private fun VideoMediaCard(
                         source = sharedSource,
                     ),
                 )
-                .clip(RoundedCornerShape(10.dp)),
+                .clip(RoundedCornerShape(20.dp)),
         ) {
             MediaThumbnail(
                 item = video,
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(20.dp),
                 targetSizePx = 480,
                 fallbackIconSize = 34.dp,
                 modifier = Modifier.fillMaxSize(),
@@ -578,7 +578,7 @@ private fun VideoMediaCard(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(8.dp),
-                    shape = RoundedCornerShape(4.dp),
+                    shape = RoundedCornerShape(50),
                     color = LumenCharcoal.copy(alpha = 0.88f),
                     border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
                 ) {
@@ -595,7 +595,7 @@ private fun VideoMediaCard(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(8.dp),
-                shape = RoundedCornerShape(4.dp),
+                shape = RoundedCornerShape(50),
                 color = LumenCharcoal.copy(alpha = 0.90f),
             ) {
                 Text(
@@ -644,7 +644,7 @@ private fun CompactVideoRow(
         modifier = Modifier
             .fillMaxWidth()
             .lumenPressScale(interactionSource, pressedScale = 0.98f)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(20.dp))
             .clickable(
                 interactionSource = interactionSource,
                 indication = ripple(color = MaterialTheme.colorScheme.primary),
@@ -654,7 +654,7 @@ private fun CompactVideoRow(
                 },
             )
             .testTag("compact_video_row_${video.id}"),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
@@ -678,7 +678,7 @@ private fun CompactVideoRow(
             ) {
                 MediaThumbnail(
                     item = video,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(20.dp),
                     targetSizePx = 280,
                     fallbackIconSize = 24.dp,
                     modifier = Modifier.fillMaxSize(),
@@ -687,7 +687,7 @@ private fun CompactVideoRow(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(4.dp),
-                    shape = RoundedCornerShape(4.dp),
+                    shape = RoundedCornerShape(50),
                     color = LumenCharcoal.copy(alpha = 0.90f),
                 ) {
                     Text(
@@ -750,7 +750,7 @@ private fun AudioMediaRow(
         modifier = Modifier
             .fillMaxWidth()
             .lumenPressScale(interactionSource, pressedScale = 0.98f)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(20.dp))
             .clickable(
                 interactionSource = interactionSource,
                 indication = ripple(color = MaterialTheme.colorScheme.primary),
@@ -760,7 +760,7 @@ private fun AudioMediaRow(
                 },
             )
             .testTag("audio_row_${track.id}"),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
@@ -772,7 +772,7 @@ private fun AudioMediaRow(
         ) {
             MediaThumbnail(
                 item = track,
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(20.dp),
                 targetSizePx = 220,
                 fallbackIconSize = 26.dp,
                 modifier = Modifier
@@ -838,7 +838,7 @@ private fun FolderMediaCard(
         modifier = Modifier
             .fillMaxWidth()
             .lumenPressScale(interactionSource)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(24.dp))
             .clickable(
                 interactionSource = interactionSource,
                 indication = ripple(color = MaterialTheme.colorScheme.primary),
@@ -848,7 +848,7 @@ private fun FolderMediaCard(
                 },
             )
             .testTag("folder_card_${folder.bucketId}"),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(24.dp),
         color = if (isSelected) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
@@ -868,7 +868,7 @@ private fun FolderMediaCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(4f / 3f)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(20.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainer),
             ) {
                 val previews = folder.previewItems
@@ -886,7 +886,7 @@ private fun FolderMediaCard(
                     previews.size == 1 -> {
                         MediaThumbnail(
                             item = previews[0],
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(20.dp),
                             targetSizePx = 360,
                             fallbackIconSize = 30.dp,
                             modifier = Modifier.fillMaxSize(),
@@ -905,7 +905,7 @@ private fun FolderMediaCard(
                             ) {
                                 MediaThumbnail(
                                     item = previews[0],
-                                    shape = RoundedCornerShape(6.dp),
+                                    shape = RoundedCornerShape(50),
                                     targetSizePx = 200,
                                     fallbackIconSize = 20.dp,
                                     modifier = Modifier
@@ -914,7 +914,7 @@ private fun FolderMediaCard(
                                 )
                                 MediaThumbnail(
                                     item = previews[1],
-                                    shape = RoundedCornerShape(6.dp),
+                                    shape = RoundedCornerShape(50),
                                     targetSizePx = 200,
                                     fallbackIconSize = 20.dp,
                                     modifier = Modifier
@@ -931,7 +931,7 @@ private fun FolderMediaCard(
                                 ) {
                                     MediaThumbnail(
                                         item = previews[2],
-                                        shape = RoundedCornerShape(6.dp),
+                                        shape = RoundedCornerShape(50),
                                         targetSizePx = 200,
                                         fallbackIconSize = 20.dp,
                                         modifier = Modifier
@@ -941,7 +941,7 @@ private fun FolderMediaCard(
                                     if (previews.size >= 4) {
                                         MediaThumbnail(
                                             item = previews[3],
-                                            shape = RoundedCornerShape(6.dp),
+                                            shape = RoundedCornerShape(50),
                                             targetSizePx = 200,
                                             fallbackIconSize = 20.dp,
                                             modifier = Modifier
@@ -953,7 +953,7 @@ private fun FolderMediaCard(
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .fillMaxHeight()
-                                                .clip(RoundedCornerShape(6.dp))
+                                                .clip(RoundedCornerShape(50))
                                                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                                             contentAlignment = Alignment.Center,
                                         ) {
@@ -974,7 +974,7 @@ private fun FolderMediaCard(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(6.dp),
-                    shape = RoundedCornerShape(4.dp),
+                    shape = RoundedCornerShape(50),
                     color = LumenCharcoal.copy(alpha = 0.90f),
                 ) {
                     Text(

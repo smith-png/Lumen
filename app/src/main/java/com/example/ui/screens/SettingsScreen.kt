@@ -1,5 +1,18 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.text.style.TextOverflow
+import com.example.ui.components.LocalHazeState
+import com.example.ui.components.lumenGlass
+import com.example.ui.components.lumenHazeSource
+import com.example.ui.components.rememberLumenHaptics
+import dev.chrisbanes.haze.rememberHazeState
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -75,41 +88,66 @@ fun SettingsScreen(page: SettingsPage, onNavigate: (SettingsPage?) -> Unit, onRe
     }
     BackHandler(onBack = back)
 
+    val haptics = rememberLumenHaptics()
+    val haze = rememberHazeState()
+    val scroll = key(page) { rememberScrollState() }
+    val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Box(
-            modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            Column(
-                modifier = Modifier
-                    .widthIn(max = 640.dp)
-                    .fillMaxWidth()
-                    // Each folder keeps its own scroll position, starting at the top.
-                    .verticalScroll(key(page) { rememberScrollState() })
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = back, modifier = Modifier.testTag("settings_back_button")) {
+        CompositionLocalProvider(LocalHazeState provides haze) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                Box(Modifier.fillMaxSize().lumenHazeSource(), contentAlignment = Alignment.TopCenter) {
+                    Column(
+                        modifier = Modifier
+                            .widthIn(max = 720.dp)
+                            .fillMaxWidth()
+                            .verticalScroll(scroll)
+                            .navigationBarsPadding()
+                            .padding(start = 16.dp, end = 16.dp, top = topInset + 76.dp, bottom = 24.dp),
+                    ) {
+                        when (page) {
+                            SettingsPage.ROOT -> FolderList(onOpen = {
+                                haptics.tick()
+                                onNavigate(it)
+                            })
+                            SettingsPage.APPEARANCE -> AppearanceSection(onOpenAccent = {
+                                haptics.tick()
+                                onNavigate(SettingsPage.ACCENT)
+                            })
+                            SettingsPage.PLAYER -> PlayerSection()
+                            SettingsPage.SUBTITLES -> SubtitleStyleControls(Modifier.padding(horizontal = 12.dp))
+                            SettingsPage.AUDIO -> AudioSection()
+                            SettingsPage.LIBRARY -> LibrarySection(onRescan)
+                            SettingsPage.ABOUT -> AboutSection()
+                            SettingsPage.ACCENT -> AccentPage()
+                        }
+                    }
+                }
+                // Floating blurred header pill; the page scrolls underneath it.
+                Row(
+                    modifier = Modifier
+                        .statusBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .widthIn(max = 688.dp)
+                        .fillMaxWidth()
+                        .clip(CircleShape)
+                        .lumenGlass()
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                        .padding(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(
+                        onClick = {
+                            haptics.tick()
+                            back()
+                        },
+                        modifier = Modifier.testTag("settings_back_button"),
+                    ) {
                         Icon(Ph.ArrowLeft, contentDescription = "Back")
                     }
                     Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = page.title,
-                        style = MaterialTheme.typography.headlineSmall,
-                    )
+                    Text(text = page.title, style = MaterialTheme.typography.titleLarge)
                 }
-                Spacer(Modifier.height(20.dp))
-                when (page) {
-                    SettingsPage.ROOT -> FolderList(onOpen = { onNavigate(it) })
-                    SettingsPage.APPEARANCE -> AppearanceSection(onOpenAccent = { onNavigate(SettingsPage.ACCENT) })
-                    SettingsPage.PLAYER -> PlayerSection()
-                    SettingsPage.SUBTITLES -> SubtitleStyleControls(Modifier.padding(horizontal = 12.dp))
-                    SettingsPage.AUDIO -> AudioSection()
-                    SettingsPage.LIBRARY -> LibrarySection(onRescan)
-                    SettingsPage.ABOUT -> AboutSection()
-                    SettingsPage.ACCENT -> AccentPage()
-                }
-                Spacer(Modifier.height(24.dp))
             }
         }
     }
@@ -117,33 +155,60 @@ fun SettingsScreen(page: SettingsPage, onNavigate: (SettingsPage?) -> Unit, onRe
 
 @Composable
 private fun FolderList(onOpen: (SettingsPage) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SettingsPage.entries
-            .filter { it != SettingsPage.ROOT && it != SettingsPage.ACCENT }
-            .forEach { folder ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(MaterialTheme.shapes.medium)
-                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                        .clickable { onOpen(folder) }
-                        .testTag("settings_folder_${folder.name.lowercase()}")
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Ph.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(16.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(folder.title, style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            folder.summary,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Icon(Ph.CaretRight, contentDescription = null)
+    val folders = SettingsPage.entries.filter { it != SettingsPage.ROOT && it != SettingsPage.ACCENT }
+    BoxWithConstraints {
+        val columns = if (maxWidth >= 520.dp) 2 else 1
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            folders.chunked(columns).forEach { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    pair.forEach { FolderPill(it, Modifier.weight(1f)) { onOpen(it) } }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun FolderPill(folder: SettingsPage, modifier: Modifier, onClick: () -> Unit) {
+    val icon = when (folder) {
+        SettingsPage.APPEARANCE -> Ph.Palette
+        SettingsPage.PLAYER -> Ph.PlayFill
+        SettingsPage.SUBTITLES -> Ph.ClosedCaptioning
+        SettingsPage.AUDIO -> Ph.Headphones
+        SettingsPage.LIBRARY -> Ph.FolderOpen
+        else -> Ph.ShieldCheck
+    }
+    Row(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+            .clickable(onClick = onClick)
+            .testTag("settings_folder_${folder.name.lowercase()}")
+            .padding(start = 10.dp, end = 18.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(folder.title, style = MaterialTheme.typography.titleMedium)
+            Text(
+                folder.summary,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Icon(Ph.CaretRight, contentDescription = null, modifier = Modifier.size(18.dp))
     }
 }
 
@@ -152,11 +217,11 @@ private fun AppearanceSection(onOpenAccent: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
+            .clip(RoundedCornerShape(50))
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .clickable(onClick = onOpenAccent)
             .testTag("settings_accent_row")
-            .padding(16.dp),
+            .padding(horizontal = 24.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Ph.Palette, contentDescription = null)
@@ -175,18 +240,22 @@ private fun AppearanceSection(onOpenAccent: () -> Unit) {
     Spacer(Modifier.height(8.dp))
 
     val context = LocalContext.current
+    val haptics = rememberLumenHaptics()
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
+            .clip(RoundedCornerShape(50))
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .toggleable(
                 value = AccentStore.amoled,
                 role = Role.Switch,
-                onValueChange = { AccentStore.setAmoled(context, it) },
+                onValueChange = {
+                    haptics.tick()
+                    AccentStore.setAmoled(context, it)
+                },
             )
             .testTag("settings_amoled_row")
-            .padding(16.dp),
+            .padding(horizontal = 24.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -203,13 +272,17 @@ private fun AppearanceSection(onOpenAccent: () -> Unit) {
 
 @Composable
 private fun SwitchRow(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val haptics = rememberLumenHaptics()
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
+            .clip(RoundedCornerShape(50))
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
-            .padding(16.dp),
+            .toggleable(value = checked, role = Role.Switch, onValueChange = {
+                haptics.tick()
+                onChange(it)
+            })
+            .padding(horizontal = 24.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -286,13 +359,14 @@ private fun AboutSection() {
 @Composable
 private fun AccentPage() {
     val context = LocalContext.current
+    val haptics = rememberLumenHaptics()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         AccentColor.entries.forEach { accent ->
             val selected = accent == AccentStore.current
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.medium)
+                    .clip(RoundedCornerShape(50))
                     .background(
                         if (selected) MaterialTheme.colorScheme.primaryContainer
                         else MaterialTheme.colorScheme.surfaceContainerLow,
@@ -300,10 +374,13 @@ private fun AccentPage() {
                     .selectable(
                         selected = selected,
                         role = Role.RadioButton,
-                        onClick = { AccentStore.select(context, accent) },
+                        onClick = {
+                            haptics.tick()
+                            AccentStore.select(context, accent)
+                        },
                     )
                     .testTag("accent_${accent.name.lowercase()}")
-                    .padding(16.dp),
+                    .padding(horizontal = 24.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(32.dp).clip(CircleShape).background(accent.color))

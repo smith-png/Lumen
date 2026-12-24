@@ -62,7 +62,7 @@ fun SyncPanel(
 
     Surface(
         modifier = modifier.widthIn(max = 360.dp).testTag("sync_panel"),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(24.dp),
         color = LumenCharcoal.copy(alpha = 0.86f),
         contentColor = LumenCream,
     ) {

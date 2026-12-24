@@ -41,7 +41,7 @@ fun SubtitleOverlayBox(
     val scale = PlayerPrefs.subtitleScale
     Surface(
         modifier = modifier.widthIn(max = 720.dp),
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(20.dp),
         color = if (background == SubtitleBackground.NONE) {
             Color.Transparent
         } else {
@@ -74,7 +74,7 @@ fun SubtitleStyleControls(modifier: Modifier = Modifier) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color(0xFF3A3A3A), RoundedCornerShape(10.dp))
+                .background(Color(0xFF3A3A3A), RoundedCornerShape(20.dp))
                 .padding(12.dp),
             contentAlignment = Alignment.Center,
         ) {

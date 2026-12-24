@@ -208,7 +208,7 @@ fun SpeedSelectorSheet(
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
     ) {
         Column(
             modifier = Modifier
@@ -289,7 +289,7 @@ fun SpeedSelectorSheet(
                             haptics.tick()
                             onSelectSpeed(preset)
                         },
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(20.dp),
                         color = if (selected) {
                             MaterialTheme.colorScheme.primary
                         } else {
@@ -336,7 +336,7 @@ fun AudioTrackSelectorSheet(
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
     ) {
         Column(
             modifier = Modifier
@@ -357,7 +357,7 @@ fun AudioTrackSelectorSheet(
                 onClick = {
                     onOpenDelay()
                 },
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(20.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
@@ -370,7 +370,7 @@ fun AudioTrackSelectorSheet(
 
             if (audioTracks.isEmpty()) {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(24.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth(),
@@ -431,7 +431,7 @@ fun SubtitleSelectorSheet(
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
     ) {
         Column(
             modifier = Modifier
@@ -452,7 +452,7 @@ fun SubtitleSelectorSheet(
                 onClick = {
                     onOpenDelay()
                 },
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(20.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
@@ -468,7 +468,7 @@ fun SubtitleSelectorSheet(
                     haptics.click()
                     onPickExternalSrt()
                 },
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(20.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -555,10 +555,10 @@ private fun TrackOptionRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(20.dp))
             .clickable(enabled = enabled, onClick = onClick)
             .testTag(testTag),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(20.dp),
         color = if (selected) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
@@ -639,7 +639,7 @@ fun UnsupportedFormatErrorCard(
             modifier = Modifier
                 .widthIn(max = 420.dp)
                 .testTag("player_error_card"),
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
         ) {
@@ -650,7 +650,7 @@ fun UnsupportedFormatErrorCard(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.errorContainer,
                     modifier = Modifier.size(56.dp),
                 ) {
@@ -693,7 +693,7 @@ fun UnsupportedFormatErrorCard(
                             haptics.tick()
                             onClose()
                         },
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(20.dp),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         modifier = Modifier
                             .weight(1f)
@@ -712,7 +712,7 @@ fun UnsupportedFormatErrorCard(
                                 haptics.click()
                                 onNext()
                             },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(20.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary,

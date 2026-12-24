@@ -145,7 +145,7 @@ fun Modifier.lumenPressScale(
 fun MediaThumbnail(
     item: MediaItem,
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(10.dp),
+    shape: Shape = RoundedCornerShape(20.dp),
     targetSizePx: Int = 420,
     fallbackIconSize: Dp = 28.dp,
 ) {

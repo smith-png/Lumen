@@ -68,7 +68,7 @@ fun PermissionGateScreen(
     ) {
         Surface(
             modifier = Modifier.widthIn(max = 460.dp),
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLowest,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
@@ -81,7 +81,7 @@ fun PermissionGateScreen(
                 if (isPermanentlyDenied) {
                     Surface(
                         modifier = Modifier.size(64.dp),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(24.dp),
                         color = LumenCharcoal,
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -125,7 +125,7 @@ fun PermissionGateScreen(
                 Spacer(modifier = Modifier.height(22.dp))
 
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
@@ -162,7 +162,7 @@ fun PermissionGateScreen(
                         .fillMaxWidth()
                         .height(52.dp)
                         .testTag("grant_media_access_button"),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(20.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -185,7 +185,7 @@ fun PermissionGateScreen(
                             .fillMaxWidth()
                             .height(48.dp)
                             .testTag("open_app_settings_button"),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(20.dp),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     ) {
                         Icon(
@@ -217,7 +217,7 @@ fun PartialAccessBanner(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.primaryContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
     ) {
@@ -272,7 +272,7 @@ fun LibraryLoadingState(
             .padding(horizontal = 16.dp),
     ) {
         Surface(
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier
@@ -320,7 +320,7 @@ fun LibraryLoadingState(
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(16f / 10f)
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(20.dp))
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = pulseAlpha)),
                     )
                     Spacer(modifier = Modifier.height(10.dp))
@@ -328,7 +328,7 @@ fun LibraryLoadingState(
                         modifier = Modifier
                             .fillMaxWidth(0.76f)
                             .height(14.dp)
-                            .clip(RoundedCornerShape(4.dp))
+                            .clip(RoundedCornerShape(50))
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = pulseAlpha)),
                     )
                     Spacer(modifier = Modifier.height(6.dp))
@@ -336,7 +336,7 @@ fun LibraryLoadingState(
                         modifier = Modifier
                             .fillMaxWidth(0.45f)
                             .height(11.dp)
-                            .clip(RoundedCornerShape(4.dp))
+                            .clip(RoundedCornerShape(50))
                             .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = pulseAlpha)),
                     )
                 }
@@ -404,7 +404,7 @@ fun LibraryEmptyState(
         ) {
             Surface(
                 modifier = Modifier.size(68.dp),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             ) {
@@ -446,7 +446,7 @@ fun LibraryEmptyState(
                 modifier = Modifier
                     .height(48.dp)
                     .testTag("empty_state_action_button"),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(20.dp),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             ) {
                 Icon(

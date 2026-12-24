@@ -1,5 +1,10 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.draw.blur
+import androidx.compose.foundation.layout.Arrangement
 import com.example.ui.components.LocalBottomBarInset
 import com.example.ui.components.LocalHazeState
 import com.example.ui.components.lumenGlass
@@ -326,7 +331,11 @@ fun LumenAppScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
+        SharedTransitionLayout(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (showSortSheet) Modifier.blur(18.dp) else Modifier),
+        ) {
             AnimatedContent(
                 targetState = fullScreenSession,
                 contentKey = { it != null },
@@ -431,7 +440,10 @@ fun LumenAppScreen(
                                         onRequestFullPermissions = { permissionLauncher.launch(requiredPermissions) },
                                         onOpenSortSheet = { showSortSheet = true },
                                         miniPlayerBar = miniBarContent,
-                                        onOpenSettings = { settingsPage = SettingsPage.ROOT },
+                                        onOpenSettings = {
+                                            haptics.tick()
+                                            settingsPage = SettingsPage.ROOT
+                                        },
                                         viewModel = viewModel,
                                     )
                                 } else {
@@ -445,7 +457,10 @@ fun LumenAppScreen(
                                         onRequestFullPermissions = { permissionLauncher.launch(requiredPermissions) },
                                         onOpenSortSheet = { showSortSheet = true },
                                         miniPlayerBar = miniBarContent,
-                                        onOpenSettings = { settingsPage = SettingsPage.ROOT },
+                                        onOpenSettings = {
+                                            haptics.tick()
+                                            settingsPage = SettingsPage.ROOT
+                                        },
                                         viewModel = viewModel,
                                     )
                                 }
@@ -466,21 +481,30 @@ fun LumenAppScreen(
             )
         }
 
-        AnimatedContent(
-            targetState = if (fullScreenSession == null) settingsPage else null,
-            transitionSpec = {
-                val dir = if (settingsDepth(targetState) > settingsDepth(initialState)) 1 else -1
-                (slideInHorizontally(spring(stiffness = Spring.StiffnessMediumLow)) { dir * it / 4 } + fadeIn(tween(220))) togetherWith
-                    (slideOutHorizontally(spring(stiffness = Spring.StiffnessMediumLow)) { -dir * it / 4 } + fadeOut(tween(140)))
-            },
-            label = "settings_transition",
-        ) { page ->
-            if (page != null) {
-                SettingsScreen(
-                    page = page,
-                    onNavigate = { settingsPage = it },
-                    onRescan = { viewModel.rescanLibrary() },
-                )
+        val shownPage = if (fullScreenSession == null) settingsPage else null
+        var lastPage by remember { mutableStateOf(SettingsPage.ROOT) }
+        if (shownPage != null) lastPage = shownPage
+        AnimatedVisibility(
+            visible = shownPage != null,
+            enter = slideInHorizontally(spring(stiffness = Spring.StiffnessMediumLow)) { it },
+            exit = slideOutHorizontally(spring(stiffness = Spring.StiffnessMediumLow)) { it },
+        ) {
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                AnimatedContent(
+                    targetState = lastPage,
+                    transitionSpec = {
+                        val dir = if (settingsDepth(targetState) > settingsDepth(initialState)) 1 else -1
+                        (slideInHorizontally(tween(220, delayMillis = 90)) { dir * it / 8 } +
+                            fadeIn(tween(180, delayMillis = 90))) togetherWith fadeOut(tween(90))
+                    },
+                    label = "settings_transition",
+                ) { page ->
+                    SettingsScreen(
+                        page = page,
+                        onNavigate = { settingsPage = it },
+                        onRescan = { viewModel.rescanLibrary() },
+                    )
+                }
             }
         }
 
@@ -532,7 +556,7 @@ private fun BackgroundMiniPlayerBar(
         ) {
             MediaThumbnail(
                 item = item,
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(20.dp),
                 targetSizePx = 160,
                 fallbackIconSize = 22.dp,
                 modifier = Modifier.size(46.dp),
@@ -564,7 +588,7 @@ private fun BackgroundMiniPlayerBar(
                 modifier = Modifier.testTag("mini_player_play_pause_button"),
             ) {
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(36.dp),
                 ) {
@@ -722,98 +746,43 @@ private fun TabletAdaptiveShell(
             .windowInsetsPadding(WindowInsets.statusBars)
             .windowInsetsPadding(WindowInsets.navigationBars),
     ) {
-        NavigationRail(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier
-                .fillMaxHeight()
-                .testTag("tablet_nav_rail"),
-            header = {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(top = 14.dp, bottom = 18.dp),
-                ) {
+        Box(
+            modifier = Modifier.fillMaxHeight().padding(horizontal = 10.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                modifier = Modifier
+                    .width(84.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50))
+                    .verticalScroll(rememberScrollState())
+                    .padding(vertical = 14.dp)
+                    .testTag("tablet_nav_rail"),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                // The logo only shows when the screen is tall enough for it and all four tabs.
+                if (LocalConfiguration.current.screenHeightDp >= 520) {
                     LumenMark(
                         size = 40.dp,
                         variant = LumenLogoVariant.OrangeAndCreamOnCharcoal,
                         contentDescription = stringResource(R.string.cd_lumen_logo),
                     )
                 }
-            },
-        ) {
-            Spacer(modifier = Modifier.height(8.dp))
-            LibraryTab.entries.forEach { tab ->
-                val selected = tab == uiState.activeTab
-                NavigationRailItem(
-                    selected = selected,
-                    onClick = { onSelectTab(tab) },
-                    icon = {
-                        Icon(
-                            imageVector = tabIcon(tab, selected),
-                            contentDescription = stringResource(tabLabelRes(tab)),
-                        )
-                    },
-                    label = {
-                        Text(
-                            text = stringResource(tabLabelRes(tab)),
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                    },
-                    colors = NavigationRailItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.onPrimary,
-                        selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                        indicatorColor = MaterialTheme.colorScheme.primary,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-                    modifier = Modifier
-                        .padding(vertical = 4.dp)
-                        .testTag("rail_tab_${tab.name.lowercase()}"),
-                )
-            }
-
-            NavigationRailItem(
-                selected = false,
-                onClick = onOpenSettings,
-                icon = { Icon(Ph.GearSix, contentDescription = "Settings") },
-                label = { Text("Settings", style = MaterialTheme.typography.labelLarge) },
-                modifier = Modifier
-                    .padding(vertical = 4.dp)
-                    .testTag("settings_button"),
-            )
-
-            Spacer(modifier = Modifier.weight(1f))
-
-            if (uiState.totalVideoCount > 0 || uiState.totalAudioCount > 0) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 14.dp),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(
-                            text = "${uiState.totalVideoCount + uiState.totalAudioCount}",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = "files",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                LibraryTab.entries.forEach { tab ->
+                    val selected = tab == uiState.activeTab
+                    RailPill(
+                        icon = tabIcon(tab, selected),
+                        label = stringResource(tabLabelRes(tab)),
+                        selected = selected,
+                        tag = "rail_tab_${tab.name.lowercase()}",
+                        onClick = { onSelectTab(tab) },
+                    )
                 }
+                RailPill(Ph.GearSix, "Settings", false, "settings_button", onOpenSettings)
             }
         }
-
-        VerticalDivider(
-            color = MaterialTheme.colorScheme.outlineVariant,
-            thickness = 1.dp,
-        )
 
         Column(
             modifier = Modifier
@@ -835,6 +804,34 @@ private fun TabletAdaptiveShell(
             )
             miniPlayerBar()
         }
+    }
+}
+
+@Composable
+private fun RailPill(icon: ImageVector, label: String, selected: Boolean, tag: String, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .width(72.dp)
+            .clip(RoundedCornerShape(50))
+            .clickable(onClick = onClick)
+            .testTag(tag)
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(width = 56.dp, height = 30.dp)
+                .clip(RoundedCornerShape(50))
+                .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 

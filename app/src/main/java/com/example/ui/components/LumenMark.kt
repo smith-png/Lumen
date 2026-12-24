@@ -178,7 +178,7 @@ fun LumenLogoLockup(
         .then(
             if (includeContainerSurface) {
                 Modifier
-                    .background(colors.background, RoundedCornerShape(12.dp))
+                    .background(colors.background, RoundedCornerShape(24.dp))
                     .padding(horizontal = emblemHeight * 0.65f, vertical = emblemHeight * 0.42f)
             } else {
                 Modifier

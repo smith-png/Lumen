@@ -1,5 +1,9 @@
 package com.example.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -91,16 +95,22 @@ fun LibraryTopHeader(
     val haptics = rememberLumenHaptics()
     val showFolderBack = activeTab == LibraryTab.FOLDERS && selectedFolder != null && !isTwoPaneTablet
 
-    val refreshTransition = rememberInfiniteTransition(label = "refresh_spin")
-    val refreshRotation by refreshTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 850, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "refresh_angle",
-    )
+    var manualSpin by remember { mutableStateOf(false) }
+    val spinning = manualSpin || isRefreshing
+    val refreshRotation = remember { Animatable(0f) }
+    LaunchedEffect(manualSpin) {
+        if (manualSpin) {
+            delay(500)
+            manualSpin = false
+        }
+    }
+    LaunchedEffect(spinning) {
+        while (spinning) {
+            refreshRotation.snapTo(0f)
+            refreshRotation.animateTo(360f, tween(durationMillis = 500, easing = LinearEasing))
+        }
+        refreshRotation.snapTo(0f)
+    }
 
     Column(
         modifier = modifier
@@ -159,19 +169,19 @@ fun LibraryTopHeader(
                             }
                         }
                     } else {
-                        Column(
-                            modifier = Modifier.padding(vertical = 4.dp),
-                        ) {
-                            if (itemSummaryLabel.isNotEmpty()) {
-                                Text(
-                                    text = itemSummaryLabel,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
+                        SortStatusStrip(
+                            sortField = sortField,
+                            sortOrder = sortOrder,
+                            summary = itemSummaryLabel,
+                            onOpenSortSheet = {
+                                haptics.tick()
+                                onOpenSortSheet()
+                            },
+                            onToggleOrder = {
+                                haptics.tick()
+                                onToggleSortOrder()
+                            },
+                        )
                     }
                 }
 
@@ -196,35 +206,22 @@ fun LibraryTopHeader(
                 IconButton(
                     onClick = {
                         haptics.tick()
-                        onOpenSortSheet()
-                    },
-                    modifier = Modifier.testTag("sort_button"),
-                ) {
-                    Icon(
-                        imageVector = Ph.SortAscending,
-                        contentDescription = stringResource(R.string.cd_sort),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-
-                IconButton(
-                    onClick = {
-                        haptics.tick()
+                        manualSpin = true
                         onRefresh()
                     },
-                    enabled = !isRefreshing,
+                    enabled = !spinning,
                     modifier = Modifier.testTag("refresh_library_button"),
                 ) {
                     Icon(
                         imageVector = Ph.ArrowsClockwise,
                         contentDescription = stringResource(R.string.cd_refresh),
-                        tint = if (isRefreshing) {
+                        tint = if (spinning) {
                             MaterialTheme.colorScheme.primary
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
                         modifier = Modifier.graphicsLayer {
-                            rotationZ = if (isRefreshing) refreshRotation else 0f
+                            rotationZ = refreshRotation.value
                         },
                     )
                 }
@@ -249,19 +246,22 @@ fun LibraryTopHeader(
             )
         }
 
-        SortStatusStrip(
-            sortField = sortField,
-            sortOrder = sortOrder,
-            onOpenSortSheet = {
-                haptics.tick()
-                onOpenSortSheet()
-            },
-            onToggleOrder = {
-                haptics.tick()
-                onToggleSortOrder()
-            },
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-        )
+        if (showFolderBack) {
+            SortStatusStrip(
+                sortField = sortField,
+                sortOrder = sortOrder,
+                summary = "",
+                onOpenSortSheet = {
+                    haptics.tick()
+                    onOpenSortSheet()
+                },
+                onToggleOrder = {
+                    haptics.tick()
+                    onToggleSortOrder()
+                },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        }
     }
 }
 
@@ -281,7 +281,7 @@ private fun LibrarySearchBar(
 
     Surface(
         modifier = modifier.height(50.dp),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) {
@@ -348,6 +348,7 @@ private fun LibrarySearchBar(
 private fun SortStatusStrip(
     sortField: SortField,
     sortOrder: SortOrder,
+    summary: String,
     onOpenSortSheet: () -> Unit,
     onToggleOrder: () -> Unit,
     modifier: Modifier = Modifier,
@@ -418,6 +419,15 @@ private fun SortStatusStrip(
                 )
             }
         }
+        if (summary.isNotEmpty()) {
+            Text(
+                text = summary,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -438,7 +448,7 @@ fun SortBottomSheet(
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
     ) {
         Column(
             modifier = Modifier
@@ -488,14 +498,14 @@ fun SortBottomSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(20.dp))
                         .clickable {
                             haptics.click()
                             onSelectField(field)
                             onDismiss()
                         }
                         .testTag("sort_option_${field.name.lowercase()}"),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(20.dp),
                     color = if (isSelected) {
                         MaterialTheme.colorScheme.primaryContainer
                     } else {
@@ -548,7 +558,7 @@ private fun OrderToggleChip(
     Surface(
         onClick = onClick,
         modifier = modifier.height(48.dp),
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(20.dp),
         color = if (selected) {
             MaterialTheme.colorScheme.primary
         } else {

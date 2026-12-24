@@ -1,5 +1,9 @@
 package com.example.ui.player
 
+import android.content.res.Configuration
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.fillMaxHeight
 import com.example.ui.icons.Ph
 import android.app.Activity
 import android.content.ContentUris
@@ -870,7 +874,7 @@ fun LumenPlayerOverlay(
                         }
                         if (gestureLabel != null) {
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(20.dp),
                                 color = LumenCharcoal.copy(alpha = 0.86f),
                                 modifier = Modifier
                                     .align(Alignment.TopCenter)
@@ -1116,7 +1120,7 @@ fun LumenPlayerOverlay(
                                     showLockedHint = false
                                     interactionTick++
                                 },
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(20.dp),
                                 color = LumenCharcoal.copy(alpha = 0.90f),
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
                                 modifier = Modifier
@@ -1181,30 +1185,26 @@ fun LumenPlayerOverlay(
                             },
                         )
 
-                        Spacer(modifier = Modifier.weight(1f))
-
+                        val artwork: @Composable (Modifier) -> Unit = { artSize ->
                         Surface(
                             modifier = Modifier
-                                .padding(horizontal = 32.dp)
-                                .size(if (isTablet) 320.dp else 260.dp)
-                                .aspectRatio(1f)
+                                .then(artSize)
                                 .lumenSharedThumbnailBounds(sharedKey),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(24.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                             shadowElevation = 0.dp,
                         ) {
                             MediaThumbnail(
                                 item = currentMediaItem,
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(24.dp),
                                 targetSizePx = 640,
                                 fallbackIconSize = 64.dp,
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
-
-                        Spacer(modifier = Modifier.height(28.dp))
-
+                        }
+                        val trackInfo: @Composable () -> Unit = {
                         Column(
                             modifier = Modifier
                                 .widthIn(max = 560.dp)
@@ -1229,9 +1229,8 @@ fun LumenPlayerOverlay(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-
-                        Spacer(modifier = Modifier.weight(1f))
-
+                        }
+                        val transport: @Composable () -> Unit = {
                         PlayerControlsFooter(
                             isPlaying = isPlaying,
                             isScrubbing = isScrubbing,
@@ -1273,6 +1272,35 @@ fun LumenPlayerOverlay(
                             },
                             modifier = Modifier.widthIn(max = 640.dp),
                         )
+                        }
+
+                        if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+                            Row(
+                                modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                BoxWithConstraints(
+                                    modifier = Modifier.weight(0.8f).fillMaxHeight().padding(8.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    artwork(Modifier.size(minOf(maxWidth, maxHeight, 320.dp)))
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1.2f).verticalScroll(rememberScrollState()),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    trackInfo()
+                                    transport()
+                                }
+                            }
+                        } else {
+                            Spacer(modifier = Modifier.weight(1f))
+                            artwork(Modifier.size(if (isTablet) 320.dp else 260.dp))
+                            Spacer(modifier = Modifier.height(28.dp))
+                            trackInfo()
+                            Spacer(modifier = Modifier.weight(1f))
+                            transport()
+                        }
                     }
                 }
             }
@@ -1288,7 +1316,7 @@ fun LumenPlayerOverlay(
                     .padding(top = 68.dp),
             ) {
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
                     modifier = Modifier.testTag("resume_indicator_pill"),
@@ -1345,7 +1373,7 @@ fun LumenPlayerOverlay(
             ) {
                 statusBannerText?.let { msg ->
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(20.dp),
                         color = LumenCharcoal.copy(alpha = 0.90f),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
                         modifier = Modifier.testTag("player_status_banner"),
@@ -1627,7 +1655,7 @@ private fun PlayerTopBar(
             // Speed geometric button
             Surface(
                 onClick = onOpenSpeed,
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(20.dp),
                 color = if (kotlin.math.abs(playbackSpeed - 1.0f) > 0.02f) {
                     MaterialTheme.colorScheme.primaryContainer
                 } else {
@@ -1790,7 +1818,7 @@ private fun PlayerControlsFooter(
             exit = fadeOut(),
         ) {
             Surface(
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
                 modifier = Modifier.padding(bottom = 8.dp),
@@ -1861,7 +1889,7 @@ private fun PlayerControlsFooter(
 
             FilledTonalIconButton(
                 onClick = onReplay10,
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(20.dp),
                 colors = IconButtonDefaults.filledTonalIconButtonColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     contentColor = MaterialTheme.colorScheme.onSurface,
@@ -1883,7 +1911,7 @@ private fun PlayerControlsFooter(
             Surface(
                 onClick = onPlayPause,
                 interactionSource = playInteractionSource,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier
@@ -1907,7 +1935,7 @@ private fun PlayerControlsFooter(
 
             FilledTonalIconButton(
                 onClick = onForward10,
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(20.dp),
                 colors = IconButtonDefaults.filledTonalIconButtonColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     contentColor = MaterialTheme.colorScheme.onSurface,
