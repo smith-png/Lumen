@@ -376,9 +376,9 @@ fun LumenAppScreen(
         }
     }
 
-    // The library stays visible, blurred, behind the floating Settings panel.
+    // Blur the library behind the sort sheet.
     val libraryBlur by animateDpAsState(
-        targetValue = if (showSortSheet || (settingsPage != null && fullScreenSession == null)) 18.dp else 0.dp,
+        targetValue = if (showSortSheet) 18.dp else 0.dp,
         label = "library_blur",
     )
 
@@ -549,15 +549,17 @@ fun LumenAppScreen(
             enter = fadeIn(tween(180)) + scaleIn(tween(220), initialScale = 0.96f),
             exit = fadeOut(tween(140)) + scaleOut(tween(140), targetScale = 0.96f),
         ) {
-            val panelShape = RoundedCornerShape(28.dp)
+            // Tablet: a floating panel. Phone: a solid full page.
+            val panelShape = RoundedCornerShape(if (isTablet) 28.dp else 0.dp)
+            val page = MaterialTheme.colorScheme.background
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     // Tapping outside the panel closes it.
-                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.45f))
+                    .background(if (isTablet) MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f) else page)
                     .pointerInput(Unit) { detectTapGestures { settingsPage = null } }
                     .windowInsetsPadding(WindowInsets.systemBars)
-                    .padding(if (isTablet) 32.dp else 12.dp),
+                    .padding(if (isTablet) 32.dp else 0.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 AnimatedContent(
@@ -565,7 +567,13 @@ fun LumenAppScreen(
                         .widthIn(max = 960.dp)
                         .fillMaxSize()
                         .clip(panelShape)
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, panelShape)
+                        // Stays solid while pages cross-fade, so the library never shows through.
+                        .background(page)
+                        .border(
+                            1.dp,
+                            if (isTablet) MaterialTheme.colorScheme.outlineVariant else page,
+                            panelShape,
+                        )
                         .testTag("settings_panel"),
                     targetState = lastPage,
                     transitionSpec = {
@@ -943,34 +951,11 @@ private fun LibraryMainBody(
     viewModel: LumenViewModel,
     modifier: Modifier = Modifier,
 ) {
-    val summaryLabel = remember(
-        uiState.activeTab,
-        uiState.videos.size,
-        uiState.audios.size,
-        uiState.folders.size,
-        uiState.selectedFolder,
-        uiState.selectedFolderItems.size,
-        isExpandedTwoPane,
-    ) {
-        when (uiState.activeTab) {
-            LibraryTab.VIDEOS -> "${uiState.videos.size} ${if (uiState.videos.size == 1) "video" else "videos"}"
-            LibraryTab.MUSIC -> "${uiState.audios.size} ${if (uiState.audios.size == 1) "track" else "tracks"}"
-            LibraryTab.FOLDERS -> {
-                if (!isExpandedTwoPane && uiState.selectedFolder != null) {
-                    "${uiState.selectedFolderItems.size} items in folder"
-                } else {
-                    "${uiState.folders.size} ${if (uiState.folders.size == 1) "folder" else "folders"}"
-                }
-            }
-        }
-    }
-
     Column(modifier = modifier) {
         LibraryTopHeader(
             activeTab = uiState.activeTab,
             selectedFolder = uiState.selectedFolder,
             isTwoPaneTablet = isExpandedTwoPane,
-            itemSummaryLabel = if (uiState.isInitialLoading) "" else summaryLabel,
             searchQuery = uiState.searchQuery,
             isSearchExpanded = uiState.isSearchExpanded,
             sortField = uiState.sortField,

@@ -47,6 +47,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -77,7 +78,6 @@ fun LibraryTopHeader(
     activeTab: LibraryTab,
     selectedFolder: MediaFolder?,
     isTwoPaneTablet: Boolean,
-    itemSummaryLabel: String,
     searchQuery: String,
     isSearchExpanded: Boolean,
     sortField: SortField,
@@ -118,74 +118,64 @@ fun LibraryTopHeader(
             .background(MaterialTheme.colorScheme.background)
             .padding(top = 10.dp, bottom = 6.dp),
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                AnimatedContent(
-                    targetState = showFolderBack,
-                    transitionSpec = {
-                        fadeIn(tween(180)) togetherWith fadeOut(tween(140))
+        // Top bar: title or search field, then the actions.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .padding(start = if (showFolderBack || isSearchExpanded) 4.dp else 16.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (isSearchExpanded) {
+                IconButton(
+                    onClick = {
+                        haptics.tick()
+                        onToggleSearch()
                     },
-                    label = "header_leading_brand",
-                    modifier = Modifier.weight(1f),
-                ) { inFolderDetail ->
-                    if (inFolderDetail && selectedFolder != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            RoundButton(
-                                onClick = {
-                                    haptics.tick()
-                                    onBackFromFolder()
-                                },
-                                modifier = Modifier.testTag("folder_back_button"),
-                            ) {
-                                Icon(
-                                    imageVector = Ph.ArrowLeft,
-                                    contentDescription = stringResource(R.string.cd_back_to_folders),
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Column {
-                                Text(
-                                    text = selectedFolder.name,
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                if (itemSummaryLabel.isNotEmpty()) {
-                                    Text(
-                                        text = itemSummaryLabel,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        SortStatusStrip(
-                            sortField = sortField,
-                            sortOrder = sortOrder,
-                            summary = itemSummaryLabel,
-                            onOpenSortSheet = {
-                                haptics.tick()
-                                onOpenSortSheet()
-                            },
-                            onToggleOrder = {
-                                haptics.tick()
-                                onToggleSortOrder()
-                            },
-                        )
+                    modifier = Modifier.testTag("search_toggle_button"),
+                ) {
+                    Icon(Ph.ArrowLeft, contentDescription = stringResource(R.string.cd_search))
+                }
+                LibrarySearchBar(
+                    query = searchQuery,
+                    onQueryChange = onSearchQueryChange,
+                    onClear = {
+                        haptics.tick()
+                        onClearSearch()
+                    },
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                )
+            } else {
+                if (showFolderBack) {
+                    IconButton(
+                        onClick = {
+                            haptics.tick()
+                            onBackFromFolder()
+                        },
+                        modifier = Modifier.testTag("folder_back_button"),
+                    ) {
+                        Icon(Ph.ArrowLeft, contentDescription = stringResource(R.string.cd_back_to_folders))
                     }
                 }
-
-                RoundButton(
+                Text(
+                    text = if (showFolderBack && selectedFolder != null) {
+                        selectedFolder.name
+                    } else {
+                        stringResource(
+                            when (activeTab) {
+                                LibraryTab.VIDEOS -> R.string.tab_videos
+                                LibraryTab.MUSIC -> R.string.tab_music
+                                LibraryTab.FOLDERS -> R.string.tab_folders
+                            },
+                        )
+                    },
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(
                     onClick = {
                         haptics.tick()
                         onToggleSearch()
@@ -193,94 +183,44 @@ fun LibraryTopHeader(
                     modifier = Modifier.testTag("search_toggle_button"),
                 ) {
                     Icon(
-                        imageVector = if (isSearchExpanded) Ph.X else Ph.MagnifyingGlass,
+                        Ph.MagnifyingGlass,
                         contentDescription = stringResource(R.string.cd_search),
-                        tint = if (isSearchExpanded || searchQuery.isNotEmpty()) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                    )
-                }
-
-                RoundButton(
-                    onClick = {
-                        haptics.tick()
-                        manualSpin = true
-                        onRefresh()
-                    },
-                    enabled = !spinning,
-                    modifier = Modifier.testTag("refresh_library_button"),
-                ) {
-                    Icon(
-                        imageVector = Ph.ArrowsClockwise,
-                        contentDescription = stringResource(R.string.cd_refresh),
-                        tint = if (spinning) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        modifier = Modifier.graphicsLayer {
-                            rotationZ = refreshRotation.value
-                        },
+                        tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }
+            IconButton(
+                onClick = {
+                    haptics.tick()
+                    manualSpin = true
+                    onRefresh()
+                },
+                enabled = !spinning,
+                modifier = Modifier.testTag("refresh_library_button"),
+            ) {
+                Icon(
+                    imageVector = Ph.ArrowsClockwise,
+                    contentDescription = stringResource(R.string.cd_refresh),
+                    tint = if (spinning) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.graphicsLayer { rotationZ = refreshRotation.value },
+                )
+            }
         }
 
-        AnimatedVisibility(
-            visible = isSearchExpanded,
-            enter = expandVertically(animationSpec = tween(200)) + fadeIn(tween(180)),
-            exit = shrinkVertically(animationSpec = tween(180)) + fadeOut(tween(140)),
-        ) {
-            LibrarySearchBar(
-                query = searchQuery,
-                onQueryChange = onSearchQueryChange,
-                onClear = {
-                    haptics.tick()
-                    onClearSearch()
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-        }
-
-        if (showFolderBack) {
-            SortStatusStrip(
-                sortField = sortField,
-                sortOrder = sortOrder,
-                summary = "",
-                onOpenSortSheet = {
-                    haptics.tick()
-                    onOpenSortSheet()
-                },
-                onToggleOrder = {
-                    haptics.tick()
-                    onToggleSortOrder()
-                },
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
-        }
-    }
-}
-
-/** Circular header button. */
-@Composable
-private fun RoundButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    content: @Composable () -> Unit,
-) {
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = modifier.padding(horizontal = 4.dp).size(44.dp),
-    ) {
-        Box(contentAlignment = Alignment.Center) { content() }
+        // Sort sits just above the list it sorts.
+        SortRow(
+            sortField = sortField,
+            sortOrder = sortOrder,
+            onOpenSortSheet = {
+                haptics.tick()
+                onOpenSortSheet()
+            },
+            onToggleOrder = {
+                haptics.tick()
+                onToggleSortOrder()
+            },
+            modifier = Modifier.padding(horizontal = 6.dp),
+        )
     }
 }
 
@@ -299,10 +239,9 @@ private fun LibrarySearchBar(
     }
 
     Surface(
-        modifier = modifier.height(50.dp),
+        modifier = modifier.height(48.dp),
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Row(
             modifier = Modifier
@@ -310,13 +249,6 @@ private fun LibrarySearchBar(
                 .padding(start = 14.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = Ph.MagnifyingGlass,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(modifier = Modifier.width(10.dp))
             Box(
                 modifier = Modifier.weight(1f),
                 contentAlignment = Alignment.CenterStart,
@@ -364,87 +296,29 @@ private fun LibrarySearchBar(
 }
 
 @Composable
-private fun SortStatusStrip(
+private fun SortRow(
     sortField: SortField,
     sortOrder: SortOrder,
-    summary: String,
     onOpenSortSheet: () -> Unit,
     onToggleOrder: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Surface(
-            onClick = onOpenSortSheet,
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier
-                .height(32.dp)
-                .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))
-                .testTag("sort_pill_button"),
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = sortFieldLabel(sortField),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Box(
-                    modifier = Modifier
-                        .size(4.dp)
-                        .background(MaterialTheme.colorScheme.primary),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = sortDirectionShortLabel(sortField, sortOrder),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-
-        Surface(
-            onClick = onToggleOrder,
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier
-                .size(32.dp)
-                .testTag("sort_direction_toggle"),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                val arrowRotation by animateFloatAsState(
-                    targetValue = if (sortOrder == SortOrder.DESCENDING) 0f else 180f,
-                    animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow),
-                    label = "sort_arrow",
-                )
-                Icon(
-                    imageVector = Ph.ArrowDown,
-                    contentDescription = stringResource(
-                        if (sortOrder == SortOrder.DESCENDING) R.string.sort_order_desc else R.string.sort_order_asc,
-                    ),
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .size(14.dp)
-                        .graphicsLayer { rotationZ = arrowRotation },
-                )
-            }
-        }
-        if (summary.isNotEmpty()) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = onOpenSortSheet, modifier = Modifier.testTag("sort_pill_button")) {
             Text(
-                text = summary,
-                style = MaterialTheme.typography.labelMedium,
+                text = sortFieldLabel(sortField),
+                style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        IconButton(onClick = onToggleOrder, modifier = Modifier.testTag("sort_direction_toggle")) {
+            Icon(
+                imageVector = if (sortOrder == SortOrder.DESCENDING) Ph.ArrowDown else Ph.ArrowUp,
+                contentDescription = stringResource(
+                    if (sortOrder == SortOrder.DESCENDING) R.string.sort_order_desc else R.string.sort_order_asc,
+                ),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp),
             )
         }
     }
@@ -608,13 +482,4 @@ private fun sortFieldLabel(field: SortField): String = when (field) {
     SortField.NAME -> stringResource(R.string.sort_name)
     SortField.DURATION -> stringResource(R.string.sort_duration)
     SortField.SIZE -> stringResource(R.string.sort_size)
-}
-
-private fun sortDirectionShortLabel(field: SortField, order: SortOrder): String {
-    return when (field) {
-        SortField.DATE_MODIFIED -> if (order == SortOrder.DESCENDING) "Newest" else "Oldest"
-        SortField.NAME -> if (order == SortOrder.ASCENDING) "A–Z" else "Z–A"
-        SortField.DURATION -> if (order == SortOrder.DESCENDING) "Longest" else "Shortest"
-        SortField.SIZE -> if (order == SortOrder.DESCENDING) "Largest" else "Smallest"
-    }
 }
