@@ -135,7 +135,7 @@ fun LibraryTopHeader(
                 ) { inFolderDetail ->
                     if (inFolderDetail && selectedFolder != null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(
+                            RoundButton(
                                 onClick = {
                                     haptics.tick()
                                     onBackFromFolder()
@@ -185,7 +185,7 @@ fun LibraryTopHeader(
                     }
                 }
 
-                IconButton(
+                RoundButton(
                     onClick = {
                         haptics.tick()
                         onToggleSearch()
@@ -203,7 +203,7 @@ fun LibraryTopHeader(
                     )
                 }
 
-                IconButton(
+                RoundButton(
                     onClick = {
                         haptics.tick()
                         manualSpin = true
@@ -262,6 +262,25 @@ fun LibraryTopHeader(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
         }
+    }
+}
+
+/** Circular header button. */
+@Composable
+private fun RoundButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = modifier.padding(horizontal = 4.dp).size(44.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) { content() }
     }
 }
 

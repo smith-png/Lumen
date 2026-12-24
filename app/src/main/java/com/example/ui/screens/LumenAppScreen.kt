@@ -73,6 +73,10 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -602,7 +606,7 @@ private fun BackgroundMiniPlayerBar(
         ) {
             MediaThumbnail(
                 item = item,
-                shape = RoundedCornerShape(20.dp),
+                shape = CircleShape,
                 targetSizePx = 160,
                 fallbackIconSize = 22.dp,
                 modifier = Modifier.size(46.dp),
@@ -634,7 +638,7 @@ private fun BackgroundMiniPlayerBar(
                 modifier = Modifier.testTag("mini_player_play_pause_button"),
             ) {
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
+                    shape = CircleShape,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(36.dp),
                 ) {
@@ -721,16 +725,10 @@ private fun PhoneAdaptiveShell(
                                     contentDescription = stringResource(tabLabelRes(tab)),
                                 )
                             },
-                            label = {
-                                Text(
-                                    text = stringResource(tabLabelRes(tab)),
-                                    style = MaterialTheme.typography.labelLarge,
-                                )
-                            },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+                                selectedIconColor = MaterialTheme.colorScheme.onSurface,
                                 selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                                indicatorColor = MaterialTheme.colorScheme.primary,
+                                indicatorColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                                 unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             ),
@@ -741,17 +739,15 @@ private fun PhoneAdaptiveShell(
                         selected = false,
                         onClick = { ItemActions.showPlaylists = true },
                         icon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = "Playlists") },
-                        label = { Text("Lists", style = MaterialTheme.typography.labelLarge) },
                     )
                     NavigationBarItem(
                         selected = false,
                         onClick = onOpenSettings,
                         icon = { Icon(Ph.GearSix, contentDescription = "Settings") },
-                        label = { Text("Settings", style = MaterialTheme.typography.labelLarge) },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+                            selectedIconColor = MaterialTheme.colorScheme.onSurface,
                             selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                            indicatorColor = MaterialTheme.colorScheme.primary,
+                            indicatorColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         ),
@@ -800,93 +796,66 @@ private fun TabletAdaptiveShell(
         // No Surface here, so text colour has to be set or it defaults to black.
         LocalContentColor provides MaterialTheme.colorScheme.onBackground,
     ) {
+    // The frame around the content panel sits one step away from the page colour.
+    val frame = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
+        MaterialTheme.colorScheme.surfaceContainerLowest
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    }
+    val panelShape = RoundedCornerShape(28.dp)
     Row(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(frame)
             .windowInsetsPadding(WindowInsets.statusBars)
-            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)),
+            .windowInsetsPadding(
+                WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+            ),
     ) {
-        // Large tablets get a full-height sidebar; smaller ones keep the compact rail.
         val config = LocalConfiguration.current
-        val sidebar = config.screenWidthDp >= 840 && config.screenHeightDp >= 480
-        val navItems: @Composable () -> Unit = {
-            LibraryTab.entries.forEach { tab ->
-                val selected = tab == uiState.activeTab
-                NavEntry(sidebar, tabIcon(tab, selected), stringResource(tabLabelRes(tab)), selected,
-                    "rail_tab_${tab.name.lowercase()}") { onSelectTab(tab) }
+        Column(
+            modifier = Modifier
+                .width(80.dp)
+                .fillMaxHeight()
+                .padding(vertical = 8.dp)
+                .testTag("tablet_nav_rail"),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            // The logo only shows when the screen is tall enough for it and all the tabs.
+            if (config.screenHeightDp >= 520) {
+                LumenEmblem(
+                    modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
+                    height = 48.dp,
+                    contentDescription = stringResource(R.string.cd_lumen_logo),
+                )
             }
-            NavEntry(sidebar, Icons.AutoMirrored.Filled.QueueMusic, "Lists", false, "playlists_button") {
-                ItemActions.showPlaylists = true
-            }
-        }
-        if (sidebar) {
             Column(
                 modifier = Modifier
-                    .width(220.dp)
-                    .fillMaxHeight()
-                    .navigationBarsPadding()
-                    .padding(12.dp),
-            ) {
-            LumenEmblem(
-                modifier = Modifier.padding(start = 24.dp, top = 8.dp, bottom = 20.dp),
-                height = 56.dp,
-                contentDescription = stringResource(R.string.cd_lumen_logo),
-            )
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
                     .weight(1f)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                    .padding(12.dp)
-                    .testTag("tablet_nav_rail"),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                navItems()
-                Spacer(Modifier.weight(1f))
-                NavEntry(true, Ph.GearSix, "Settings", false, "settings_button", onOpenSettings)
-            }
-            }
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                    .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                // The logo only shows when the screen is tall enough for it and all the tabs.
-                if (config.screenHeightDp >= 520) {
-                    LumenEmblem(
-                        modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
-                        height = 52.dp,
-                        contentDescription = stringResource(R.string.cd_lumen_logo),
-                    )
+                LibraryTab.entries.forEach { tab ->
+                    val selected = tab == uiState.activeTab
+                    RailPill(tabIcon(tab, selected), stringResource(tabLabelRes(tab)), selected,
+                        "rail_tab_${tab.name.lowercase()}") { onSelectTab(tab) }
                 }
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                Column(
-                    modifier = Modifier
-                        .width(84.dp)
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                        .verticalScroll(rememberScrollState())
-                        .padding(vertical = 14.dp)
-                        .testTag("tablet_nav_rail"),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    navItems()
-                    NavEntry(false, Ph.GearSix, "Settings", false, "settings_button", onOpenSettings)
-                }
+                RailPill(Icons.AutoMirrored.Filled.QueueMusic, "Playlists", false, "playlists_button") {
+                    ItemActions.showPlaylists = true
                 }
             }
+            RailPill(Ph.GearSix, "Settings", false, "settings_button", onOpenSettings)
         }
 
         Box(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxHeight(),
+                .fillMaxHeight()
+                .padding(top = 4.dp, end = 8.dp, bottom = 8.dp)
+                .clip(panelShape)
+                .background(MaterialTheme.colorScheme.background)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, panelShape),
         ) {
             CompositionLocalProvider(LocalBottomBarInset provides bottomInset) {
                 LibraryMainBody(
@@ -897,14 +866,15 @@ private fun TabletAdaptiveShell(
                     onRequestFullPermissions = onRequestFullPermissions,
                     onOpenSortSheet = onOpenSortSheet,
                     viewModel = viewModel,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(start = 4.dp, top = 6.dp, end = 4.dp),
                 )
             }
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .onSizeChanged { bottomInsetPx = it.height }
-                    .navigationBarsPadding(),
+                    .onSizeChanged { bottomInsetPx = it.height },
             ) {
                 miniPlayerBar()
             }
@@ -913,63 +883,23 @@ private fun TabletAdaptiveShell(
     }
 }
 
-/** One navigation destination: a full-width row in the sidebar, a stacked pill in the rail. */
-@Composable
-private fun NavEntry(
-    wide: Boolean,
-    icon: ImageVector,
-    label: String,
-    selected: Boolean,
-    tag: String,
-    onClick: () -> Unit,
-) {
-    if (!wide) {
-        RailPill(icon, label, selected, tag, onClick)
-        return
-    }
-    val content = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(52.dp)
-            .clip(RoundedCornerShape(50))
-            .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
-            .clickable(onClick = onClick)
-            .testTag(tag)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, contentDescription = null, tint = content)
-        Spacer(Modifier.width(14.dp))
-        Text(label, style = MaterialTheme.typography.titleMedium, color = content)
-    }
-}
-
+/** One icon-only rail destination; the pill marks the selected one. */
 @Composable
 private fun RailPill(icon: ImageVector, label: String, selected: Boolean, tag: String, onClick: () -> Unit) {
-    Column(
+    Box(
         modifier = Modifier
-            .width(72.dp)
+            .size(width = 60.dp, height = 48.dp)
             .clip(RoundedCornerShape(50))
-            .clickable(onClick = onClick)
-            .testTag(tag)
-            .padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .background(if (selected) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent)
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .testTag(tag),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .size(width = 56.dp, height = 30.dp)
-                .clip(RoundedCornerShape(50))
-                .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
