@@ -1,5 +1,10 @@
 package com.example.ui.screens
 
+import com.example.ui.components.LocalBottomBarInset
+import com.example.ui.components.lumenGlass
+import com.example.ui.components.lumenHazeSource
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
 import com.example.ui.icons.Ph
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -105,11 +110,12 @@ fun VideosTabContent(
         LazyVerticalGrid(
             state = gridState,
             columns = GridCells.Adaptive(minSize = if (isTablet) 216.dp else 164.dp),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp + LocalBottomBarInset.current),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
             modifier = Modifier
                 .fillMaxSize()
+                .lumenHazeSource()
                 .testTag("videos_grid"),
         ) {
             items(
@@ -117,11 +123,13 @@ fun VideosTabContent(
                 key = { it.id },
                 contentType = { "video_card" },
             ) { video ->
-                VideoMediaCard(
-                    video = video,
-                    sharedSource = "videos",
-                    onClick = { onPlayVideo(video, videos) },
-                )
+                Box(Modifier.animateItem(), propagateMinConstraints = true) {
+                    VideoMediaCard(
+                        video = video,
+                        sharedSource = "videos",
+                        onClick = { onPlayVideo(video, videos) },
+                    )
+                }
             }
         }
 
@@ -132,7 +140,7 @@ fun VideosTabContent(
             },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 20.dp, bottom = 20.dp),
+                .padding(end = 20.dp, bottom = 20.dp + LocalBottomBarInset.current),
         )
     }
 }
@@ -170,11 +178,12 @@ fun MusicTabContent(
             LazyVerticalGrid(
                 state = gridState,
                 columns = GridCells.Adaptive(minSize = 310.dp),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp + LocalBottomBarInset.current),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier
                     .fillMaxSize()
+                    .lumenHazeSource()
                     .testTag("music_grid"),
             ) {
                 items(
@@ -182,11 +191,13 @@ fun MusicTabContent(
                     key = { it.id },
                     contentType = { "audio_row" },
                 ) { track ->
-                    AudioMediaRow(
-                        track = track,
-                        sharedSource = "music",
-                        onClick = { onPlayAudio(track, audios) },
-                    )
+                    Box(Modifier.animateItem(), propagateMinConstraints = true) {
+                        AudioMediaRow(
+                            track = track,
+                            sharedSource = "music",
+                            onClick = { onPlayAudio(track, audios) },
+                        )
+                    }
                 }
             }
 
@@ -195,7 +206,7 @@ fun MusicTabContent(
                 onClick = { coroutineScope.launch { gridState.animateScrollToItem(0) } },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 20.dp, bottom = 20.dp),
+                    .padding(end = 20.dp, bottom = 20.dp + LocalBottomBarInset.current),
             )
         }
     } else {
@@ -206,10 +217,11 @@ fun MusicTabContent(
         Box(modifier = modifier.fillMaxSize()) {
             LazyColumn(
                 state = listState,
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 96.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 96.dp + LocalBottomBarInset.current),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .fillMaxSize()
+                    .lumenHazeSource()
                     .testTag("music_list"),
             ) {
                 items(
@@ -217,11 +229,13 @@ fun MusicTabContent(
                     key = { it.id },
                     contentType = { "audio_row" },
                 ) { track ->
-                    AudioMediaRow(
-                        track = track,
-                        sharedSource = "music",
-                        onClick = { onPlayAudio(track, audios) },
-                    )
+                    Box(Modifier.animateItem(), propagateMinConstraints = true) {
+                        AudioMediaRow(
+                            track = track,
+                            sharedSource = "music",
+                            onClick = { onPlayAudio(track, audios) },
+                        )
+                    }
                 }
             }
 
@@ -230,7 +244,7 @@ fun MusicTabContent(
                 onClick = { coroutineScope.launch { listState.animateScrollToItem(0) } },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 20.dp, bottom = 20.dp),
+                    .padding(end = 20.dp, bottom = 20.dp + LocalBottomBarInset.current),
             )
         }
     }
@@ -346,7 +360,7 @@ fun FoldersTabContent(
                         onClick = { coroutineScope.launch { foldersGridState.animateScrollToItem(0) } },
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .padding(end = 20.dp, bottom = 20.dp),
+                            .padding(end = 20.dp, bottom = 20.dp + LocalBottomBarInset.current),
                     )
                 }
             } else {
@@ -378,21 +392,23 @@ private fun FoldersGrid(
     LazyVerticalGrid(
         state = gridState,
         columns = GridCells.Adaptive(minSize = if (isTablet) 196.dp else 160.dp),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp + LocalBottomBarInset.current),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = modifier.testTag("folders_grid"),
+        modifier = modifier.lumenHazeSource().testTag("folders_grid"),
     ) {
         items(
             items = folders,
             key = { it.bucketId },
             contentType = { "folder_card" },
         ) { folder ->
-            FolderMediaCard(
-                folder = folder,
-                isSelected = selectedFolderId == folder.bucketId,
-                onClick = { onFolderClick(folder) },
-            )
+            Box(Modifier.animateItem(), propagateMinConstraints = true) {
+                FolderMediaCard(
+                    folder = folder,
+                    isSelected = selectedFolderId == folder.bucketId,
+                    onClick = { onFolderClick(folder) },
+                )
+            }
         }
     }
 }
@@ -471,11 +487,12 @@ private fun FolderMediaItemsList(
                 start = if (isTablet) 20.dp else 16.dp,
                 end = if (isTablet) 20.dp else 16.dp,
                 top = 8.dp,
-                bottom = 96.dp,
+                bottom = 96.dp + LocalBottomBarInset.current,
             ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier
                 .fillMaxSize()
+                .lumenHazeSource()
                 .testTag("folder_detail_list"),
         ) {
             items(
@@ -483,17 +500,19 @@ private fun FolderMediaItemsList(
                 key = { "${it::class.simpleName}_${it.id}" },
                 contentType = { if (it is VideoItem) "folder_video" else "folder_audio" },
             ) { item ->
-                when (item) {
-                    is VideoItem -> CompactVideoRow(
-                        video = item,
-                        sharedSource = sharedSource,
-                        onClick = { onPlayItem(item) },
-                    )
-                    is AudioItem -> AudioMediaRow(
-                        track = item,
-                        sharedSource = sharedSource,
-                        onClick = { onPlayItem(item) },
-                    )
+                Box(Modifier.animateItem(), propagateMinConstraints = true) {
+                    when (item) {
+                        is VideoItem -> CompactVideoRow(
+                            video = item,
+                            sharedSource = sharedSource,
+                            onClick = { onPlayItem(item) },
+                        )
+                        is AudioItem -> AudioMediaRow(
+                            track = item,
+                            sharedSource = sharedSource,
+                            onClick = { onPlayItem(item) },
+                        )
+                    }
                 }
             }
         }
@@ -503,7 +522,7 @@ private fun FolderMediaItemsList(
             onClick = { coroutineScope.launch { listState.animateScrollToItem(0) } },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 20.dp, bottom = 20.dp),
+                .padding(end = 20.dp, bottom = 20.dp + LocalBottomBarInset.current),
         )
     }
 }
@@ -1010,11 +1029,14 @@ private fun ScrollToTopFab(
                 haptics.tick()
                 onClick()
             },
-            shape = RoundedCornerShape(10.dp),
-            containerColor = MaterialTheme.colorScheme.secondary,
-            contentColor = MaterialTheme.colorScheme.onSecondary,
+            shape = CircleShape,
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onSurface,
             elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 0.dp),
-            modifier = Modifier.testTag("scroll_to_top_fab"),
+            modifier = Modifier
+                .clip(CircleShape)
+                .lumenGlass()
+                .testTag("scroll_to_top_fab"),
         ) {
             Icon(
                 imageVector = Ph.CaretUp,

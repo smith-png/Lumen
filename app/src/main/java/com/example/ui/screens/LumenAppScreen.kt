@@ -1,5 +1,15 @@
 package com.example.ui.screens
 
+import com.example.ui.components.LocalBottomBarInset
+import com.example.ui.components.LocalHazeState
+import com.example.ui.components.lumenGlass
+import dev.chrisbanes.haze.rememberHazeState
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.border
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import com.example.ui.icons.Ph
 import android.Manifest
 import android.app.Activity
@@ -45,7 +55,6 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -373,7 +382,7 @@ fun LumenAppScreen(
                                 val miniBarContent: @Composable () -> Unit = {
                                     AnimatedVisibility(
                                         visible = miniPlayerSession != null,
-                                        enter = slideInVertically { it } + fadeIn(),
+                                        enter = slideInVertically(spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)) { it } + fadeIn(),
                                         exit = slideOutVertically { it } + fadeOut(),
                                     ) {
                                         miniPlayerSession?.let { bgSession ->
@@ -458,13 +467,22 @@ fun LumenAppScreen(
             )
         }
 
-        val page = settingsPage
-        if (page != null && fullScreenSession == null) {
-            SettingsScreen(
-                page = page,
-                onNavigate = { settingsPage = it },
-                onRescan = { viewModel.rescanLibrary() },
-            )
+        AnimatedContent(
+            targetState = if (fullScreenSession == null) settingsPage else null,
+            transitionSpec = {
+                val dir = if (settingsDepth(targetState) > settingsDepth(initialState)) 1 else -1
+                (slideInHorizontally(spring(stiffness = Spring.StiffnessMediumLow)) { dir * it / 4 } + fadeIn(tween(220))) togetherWith
+                    (slideOutHorizontally(spring(stiffness = Spring.StiffnessMediumLow)) { -dir * it / 4 } + fadeOut(tween(140)))
+            },
+            label = "settings_transition",
+        ) { page ->
+            if (page != null) {
+                SettingsScreen(
+                    page = page,
+                    onNavigate = { settingsPage = it },
+                    onRescan = { viewModel.rescanLibrary() },
+                )
+            }
         }
 
         AnimatedVisibility(
@@ -516,12 +534,14 @@ private fun BackgroundMiniPlayerBar(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(24.dp))
+            .lumenGlass()
             .clickable(onClick = onOpenFullScreen)
             .testTag("background_mini_player"),
-        shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        shape = RoundedCornerShape(24.dp),
+        color = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         shadowElevation = 0.dp,
     ) {
         Row(
@@ -619,19 +639,26 @@ private fun PhoneAdaptiveShell(
     onOpenSettings: () -> Unit,
     viewModel: LumenViewModel,
 ) {
+    val hazeState = rememberHazeState()
+    CompositionLocalProvider(LocalHazeState provides hazeState) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.statusBars,
         bottomBar = {
             Column {
                 miniPlayerBar()
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
                 NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    containerColor = Color.Transparent,
                     contentColor = MaterialTheme.colorScheme.onSurface,
-                    windowInsets = WindowInsets.navigationBars,
+                    windowInsets = WindowInsets(0, 0, 0, 0),
                     tonalElevation = 0.dp,
-                    modifier = Modifier.testTag("phone_bottom_nav"),
+                    modifier = Modifier
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .padding(start = 12.dp, end = 12.dp, bottom = 10.dp)
+                        .clip(RoundedCornerShape(32.dp))
+                        .lumenGlass()
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(32.dp))
+                        .testTag("phone_bottom_nav"),
                 ) {
                     LibraryTab.entries.forEach { tab ->
                         val selected = tab == uiState.activeTab
@@ -660,10 +687,25 @@ private fun PhoneAdaptiveShell(
                             modifier = Modifier.testTag("nav_tab_${tab.name.lowercase()}"),
                         )
                     }
+                    NavigationBarItem(
+                        selected = false,
+                        onClick = onOpenSettings,
+                        icon = { Icon(Ph.GearSix, contentDescription = "Settings") },
+                        label = { Text("Settings", style = MaterialTheme.typography.labelLarge) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+                            selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                            indicatorColor = MaterialTheme.colorScheme.primary,
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
+                        modifier = Modifier.testTag("settings_button"),
+                    )
                 }
             }
         },
     ) { innerPadding ->
+        CompositionLocalProvider(LocalBottomBarInset provides innerPadding.calculateBottomPadding()) {
         LibraryMainBody(
             uiState = uiState,
             isTablet = false,
@@ -671,12 +713,13 @@ private fun PhoneAdaptiveShell(
             scrollStates = scrollStates,
             onRequestFullPermissions = onRequestFullPermissions,
             onOpenSortSheet = onOpenSortSheet,
-            onOpenSettings = onOpenSettings,
             viewModel = viewModel,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(top = innerPadding.calculateTopPadding()),
         )
+        }
+    }
     }
 }
 
@@ -749,6 +792,16 @@ private fun TabletAdaptiveShell(
                 )
             }
 
+            NavigationRailItem(
+                selected = false,
+                onClick = onOpenSettings,
+                icon = { Icon(Ph.GearSix, contentDescription = "Settings") },
+                label = { Text("Settings", style = MaterialTheme.typography.labelLarge) },
+                modifier = Modifier
+                    .padding(vertical = 4.dp)
+                    .testTag("settings_button"),
+            )
+
             Spacer(modifier = Modifier.weight(1f))
 
             if (uiState.totalVideoCount > 0 || uiState.totalAudioCount > 0) {
@@ -795,7 +848,6 @@ private fun TabletAdaptiveShell(
                 scrollStates = scrollStates,
                 onRequestFullPermissions = onRequestFullPermissions,
                 onOpenSortSheet = onOpenSortSheet,
-                onOpenSettings = onOpenSettings,
                 viewModel = viewModel,
                 modifier = Modifier
                     .weight(1f)
@@ -814,7 +866,6 @@ private fun LibraryMainBody(
     scrollStates: LibraryScrollStates,
     onRequestFullPermissions: () -> Unit,
     onOpenSortSheet: () -> Unit,
-    onOpenSettings: () -> Unit,
     viewModel: LumenViewModel,
     modifier: Modifier = Modifier,
 ) {
@@ -858,7 +909,6 @@ private fun LibraryMainBody(
             onOpenSortSheet = onOpenSortSheet,
             onToggleSortOrder = { viewModel.toggleSortOrder() },
             onRefresh = { viewModel.rescanLibrary() },
-            onOpenSettings = onOpenSettings,
         )
 
         if (uiState.permissionStatus == PermissionStatus.PARTIAL) {
@@ -883,7 +933,9 @@ private fun LibraryMainBody(
             AnimatedContent(
                 targetState = uiState.activeTab,
                 transitionSpec = {
-                    fadeIn(tween(180)) togetherWith fadeOut(tween(140))
+                    val dir = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                    (slideInHorizontally(spring(stiffness = Spring.StiffnessMediumLow)) { dir * it / 5 } + fadeIn(tween(220))) togetherWith
+                        (slideOutHorizontally(spring(stiffness = Spring.StiffnessMediumLow)) { -dir * it / 5 } + fadeOut(tween(120)))
                 },
                 label = "library_tab_switch",
                 modifier = Modifier.weight(1f),
@@ -932,6 +984,13 @@ private fun LibraryMainBody(
             }
         }
     }
+}
+
+private fun settingsDepth(page: SettingsPage?): Int = when (page) {
+    null -> 0
+    SettingsPage.ROOT -> 1
+    SettingsPage.ACCENT -> 3
+    else -> 2
 }
 
 private fun tabIcon(tab: LibraryTab, selected: Boolean): ImageVector = when (tab) {

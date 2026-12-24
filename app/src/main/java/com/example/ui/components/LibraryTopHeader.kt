@@ -1,5 +1,9 @@
 package com.example.ui.components
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
 import com.example.ui.icons.Ph
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -83,7 +87,6 @@ fun LibraryTopHeader(
     onToggleSortOrder: () -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
-    onOpenSettings: () -> Unit = {},
 ) {
     val haptics = rememberLumenHaptics()
     val showFolderBack = activeTab == LibraryTab.FOLDERS && selectedFolder != null && !isTwoPaneTablet
@@ -225,20 +228,6 @@ fun LibraryTopHeader(
                         },
                     )
                 }
-
-                IconButton(
-                    onClick = {
-                        haptics.tick()
-                        onOpenSettings()
-                    },
-                    modifier = Modifier.testTag("settings_button"),
-                ) {
-                    Icon(
-                        imageVector = Ph.GearSix,
-                        contentDescription = "Settings",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
             }
         }
 
@@ -375,6 +364,7 @@ private fun SortStatusStrip(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier
                 .height(32.dp)
+                .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))
                 .testTag("sort_pill_button"),
         ) {
             Row(
@@ -411,17 +401,20 @@ private fun SortStatusStrip(
                 .testTag("sort_direction_toggle"),
         ) {
             Box(contentAlignment = Alignment.Center) {
+                val arrowRotation by animateFloatAsState(
+                    targetValue = if (sortOrder == SortOrder.DESCENDING) 0f else 180f,
+                    animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow),
+                    label = "sort_arrow",
+                )
                 Icon(
-                    imageVector = if (sortOrder == SortOrder.DESCENDING) {
-                        Ph.ArrowDown
-                    } else {
-                        Ph.ArrowUp
-                    },
+                    imageVector = Ph.ArrowDown,
                     contentDescription = stringResource(
                         if (sortOrder == SortOrder.DESCENDING) R.string.sort_order_desc else R.string.sort_order_asc,
                     ),
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(14.dp),
+                    modifier = Modifier
+                        .size(14.dp)
+                        .graphicsLayer { rotationZ = arrowRotation },
                 )
             }
         }
