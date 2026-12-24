@@ -15,6 +15,7 @@ import androidx.media3.common.Player
 object PlayerTools {
     var sleepEndsAt by mutableStateOf<Long?>(null)
     var sleepAtEnd by mutableStateOf(false)
+    var sleepMinutes by mutableStateOf(0) // the chip picked for the running timer
     var pointA by mutableStateOf<Long?>(null)
     var pointB by mutableStateOf<Long?>(null)
     var positionMs = 0L
@@ -24,6 +25,7 @@ object PlayerTools {
 
     fun startSleep(minutes: Int) {
         sleepAtEnd = false
+        sleepMinutes = minutes
         sleepEndsAt = SystemClock.elapsedRealtime() + minutes * 60_000L
     }
 

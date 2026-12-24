@@ -43,6 +43,8 @@ object Playlists {
 
     fun delete(context: Context, name: String) = save(context, all - name)
 
+    fun deleteAll(context: Context, names: Set<String>) = save(context, all - names)
+
     fun create(context: Context, name: String) {
         if (name !in all) save(context, all + (name to emptyList()))
     }

@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.Icons
 import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -90,6 +92,7 @@ fun LibraryTopHeader(
     onOpenSortSheet: () -> Unit,
     onToggleSortOrder: () -> Unit,
     onRefresh: () -> Unit,
+    onNewPlaylist: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val haptics = rememberLumenHaptics()
@@ -166,6 +169,7 @@ fun LibraryTopHeader(
                                 LibraryTab.VIDEOS -> R.string.tab_videos
                                 LibraryTab.MUSIC -> R.string.tab_music
                                 LibraryTab.FOLDERS -> R.string.tab_folders
+                                LibraryTab.PLAYLISTS -> R.string.tab_playlists
                             },
                         )
                     },
@@ -189,38 +193,57 @@ fun LibraryTopHeader(
                     )
                 }
             }
-            IconButton(
-                onClick = {
-                    haptics.tick()
-                    manualSpin = true
-                    onRefresh()
-                },
-                enabled = !spinning,
-                modifier = Modifier.testTag("refresh_library_button"),
-            ) {
-                Icon(
-                    imageVector = Ph.ArrowsClockwise,
-                    contentDescription = stringResource(R.string.cd_refresh),
-                    tint = if (spinning) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.graphicsLayer { rotationZ = refreshRotation.value },
-                )
+            if (activeTab == LibraryTab.PLAYLISTS) {
+                IconButton(
+                    onClick = {
+                        haptics.tick()
+                        onNewPlaylist()
+                    },
+                    modifier = Modifier.testTag("new_playlist_button"),
+                ) {
+                    Icon(
+                        Icons.Filled.Add,
+                        contentDescription = "New playlist",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            } else {
+                IconButton(
+                    onClick = {
+                        haptics.tick()
+                        manualSpin = true
+                        onRefresh()
+                    },
+                    enabled = !spinning,
+                    modifier = Modifier.testTag("refresh_library_button"),
+                ) {
+                    Icon(
+                        imageVector = Ph.ArrowsClockwise,
+                        contentDescription = stringResource(R.string.cd_refresh),
+                        tint = if (spinning) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.graphicsLayer { rotationZ = refreshRotation.value },
+                    )
+                }
             }
         }
 
-        // Sort sits just above the list it sorts.
-        SortRow(
-            sortField = sortField,
-            sortOrder = sortOrder,
-            onOpenSortSheet = {
-                haptics.tick()
-                onOpenSortSheet()
-            },
-            onToggleOrder = {
-                haptics.tick()
-                onToggleSortOrder()
-            },
-            modifier = Modifier.padding(horizontal = 6.dp),
-        )
+        // Playlists are ordered by hand, so they have no sort row.
+        if (activeTab != LibraryTab.PLAYLISTS) {
+            // Sort sits just above the list it sorts.
+            SortRow(
+                sortField = sortField,
+                sortOrder = sortOrder,
+                onOpenSortSheet = {
+                    haptics.tick()
+                    onOpenSortSheet()
+                },
+                onToggleOrder = {
+                    haptics.tick()
+                    onToggleSortOrder()
+                },
+                modifier = Modifier.padding(horizontal = 6.dp),
+            )
+        }
     }
 }
 

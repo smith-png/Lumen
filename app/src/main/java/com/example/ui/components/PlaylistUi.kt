@@ -22,7 +22,6 @@ import com.example.viewmodel.PlaybackSession
 object ItemActions {
     var target by mutableStateOf<MediaItem?>(null)
     var showQueue by mutableStateOf(false)
-    var showPlaylists by mutableStateOf(false)
     val known = mutableMapOf<String, MediaItem>() // survives search filtering
 }
 
@@ -65,7 +64,7 @@ private fun Sheet(title: String, onDismiss: () -> Unit, content: @Composable Col
 }
 
 @Composable
-fun PlaylistUi(items: List<MediaItem>, session: PlaybackSession?, viewModel: LumenViewModel, playerOpen: Boolean) {
+fun PlaylistUi(items: List<MediaItem>, session: PlaybackSession?, viewModel: LumenViewModel) {
     val context = LocalContext.current
     LaunchedEffect(Unit) { Playlists.load(context) }
     items.forEach { ItemActions.known[it.key()] = it }
@@ -97,6 +96,4 @@ fun PlaylistUi(items: List<MediaItem>, session: PlaybackSession?, viewModel: Lum
             }
         }
     }
-
-    if (ItemActions.showPlaylists && !playerOpen) PlaylistsPage(viewModel)
 }

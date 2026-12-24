@@ -1,11 +1,21 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -25,119 +35,219 @@ import com.example.model.MediaItem
 import com.example.model.VideoItem
 import com.example.viewmodel.LumenViewModel
 
+/** Lets the header's + button reach the tab. */
+object PlaylistTab {
+    var creating by mutableStateOf(false)
+}
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun PlaylistsPage(viewModel: LumenViewModel) {
+fun PlaylistsTabContent(
+    viewModel: LumenViewModel,
+    isTablet: Boolean,
+    searchQuery: String,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     var openName by rememberSaveable { mutableStateOf<String?>(null) }
     var picking by rememberSaveable { mutableStateOf(false) }
-    var creating by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf(setOf<String>()) }
     var renaming by remember { mutableStateOf<String?>(null) }
-    var deleting by remember { mutableStateOf<String?>(null) }
+    var deleting by remember { mutableStateOf(setOf<String>()) }
     val name = openName?.takeIf { it in Playlists.all }
-    val close = { ItemActions.showPlaylists = false }
-    val back = {
+    val marked = selected.filter { it in Playlists.all }.toSet()
+    val bottom = 96.dp + LocalBottomBarInset.current
+    val query = searchQuery.trim()
+
+    BackHandler(enabled = name != null || marked.isNotEmpty()) {
         when {
+            marked.isNotEmpty() -> selected = emptySet()
             picking -> picking = false
-            name != null -> openName = null
-            else -> close()
+            else -> openName = null
         }
     }
-    BackHandler { back() }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Box(Modifier.fillMaxSize().systemBarsPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.widthIn(max = 720.dp).fillMaxSize().padding(horizontal = 16.dp)) {
-                if (name != null && picking) {
-                    Picker(name, onDone = { picking = false })
-                } else {
-                    Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Action(Icons.AutoMirrored.Filled.ArrowBack, "Back") { back() }
+    Column(modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        if (name != null && picking) {
+            Picker(name, onDone = { picking = false })
+        } else if (name != null) {
+            val keys = Playlists.all[name].orEmpty()
+            val found = keys.mapNotNull { ItemActions.known[it] }
+            val shown = keys.filter { ItemActions.known[it]?.title.orEmpty().contains(query, true) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Action(Icons.AutoMirrored.Filled.ArrowBack, "Back") { openName = null }
+                Text(
+                    name,
+                    Modifier.weight(1f).padding(start = 8.dp),
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Action(Icons.Filled.Edit, "Rename") { renaming = name }
+                Action(Icons.Filled.Delete, "Delete") { deleting = setOf(name) }
+            }
+            Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { viewModel.playQueue(found, 0) }, enabled = found.isNotEmpty()) { Text("Play all") }
+                FilledTonalButton(
+                    onClick = { viewModel.playQueue(found.shuffled(), 0) },
+                    enabled = found.isNotEmpty(),
+                ) { Text("Shuffle") }
+                OutlinedButton(onClick = { picking = true }) { Text("Add") }
+            }
+            if (keys.isEmpty()) Empty("This playlist is empty.", "Add videos and songs") { picking = true }
+            LazyColumn(
+                Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(bottom = bottom),
+            ) {
+                items(shown, key = { it }) { k ->
+                    val i = keys.indexOf(k)
+                    val item = ItemActions.known[k]
+                    Entry(item?.title ?: "Missing file", item?.let { detail(it) }.orEmpty(), {
+                        if (item != null) viewModel.playQueue(found, found.indexOf(item))
+                    }) {
+                        // Moving is off while searching, because hidden rows would be skipped over.
+                        Action(Icons.Filled.KeyboardArrowUp, "Move up", query.isEmpty() && i > 0) {
+                            Playlists.set(context, name, keys.moved(i, i - 1))
+                        }
+                        Action(Icons.Filled.KeyboardArrowDown, "Move down", query.isEmpty() && i < keys.size - 1) {
+                            Playlists.set(context, name, keys.moved(i, i + 1))
+                        }
+                        Action(Icons.Filled.Close, "Remove") { Playlists.set(context, name, keys - k) }
+                    }
+                }
+            }
+        } else {
+            val names = Playlists.all.keys.toList()
+            val shown = names.filter { it.contains(query, true) }
+            if (marked.isNotEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Action(Icons.Filled.Close, "Cancel selection") { selected = emptySet() }
+                    Text("${marked.size}", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    if (marked.size == 1) {
+                        val one = marked.first()
+                        val i = names.indexOf(one)
+                        Action(Icons.AutoMirrored.Filled.ArrowBack, "Move earlier", i > 0) {
+                            Playlists.move(context, i, i - 1)
+                        }
+                        Action(Icons.AutoMirrored.Filled.ArrowForward, "Move later", i < names.size - 1) {
+                            Playlists.move(context, i, i + 1)
+                        }
+                        Action(Icons.Filled.Edit, "Rename") { renaming = one }
+                    }
+                    Action(Icons.Filled.SelectAll, "Select all") { selected = marked + shown }
+                    Action(Icons.Filled.Delete, "Delete selected") { deleting = marked }
+                }
+            }
+            if (names.isEmpty()) {
+                Empty("No playlists yet.", "New playlist") { PlaylistTab.creating = true }
+            } else if (shown.isEmpty()) {
+                Text("No playlist matches.", Modifier.padding(top = 24.dp))
+            }
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = if (isTablet) 216.dp else 164.dp),
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(top = 8.dp, bottom = bottom),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                gridItems(shown, key = { it }) { n ->
+                    val keys = Playlists.all[n].orEmpty()
+                    val picked = n in marked
+                    val toggle = { selected = if (picked) marked - n else marked + n }
+                    Column(
+                        Modifier.clip(MaterialTheme.shapes.large).combinedClickable(
+                            onClick = {
+                                if (marked.isEmpty()) {
+                                    viewModel.setSearchExpanded(false) // or the list search would hide items
+                                    openName = n
+                                } else {
+                                    toggle()
+                                }
+                                Unit
+                            },
+                            onLongClick = { toggle() },
+                        ),
+                    ) {
+                        Cover(keys.firstNotNullOfOrNull { ItemActions.known[it] }, picked)
                         Text(
-                            name ?: "Playlists",
-                            Modifier.weight(1f).padding(start = 8.dp),
-                            style = MaterialTheme.typography.headlineSmall,
+                            n,
+                            Modifier.padding(top = 6.dp),
+                            style = MaterialTheme.typography.titleSmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        if (name == null) {
-                            Action(Icons.Filled.Add, "New playlist") { creating = true }
-                        } else {
-                            Action(Icons.Filled.Edit, "Rename") { renaming = name }
-                            Action(Icons.Filled.Delete, "Delete") { deleting = name }
-                        }
-                    }
-
-                    if (name == null) {
-                        if (Playlists.all.isEmpty()) Empty("No playlists yet.", "New playlist") { creating = true }
-                        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            itemsIndexed(Playlists.all.keys.toList(), key = { _, n -> n }) { i, n ->
-                                val count = Playlists.all[n]?.size ?: 0
-                                Entry(n, if (count == 1) "1 item" else "$count items", { openName = n }) {
-                                    Action(Icons.Filled.KeyboardArrowUp, "Move up", i > 0) { Playlists.move(context, i, i - 1) }
-                                    Action(Icons.Filled.KeyboardArrowDown, "Move down", i < Playlists.all.size - 1) {
-                                        Playlists.move(context, i, i + 1)
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        val keys = Playlists.all[name].orEmpty()
-                        val found = keys.mapNotNull { ItemActions.known[it] }
-                        Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { viewModel.playQueue(found, 0); close() }, enabled = found.isNotEmpty()) {
-                                Text("Play all")
-                            }
-                            FilledTonalButton(
-                                onClick = { viewModel.playQueue(found.shuffled(), 0); close() },
-                                enabled = found.isNotEmpty(),
-                            ) { Text("Shuffle") }
-                            OutlinedButton(onClick = { picking = true }) { Text("Add") }
-                        }
-                        if (keys.isEmpty()) Empty("This playlist is empty.", "Add videos and songs") { picking = true }
-                        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            itemsIndexed(keys, key = { _, k -> k }) { i, k ->
-                                val item = ItemActions.known[k]
-                                Entry(item?.title ?: "Missing file", item?.let { detail(it) }.orEmpty(), {
-                                    if (item != null) { viewModel.playQueue(found, found.indexOf(item)); close() }
-                                }) {
-                                    Action(Icons.Filled.KeyboardArrowUp, "Move up", i > 0) {
-                                        Playlists.set(context, name, keys.moved(i, i - 1))
-                                    }
-                                    Action(Icons.Filled.KeyboardArrowDown, "Move down", i < keys.size - 1) {
-                                        Playlists.set(context, name, keys.moved(i, i + 1))
-                                    }
-                                    Action(Icons.Filled.Close, "Remove") { Playlists.set(context, name, keys - k) }
-                                }
-                            }
-                        }
+                        Text(
+                            if (keys.size == 1) "1 item" else "${keys.size} items",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
         }
     }
 
-    if (creating) NameDialog("New playlist", "", { creating = false }) { new ->
+    if (PlaylistTab.creating) NameDialog("New playlist", "", { PlaylistTab.creating = false }) { new ->
         Playlists.create(context, new)
+        selected = emptySet()
+        picking = false
         openName = new
         true
     }
     renaming?.let { old ->
         NameDialog("Rename playlist", old, { renaming = null }) { new ->
-            Playlists.rename(context, old, new).also { if (it) openName = new }
+            Playlists.rename(context, old, new).also {
+                if (it) {
+                    if (openName == old) openName = new
+                    selected = emptySet()
+                }
+            }
         }
     }
-    deleting?.let { target ->
+    if (deleting.isNotEmpty()) {
         AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text("Delete $target?") },
+            onDismissRequest = { deleting = emptySet() },
+            title = { Text(if (deleting.size == 1) "Delete ${deleting.first()}?" else "Delete ${deleting.size} playlists?") },
             text = { Text("Your files stay on the device.") },
             confirmButton = {
-                TextButton(onClick = { Playlists.delete(context, target); openName = null; deleting = null }) {
-                    Text("Delete")
-                }
+                TextButton(onClick = {
+                    Playlists.deleteAll(context, deleting)
+                    openName = null
+                    selected = emptySet()
+                    deleting = emptySet()
+                }) { Text("Delete") }
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { deleting = emptySet() }) { Text("Cancel") } },
         )
+    }
+}
+
+@Composable
+private fun Cover(item: MediaItem?, picked: Boolean) {
+    val shape = RoundedCornerShape(20.dp)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .aspectRatio(16f / 10f)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .then(if (picked) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, shape) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (item != null) {
+            MediaThumbnail(item, Modifier.fillMaxSize(), shape = shape)
+        } else {
+            Icon(Icons.AutoMirrored.Filled.QueueMusic, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (picked) {
+            Icon(
+                Icons.Filled.CheckCircle,
+                "Selected",
+                Modifier.align(Alignment.TopEnd).padding(8.dp),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        }
     }
 }
 
@@ -183,7 +293,11 @@ private fun ColumnScope.Picker(name: String, onDone: () -> Unit) {
             FilterChip(selected = filter == i, onClick = { filter = i }, label = { Text(label) })
         }
     }
-    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(
+        Modifier.weight(1f),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(bottom = 96.dp + LocalBottomBarInset.current),
+    ) {
         items(shown, key = { it.key() }) { item ->
             val k = item.key()
             val toggle = { selected = if (k in selected) selected - k else selected + k }

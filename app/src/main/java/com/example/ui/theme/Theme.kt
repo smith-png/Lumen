@@ -84,10 +84,11 @@ val LumenDarkColorScheme = darkColorScheme(
 @Composable
 fun LumenTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    forceDark: Boolean = false, // for video, where light text is needed even in Light mode
     content: @Composable () -> Unit,
 ) {
     val accent = AccentStore.current
-    val dark = when (AccentStore.themeMode) {
+    val dark = forceDark || when (AccentStore.themeMode) {
         "Light" -> false
         "Dark" -> true
         else -> darkTheme || AccentStore.amoled

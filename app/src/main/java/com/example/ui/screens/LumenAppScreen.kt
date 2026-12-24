@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.components.PlaylistsTabContent
+import com.example.ui.components.PlaylistTab
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -527,7 +529,7 @@ fun LumenAppScreen(
             }
         }
 
-        PlaylistUi(uiState.videos + uiState.audios, uiState.playbackSession, viewModel, playerOpen = fullScreenSession != null)
+        PlaylistUi(uiState.videos + uiState.audios, uiState.playbackSession, viewModel)
 
         if (showSortSheet) {
             SortBottomSheet(
@@ -774,11 +776,6 @@ private fun PhoneAdaptiveShell(
                     }
                     NavigationBarItem(
                         selected = false,
-                        onClick = { ItemActions.showPlaylists = true },
-                        icon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = "Playlists") },
-                    )
-                    NavigationBarItem(
-                        selected = false,
                         onClick = onOpenSettings,
                         icon = { Icon(Ph.GearSix, contentDescription = "Settings") },
                         colors = NavigationBarItemDefaults.colors(
@@ -878,9 +875,6 @@ private fun TabletAdaptiveShell(
                     RailPill(tabIcon(tab, selected), stringResource(tabLabelRes(tab)), selected,
                         "rail_tab_${tab.name.lowercase()}") { onSelectTab(tab) }
                 }
-                RailPill(Icons.AutoMirrored.Filled.QueueMusic, "Playlists", false, "playlists_button") {
-                    ItemActions.showPlaylists = true
-                }
             }
             RailPill(Ph.GearSix, "Settings", false, "settings_button", onOpenSettings)
         }
@@ -968,6 +962,7 @@ private fun LibraryMainBody(
             onOpenSortSheet = onOpenSortSheet,
             onToggleSortOrder = { viewModel.toggleSortOrder() },
             onRefresh = { viewModel.rescanLibrary() },
+            onNewPlaylist = { PlaylistTab.creating = true },
         )
 
         if (uiState.permissionStatus == PermissionStatus.PARTIAL) {
@@ -1023,6 +1018,14 @@ private fun LibraryMainBody(
                         )
                     }
 
+                    LibraryTab.PLAYLISTS -> {
+                        PlaylistsTabContent(
+                            viewModel = viewModel,
+                            isTablet = isTablet,
+                            searchQuery = uiState.searchQuery,
+                        )
+                    }
+
                     LibraryTab.FOLDERS -> {
                         FoldersTabContent(
                             folders = uiState.folders,
@@ -1056,12 +1059,14 @@ private fun tabIcon(tab: LibraryTab, selected: Boolean): ImageVector = when (tab
     LibraryTab.VIDEOS -> if (selected) Ph.FilmStripFill else Ph.FilmStrip
     LibraryTab.MUSIC -> if (selected) Ph.MusicNoteFill else Ph.MusicNote
     LibraryTab.FOLDERS -> if (selected) Ph.FolderFill else Ph.Folder
+    LibraryTab.PLAYLISTS -> Icons.AutoMirrored.Filled.QueueMusic
 }
 
 private fun tabLabelRes(tab: LibraryTab): Int = when (tab) {
     LibraryTab.VIDEOS -> R.string.tab_videos
     LibraryTab.MUSIC -> R.string.tab_music
     LibraryTab.FOLDERS -> R.string.tab_folders
+    LibraryTab.PLAYLISTS -> R.string.tab_playlists
 }
 
 private fun requiredMediaPermissions(): Array<String> {

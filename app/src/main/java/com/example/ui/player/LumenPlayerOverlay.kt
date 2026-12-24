@@ -1,5 +1,6 @@
 package com.example.ui.player
 
+import androidx.compose.ui.zIndex
 import com.example.ui.components.lumenPressScale
 import androidx.core.util.Consumer
 import androidx.core.app.PictureInPictureModeChangedInfo
@@ -210,6 +211,7 @@ fun LumenPlayerOverlay(
     var lockedHintTick by remember { mutableIntStateOf(0) }
     var showLockedHint by remember { mutableStateOf(false) }
     var interactionTick by remember { mutableIntStateOf(0) }
+    var optionsOpen by remember { mutableStateOf(false) }
     var aspectMode by remember {
         mutableStateOf(
             VideoAspectMode.entries.firstOrNull { it.name == PlayerPrefs.aspect } ?: VideoAspectMode.FIT,
@@ -557,12 +559,14 @@ fun LumenPlayerOverlay(
         interactionTick,
         currentMediaItem,
         isControlsLocked,
+        optionsOpen,
     ) {
         if (currentMediaItem is VideoItem &&
             controlsVisible &&
             isPlaying &&
             !isScrubbing &&
             !isControlsLocked &&
+            !optionsOpen &&
             activeSheet == ActivePlayerSheet.NONE &&
             errorInfo == null
         ) {
@@ -676,9 +680,59 @@ fun LumenPlayerOverlay(
             .testTag("lumen_player_overlay"),
         color = MaterialTheme.colorScheme.background,
     ) {
+        val isAppDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
         Box(modifier = Modifier.fillMaxSize()) {
+            if (optionsOpen && !inPip) {
+                val video = currentMediaItem is VideoItem
+                val screen = if (!video) null else ScreenOptions(
+                    fitLabel = context.getString(aspectMode.labelRes),
+                    fitChanged = aspectMode != VideoAspectMode.FIT,
+                    rotationLocked = isLandscapeLocked,
+                    audioOnly = backgroundAudioEnabled,
+                    onFit = {
+                            haptics.tick()
+                            interactionTick++
+                            aspectMode = aspectMode.next()
+                            PlayerPrefs.updateAspect(aspectMode.name)
+                            zoom = 1f
+                            panX = 0f
+                            panY = 0f
+                            statusBannerText = context.getString(aspectMode.labelRes)
+                    },
+                    onRotate = {
+                            haptics.tick()
+                            interactionTick++
+                            isLandscapeLocked = !isLandscapeLocked
+                            PlayerPrefs.updateLandscapeLock(isLandscapeLocked)
+                            activity?.requestedOrientation = if (isLandscapeLocked) {
+                                ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                            } else {
+                                ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                            }
+                    },
+                    onAudioOnly = {
+                            haptics.click()
+                            interactionTick++
+                            val nextEnabled = !backgroundAudioEnabled
+                            onToggleBackgroundAudio()
+                            statusBannerText = context.getString(
+                                if (nextEnabled) {
+                                    R.string.player_background_audio_on
+                                } else {
+                                    R.string.player_background_audio_off
+                                },
+                            )
+                    },
+                )
+                Box(Modifier.fillMaxSize().zIndex(10f)) {
+                    LumenTheme(darkTheme = video || isAppDark, forceDark = video) {
+                        PlayerOptionsPanel(screen, onDismiss = { optionsOpen = false })
+                    }
+                }
+            }
+
             when (currentMediaItem) {
-                is VideoItem -> LumenTheme(darkTheme = true) {
+                is VideoItem -> LumenTheme(darkTheme = true, forceDark = true) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -992,9 +1046,7 @@ fun LumenPlayerOverlay(
                                         }
                                     },
                                     isVideo = true,
-                                    aspectMode = aspectMode,
                                     playbackSpeed = playbackSpeed,
-                                    backgroundAudioEnabled = backgroundAudioEnabled,
                                     subtitlesActive = !subtitlesDisabled && extractSelectableTracks(
                                         currentTracks,
                                         C.TRACK_TYPE_TEXT,
@@ -1003,46 +1055,13 @@ fun LumenPlayerOverlay(
                                         haptics.tick()
                                         handleMinimize()
                                     },
-                                    onToggleBackgroundAudio = {
-                                        haptics.click()
-                                        interactionTick++
-                                        val nextEnabled = !backgroundAudioEnabled
-                                        onToggleBackgroundAudio()
-                                        statusBannerText = context.getString(
-                                            if (nextEnabled) {
-                                                R.string.player_background_audio_on
-                                            } else {
-                                                R.string.player_background_audio_off
-                                            },
-                                        )
-                                    },
                                     onLockControls = {
                                         haptics.click()
                                         isControlsLocked = true
                                         controlsVisible = false
                                         lockedHintTick++
                                     },
-                                    onRotateClick = {
-                                        haptics.tick()
-                                        interactionTick++
-                                        isLandscapeLocked = !isLandscapeLocked
-                                        PlayerPrefs.updateLandscapeLock(isLandscapeLocked)
-                                        activity?.requestedOrientation = if (isLandscapeLocked) {
-                                            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                                        } else {
-                                            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                                        }
-                                    },
-                                    onCycleAspect = {
-                                        haptics.tick()
-                                        interactionTick++
-                                        aspectMode = aspectMode.next()
-                                        PlayerPrefs.updateAspect(aspectMode.name)
-                                        zoom = 1f
-                                        panX = 0f
-                                        panY = 0f
-                                        statusBannerText = context.getString(aspectMode.labelRes)
-                                    },
+                                    onOpenOptions = { optionsOpen = true },
                                     onOpenSpeed = {
                                         haptics.tick()
                                         interactionTick++
@@ -1203,18 +1222,14 @@ fun LumenPlayerOverlay(
                             title = stringResource(R.string.player_now_playing),
                             subtitle = currentMediaItem.album,
                             isVideo = false,
-                            aspectMode = aspectMode,
                             playbackSpeed = playbackSpeed,
-                            backgroundAudioEnabled = true,
                             subtitlesActive = false,
                             onMinimize = {
                                 haptics.tick()
                                 handleMinimize()
                             },
-                            onToggleBackgroundAudio = {},
                             onLockControls = {},
-                            onRotateClick = {},
-                            onCycleAspect = {},
+                            onOpenOptions = { optionsOpen = true },
                             onOpenSpeed = {
                                 haptics.tick()
                                 activeSheet = ActivePlayerSheet.SPEED
@@ -1629,16 +1644,12 @@ private fun PlayerTopBar(
     title: String,
     subtitle: String,
     isVideo: Boolean,
-    aspectMode: VideoAspectMode,
     playbackSpeed: Float,
-    backgroundAudioEnabled: Boolean,
     subtitlesActive: Boolean,
     onMinimize: () -> Unit,
-    onToggleBackgroundAudio: () -> Unit,
     onLockControls: () -> Unit,
-    onRotateClick: () -> Unit,
-    onCycleAspect: () -> Unit,
     onOpenSpeed: () -> Unit,
+    onOpenOptions: () -> Unit,
     onOpenAudioTracks: () -> Unit,
     onOpenSubtitles: () -> Unit,
     onClose: () -> Unit,
@@ -1649,6 +1660,7 @@ private fun PlayerTopBar(
         PillGroup {
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
             // Speed geometric button
@@ -1686,17 +1698,15 @@ private fun PlayerTopBar(
                 }
             }
 
-            PlayerToolsButton()
-
             if (isVideo) {
                 PillButton(
-                    onClick = onToggleBackgroundAudio,
-                    modifier = Modifier.testTag("player_background_audio_button"),
-                    active = backgroundAudioEnabled,
+                    onClick = onOpenSubtitles,
+                    modifier = Modifier.testTag("player_subtitles_button"),
+                    active = subtitlesActive,
                 ) {
                     Icon(
-                        imageVector = Ph.Headphones,
-                        contentDescription = stringResource(R.string.player_cd_background_audio),
+                        imageVector = Ph.ClosedCaptioning,
+                        contentDescription = stringResource(R.string.player_cd_subtitles),
                     )
                 }
 
@@ -1712,39 +1722,6 @@ private fun PlayerTopBar(
                 }
 
                 PillButton(
-                    onClick = onOpenSubtitles,
-                    modifier = Modifier.testTag("player_subtitles_button"),
-                    active = subtitlesActive,
-                ) {
-                    Icon(
-                        imageVector = Ph.ClosedCaptioning,
-                        contentDescription = stringResource(R.string.player_cd_subtitles),
-                    )
-                }
-
-                PillButton(
-                    onClick = onCycleAspect,
-                    modifier = Modifier.testTag("player_aspect_button"),
-                    active = aspectMode != VideoAspectMode.FIT,
-                ) {
-                    Icon(
-                        imageVector = Ph.FrameCorners,
-                        contentDescription = stringResource(R.string.player_cd_aspect),
-                    )
-                }
-
-                PillButton(
-                    onClick = onRotateClick,
-                    modifier = Modifier.testTag("player_rotate_button"),
-                ) {
-                    Icon(
-                        imageVector = Ph.DeviceRotate,
-                        contentDescription = stringResource(R.string.player_cd_rotate),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-
-                PillButton(
                     onClick = onLockControls,
                     modifier = Modifier.testTag("player_lock_controls_button"),
                 ) {
@@ -1755,6 +1732,8 @@ private fun PlayerTopBar(
                     )
                 }
             }
+
+            PlayerToolsButton(onClick = onOpenOptions)
             }
         }
     }

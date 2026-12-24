@@ -84,6 +84,7 @@ enum class LibraryTab {
     VIDEOS,
     MUSIC,
     FOLDERS,
+    PLAYLISTS,
 }
 
 enum class SortField {
