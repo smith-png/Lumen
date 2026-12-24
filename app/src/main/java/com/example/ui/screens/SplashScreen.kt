@@ -39,12 +39,12 @@ import kotlin.math.floor
 import kotlinx.coroutines.delay
 
 private const val TURNS = 1
-private const val APPEAR_MS = 450
-private const val TURN_MS = 520
+private const val APPEAR_MS = 600
+private const val TURN_MS = 900
 private const val SPIN_END_MS = APPEAR_MS + TURNS * TURN_MS
-private const val WORD_START_MS = SPIN_END_MS + 180
-private const val WORD_MS = 550
-private const val END_MS = WORD_START_MS + WORD_MS + 650
+private const val WORD_START_MS = SPIN_END_MS + 250
+private const val WORD_MS = 700
+private const val END_MS = WORD_START_MS + WORD_MS + 1100
 
 private val InOut = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)
 
