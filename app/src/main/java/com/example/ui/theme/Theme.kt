@@ -5,6 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 
 /**
  * Default light editorial theme: Warm Cream (#F6EDE3) canvas,
@@ -86,8 +87,22 @@ fun LumenTheme(
     content: @Composable () -> Unit,
 ) {
     val accent = AccentStore.current
-    val base = if (darkTheme) LumenDarkColorScheme else LumenLightColorScheme
-    val container = if (darkTheme) accent.containerDark else accent.containerLight
+    val amoled = AccentStore.amoled
+    val dark = darkTheme || amoled
+    val base = when {
+        amoled -> LumenDarkColorScheme.copy(
+            background = Color.Black,
+            surface = Color.Black,
+            surfaceContainerLowest = Color.Black,
+            surfaceContainerLow = Color(0xFF0A0A0A),
+            surfaceContainer = Color(0xFF101010),
+            surfaceContainerHigh = Color(0xFF181818),
+            surfaceContainerHighest = Color(0xFF202020),
+        )
+        dark -> LumenDarkColorScheme
+        else -> LumenLightColorScheme
+    }
+    val container = if (dark) accent.containerDark else accent.containerLight
     val colorScheme = base.copy(
         primary = accent.color,
         primaryContainer = container,

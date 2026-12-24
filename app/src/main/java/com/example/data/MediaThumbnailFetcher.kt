@@ -85,32 +85,58 @@ class MediaThumbnailFetcher(
         width: Int,
         height: Int,
     ): Bitmap? {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val loaded = loadThumbnailApi29(context, item.contentUri, width, height)
-            if (loaded != null) return loaded
-        }
-
-        @Suppress("DEPRECATION")
-        val legacyThumb = runCatching {
-            MediaStore.Video.Thumbnails.getThumbnail(
-                context.contentResolver,
-                item.id,
-                MediaStore.Video.Thumbnails.MINI_KIND,
-                null,
-            )
-        }.getOrNull()
-        if (legacyThumb != null) return legacyThumb
-
-        return runCatching {
+        // Skip past intros and fades: try a few points until a frame is not dark.
+        val frame = runCatching {
             val retriever = MediaMetadataRetriever()
             try {
                 retriever.setDataSource(context, item.contentUri)
-                retriever.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                    ?: retriever.frameAtTime
+                var fallback: Bitmap? = null
+                var found: Bitmap? = null
+                for (fraction in listOf(0.10, 0.25, 0.50)) {
+                    val timeUs = (item.durationMs * 1_000L * fraction).toLong()
+                    val candidate = frameAt(retriever, timeUs, width, height) ?: continue
+                    if (!isMostlyDark(candidate)) {
+                        found = candidate
+                        break
+                    }
+                    fallback = candidate
+                }
+                found ?: fallback
             } finally {
                 retriever.release()
             }
         }.getOrNull()
+        if (frame != null) return frame
+
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            loadThumbnailApi29(context, item.contentUri, width, height)
+        } else {
+            null
+        }
+    }
+
+    private fun frameAt(
+        retriever: MediaMetadataRetriever,
+        timeUs: Long,
+        width: Int,
+        height: Int,
+    ): Bitmap? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+        retriever.getScaledFrameAtTime(
+            timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, width, height,
+        )
+    } else {
+        retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+    }
+
+    private fun isMostlyDark(bitmap: Bitmap): Boolean {
+        var total = 0L
+        for (x in 0 until 12) {
+            for (y in 0 until 12) {
+                val c = bitmap.getPixel(x * (bitmap.width - 1) / 11, y * (bitmap.height - 1) / 11)
+                total += (((c shr 16) and 0xFF) + ((c shr 8) and 0xFF) + (c and 0xFF)) / 3
+            }
+        }
+        return total / 144 < 24
     }
 
     private suspend fun loadAudioArtwork(

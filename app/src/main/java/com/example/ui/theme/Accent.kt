@@ -36,8 +36,20 @@ object AccentStore {
     var current by mutableStateOf(AccentColor.ORANGE)
         private set
 
+    /** Pure black dark theme. */
+    var amoled by mutableStateOf(false)
+        private set
+
+    fun setAmoled(context: Context, enabled: Boolean) {
+        amoled = enabled
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putBoolean("amoled", enabled).apply()
+    }
+
     fun load(context: Context) {
-        val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        amoled = prefs.getBoolean("amoled", false)
+        val saved = prefs.getString(KEY, null)
         current = AccentColor.entries.firstOrNull { it.name == saved } ?: AccentColor.ORANGE
     }
 

@@ -5,6 +5,7 @@ import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.provider.MediaStore
 import androidx.core.content.ContextCompat
@@ -75,7 +76,7 @@ class MediaStoreScanner(private val context: Context) {
                     if (capability.canReadAudio) queryAudio(context.contentResolver) else emptyList()
                 }
 
-                val videos = videosDeferred.await()
+                val videos = videosDeferred.await().map { repairIfNeeded(it) }
                 val audios = audiosDeferred.await()
                 val folders = buildFolders(videos, audios)
 
@@ -86,6 +87,33 @@ class MediaStoreScanner(private val context: Context) {
                 )
             }
         }
+
+    /** Reads the file itself when Android's index has no length or size for it. */
+    private fun repairIfNeeded(video: VideoItem): VideoItem {
+        if (video.durationMs > 0L && video.width > 0 && video.height > 0) return video
+        return runCatching {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(context, video.contentUri)
+                fun read(key: Int): Long = retriever.extractMetadata(key)?.toLongOrNull() ?: 0L
+                val duration = read(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                    .takeIf { it > 0L } ?: video.durationMs
+                val width = read(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH).toInt()
+                    .takeIf { it > 0 } ?: video.width
+                val height = read(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT).toInt()
+                    .takeIf { it > 0 } ?: video.height
+                video.copy(
+                    durationMs = duration,
+                    width = width,
+                    height = height,
+                    formattedDuration = formatDuration(duration),
+                    formattedResolution = formatResolution(width, height),
+                )
+            } finally {
+                retriever.release()
+            }
+        }.getOrDefault(video)
+    }
 
     private fun queryVideos(resolver: ContentResolver): List<VideoItem> {
         val collection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -141,7 +169,7 @@ class MediaStoreScanner(private val context: Context) {
 
                     val displayName = cursor.getString(displayNameCol).orEmpty()
                     val rawTitle = cursor.getString(titleCol).orEmpty()
-                    val title = rawTitle.ifBlank { displayName.substringBeforeLast('.') }.ifBlank { "Video $id" }
+                    val title = displayName.substringBeforeLast('.').ifBlank { rawTitle }.ifBlank { "Video $id" }
                     val dateModified = cursor.getLong(dateCol).coerceAtLeast(0L)
                     val mimeType = cursor.getString(mimeCol).orEmpty().ifBlank { "video/*" }
                     val bucketId = cursor.getLong(bucketIdCol)
@@ -170,7 +198,7 @@ class MediaStoreScanner(private val context: Context) {
                             relativePath = relativePath.trimEnd('/'),
                             formattedDuration = formatDuration(duration),
                             formattedSize = formatFileSize(size),
-                            thumbnailCacheKey = "lumen_v_${id}_${dateModified}",
+                            thumbnailCacheKey = "lumen_v2_${id}_${dateModified}",
                             width = width,
                             height = height,
                             formattedResolution = formatResolution(width, height),
@@ -411,12 +439,14 @@ class MediaStoreScanner(private val context: Context) {
         fun formatResolution(width: Int, height: Int): String {
             if (width <= 0 || height <= 0) return ""
             val shortEdge = minOf(width, height)
+            // Widescreen films are cropped in height, so the long edge counts too.
+            val longEdge = maxOf(width, height)
             return when {
-                shortEdge >= 2160 -> "4K"
-                shortEdge >= 1440 -> "1440p"
-                shortEdge >= 1080 -> "1080p"
-                shortEdge >= 720 -> "720p"
-                shortEdge >= 480 -> "480p"
+                shortEdge >= 2160 || longEdge >= 3800 -> "4K"
+                shortEdge >= 1440 || longEdge >= 2500 -> "1440p"
+                shortEdge >= 1080 || longEdge >= 1900 -> "1080p"
+                shortEdge >= 720 || longEdge >= 1260 -> "720p"
+                shortEdge >= 480 || longEdge >= 840 -> "480p"
                 else -> "${width}×${height}"
             }
         }

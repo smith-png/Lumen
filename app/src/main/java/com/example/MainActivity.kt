@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
+import androidx.compose.runtime.LaunchedEffect
 import com.example.ui.screens.LumenAppScreen
 import com.example.ui.theme.AccentStore
 import com.example.ui.theme.LumenTheme
@@ -23,6 +24,15 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             val windowSizeClass = calculateWindowSizeClass(this)
+            val amoled = AccentStore.amoled
+            LaunchedEffect(amoled) {
+                val style = if (amoled) {
+                    SystemBarStyle.dark(Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
+                }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
             LumenTheme {
                 LumenAppScreen(windowSizeClass = windowSizeClass)
             }

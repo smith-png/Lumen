@@ -1,6 +1,10 @@
 package com.example.viewmodel
 
 import android.app.Application
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
 import android.os.Build
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
@@ -19,6 +23,7 @@ import com.example.model.SortOrder
 import com.example.model.VideoItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -103,6 +108,33 @@ class LumenViewModel(application: Application) : AndroidViewModel(application) {
 
     private var lastCapability: MediaAccessCapability? = null
     private var scanJob: Job? = null
+    private var changeJob: Job? = null
+
+    // Rescan shortly after files are added, renamed or removed.
+    private val mediaObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) {
+            changeJob?.cancel()
+            changeJob = viewModelScope.launch {
+                delay(1_500L)
+                if (lastCapability != null) rescanLibrary()
+            }
+        }
+    }
+
+    init {
+        listOf(
+            MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+        ).forEach { uri ->
+            getApplication<Application>().contentResolver
+                .registerContentObserver(uri, true, mediaObserver)
+        }
+    }
+
+    override fun onCleared() {
+        getApplication<Application>().contentResolver.unregisterContentObserver(mediaObserver)
+        super.onCleared()
+    }
 
     private val filterSortFlow = combine(
         searchQuery,

@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -306,21 +307,28 @@ fun LumenPlayerOverlay(
         }
     }
 
-    // System bars immersive toggle while video controls auto-hide
-    DisposableEffect(view, activity, controlsVisible, currentMediaItem, isControlsLocked) {
+    // Immersive video: system bars stay hidden; a swipe from the edge shows them briefly.
+    DisposableEffect(view, activity, currentMediaItem, errorInfo, activeSheet) {
         val window = activity?.window
         val controller = if (window != null) WindowCompat.getInsetsController(window, view) else null
         if (controller != null) {
             controller.systemBarsBehavior =
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            if (currentMediaItem is VideoItem && (!controlsVisible || isControlsLocked) && errorInfo == null) {
+            if (currentMediaItem is VideoItem && errorInfo == null) {
                 controller.hide(WindowInsetsCompat.Type.systemBars())
             } else {
                 controller.show(WindowInsetsCompat.Type.systemBars())
             }
         }
+        onDispose {}
+    }
+
+    // Bring the bars back only when the player itself closes.
+    DisposableEffect(view, activity) {
         onDispose {
-            controller?.show(WindowInsetsCompat.Type.systemBars())
+            activity?.window?.let {
+                WindowCompat.getInsetsController(it, view).show(WindowInsetsCompat.Type.systemBars())
+            }
         }
     }
 
@@ -765,7 +773,8 @@ fun LumenPlayerOverlay(
                                             ),
                                         ),
                                     )
-                                    .systemBarsPadding(),
+                                    .systemBarsPadding()
+                                    .displayCutoutPadding(),
                             ) {
                                 PlayerTopBar(
                                     title = currentMediaItem.title,
@@ -1296,7 +1305,7 @@ private fun VideoStageWithAspect(
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(
-        modifier = modifier.background(LumenCharcoal),
+        modifier = modifier.background(Color.Black),
         contentAlignment = Alignment.Center,
     ) {
         val targetRatio = when (aspectMode) {

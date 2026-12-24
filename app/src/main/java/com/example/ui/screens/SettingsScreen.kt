@@ -19,12 +19,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -108,6 +110,34 @@ private fun AppearanceSection(onOpenAccent: () -> Unit) {
             )
         }
         Icon(Ph.CaretRight, contentDescription = null)
+    }
+
+    Spacer(Modifier.height(8.dp))
+
+    val context = LocalContext.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .toggleable(
+                value = AccentStore.amoled,
+                role = Role.Switch,
+                onValueChange = { AccentStore.setAmoled(context, it) },
+            )
+            .testTag("settings_amoled_row")
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("AMOLED black", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Pure black dark theme",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = AccentStore.amoled, onCheckedChange = null)
     }
 }
 
