@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -10,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -67,7 +69,15 @@ fun ContinueWatchingRow(videos: List<VideoItem>, onPlay: (VideoItem) -> Unit) {
     val progress = rememberWatchProgress()
     val large = LocalConfiguration.current.screenWidthDp >= 840
     val cardWidth = if (large) 340.dp else 196.dp
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Its own card, so it reads as a separate area above the library.
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Continue Watching", style = MaterialTheme.typography.titleMedium)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(videos, key = { it.id }) { video ->
@@ -107,5 +117,6 @@ fun ContinueWatchingRow(videos: List<VideoItem>, onPlay: (VideoItem) -> Unit) {
                 }
             }
         }
+    }
     }
 }

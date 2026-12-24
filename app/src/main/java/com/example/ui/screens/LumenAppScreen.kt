@@ -1,5 +1,11 @@
 package com.example.ui.screens
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.Icons
 import com.example.ui.components.ItemActions
@@ -781,12 +787,21 @@ private fun TabletAdaptiveShell(
     onOpenSettings: () -> Unit,
     viewModel: LumenViewModel,
 ) {
+    val hazeState = rememberHazeState()
+    // Height of the mini player plus the system bar, so lists can scroll behind both.
+    var bottomInsetPx by remember { mutableStateOf(0) }
+    val bottomInset = with(LocalDensity.current) { bottomInsetPx.toDp() }
+    CompositionLocalProvider(
+        LocalHazeState provides hazeState,
+        // No Surface here, so text colour has to be set or it defaults to black.
+        LocalContentColor provides MaterialTheme.colorScheme.onBackground,
+    ) {
     Row(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(WindowInsets.statusBars)
-            .windowInsetsPadding(WindowInsets.navigationBars),
+            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)),
     ) {
         // Large tablets get a full-height sidebar; smaller ones keep the compact rail.
         val config = LocalConfiguration.current
@@ -806,27 +821,46 @@ private fun TabletAdaptiveShell(
                 modifier = Modifier
                     .width(220.dp)
                     .fillMaxHeight()
-                    .padding(12.dp)
+                    .navigationBarsPadding()
+                    .padding(12.dp),
+            ) {
+            LumenEmblem(
+                modifier = Modifier.padding(start = 24.dp, top = 8.dp, bottom = 20.dp),
+                height = 56.dp,
+                contentDescription = stringResource(R.string.cd_lumen_logo),
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
                     .clip(RoundedCornerShape(24.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerLow)
                     .padding(12.dp)
                     .testTag("tablet_nav_rail"),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                LumenEmblem(
-                    modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 16.dp),
-                    height = 56.dp,
-                    contentDescription = stringResource(R.string.cd_lumen_logo),
-                )
                 navItems()
                 Spacer(Modifier.weight(1f))
                 NavEntry(true, Ph.GearSix, "Settings", false, "settings_button", onOpenSettings)
             }
+            }
         } else {
-            Box(
-                modifier = Modifier.fillMaxHeight().padding(horizontal = 10.dp, vertical = 8.dp),
-                contentAlignment = Alignment.Center,
+            Column(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                // The logo only shows when the screen is tall enough for it and all the tabs.
+                if (config.screenHeightDp >= 520) {
+                    LumenEmblem(
+                        modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
+                        height = 52.dp,
+                        contentDescription = stringResource(R.string.cd_lumen_logo),
+                    )
+                }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 Column(
                     modifier = Modifier
                         .width(84.dp)
@@ -838,39 +872,40 @@ private fun TabletAdaptiveShell(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    // The logo only shows when the screen is tall enough for it and all four tabs.
-                    if (LocalConfiguration.current.screenHeightDp >= 520) {
-                        LumenEmblem(
-                            height = 48.dp,
-                            contentDescription = stringResource(R.string.cd_lumen_logo),
-                        )
-                    }
                     navItems()
                     NavEntry(false, Ph.GearSix, "Settings", false, "settings_button", onOpenSettings)
+                }
                 }
             }
         }
 
-        Column(
+        Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight(),
-            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            LibraryMainBody(
-                uiState = uiState,
-                isTablet = true,
-                isExpandedTwoPane = isExpandedTwoPane,
-                scrollStates = scrollStates,
-                onRequestFullPermissions = onRequestFullPermissions,
-                onOpenSortSheet = onOpenSortSheet,
-                viewModel = viewModel,
+            CompositionLocalProvider(LocalBottomBarInset provides bottomInset) {
+                LibraryMainBody(
+                    uiState = uiState,
+                    isTablet = true,
+                    isExpandedTwoPane = isExpandedTwoPane,
+                    scrollStates = scrollStates,
+                    onRequestFullPermissions = onRequestFullPermissions,
+                    onOpenSortSheet = onOpenSortSheet,
+                    viewModel = viewModel,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            Box(
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-            )
-            miniPlayerBar()
+                    .align(Alignment.BottomCenter)
+                    .onSizeChanged { bottomInsetPx = it.height }
+                    .navigationBarsPadding(),
+            ) {
+                miniPlayerBar()
+            }
         }
+    }
     }
 }
 

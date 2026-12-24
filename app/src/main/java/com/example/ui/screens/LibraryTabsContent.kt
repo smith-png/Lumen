@@ -146,6 +146,9 @@ fun VideosTabContent(
                 item(key = "continue_watching", span = { GridItemSpan(maxLineSpan) }) {
                     ContinueWatchingRow(resumable) { onPlayVideo(it, videos) }
                 }
+                item(key = "all_videos_heading", span = { GridItemSpan(maxLineSpan) }) {
+                    Text("All videos", style = MaterialTheme.typography.titleMedium)
+                }
             }
             items(
                 items = videos,
