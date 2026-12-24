@@ -4,7 +4,6 @@ import androidx.compose.ui.graphics.Color
 
 // Core Brand Palette (LUMEN Brand & Interface Design Reference)
 val LumenMatteOrange = Color(0xFFC8733F)
-val LumenMatteOrangeDarkened = Color(0xFFA8592A) // Accessible small-text accent if needed on cream
 val LumenCream = Color(0xFFF6EDE3)
 val LumenCharcoal = Color(0xFF171615)
 val LumenPaper = Color(0xFFFFFFFF)

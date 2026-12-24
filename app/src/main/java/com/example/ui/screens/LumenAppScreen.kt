@@ -4,13 +4,9 @@ import com.example.ui.components.PlaylistsTabContent
 import com.example.ui.components.PlaylistTab
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.Icons
-import com.example.ui.components.ItemActions
 import com.example.ui.components.PlaylistUi
 import androidx.compose.material3.windowsizeclass.WindowHeightSizeClass
 import com.example.ui.components.splitsColumns
@@ -91,13 +87,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
@@ -141,7 +133,6 @@ import com.example.ui.components.LibraryTopHeader
 import com.example.ui.components.LocalAnimatedVisibilityScope
 import com.example.ui.components.LocalSharedTransitionScope
 import com.example.ui.components.LumenEmblem
-import com.example.ui.components.LumenMotion
 import com.example.ui.components.MediaThumbnail
 import com.example.ui.components.PartialAccessBanner
 import com.example.ui.components.PermissionGateScreen
@@ -1059,7 +1050,7 @@ private fun tabIcon(tab: LibraryTab, selected: Boolean): ImageVector = when (tab
     LibraryTab.VIDEOS -> if (selected) Ph.FilmStripFill else Ph.FilmStrip
     LibraryTab.MUSIC -> if (selected) Ph.MusicNoteFill else Ph.MusicNote
     LibraryTab.FOLDERS -> if (selected) Ph.FolderFill else Ph.Folder
-    LibraryTab.PLAYLISTS -> Icons.AutoMirrored.Filled.QueueMusic
+    LibraryTab.PLAYLISTS -> Ph.Playlist
 }
 
 private fun tabLabelRes(tab: LibraryTab): Int = when (tab) {

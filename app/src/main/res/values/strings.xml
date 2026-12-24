@@ -8,7 +8,6 @@
     <string name="search_placeholder">Search videos, music, folders…</string>
     <string name="cd_search">Search library</string>
     <string name="cd_clear_search">Clear search</string>
-    <string name="cd_sort">Sort library</string>
     <string name="cd_refresh">Rescan media library</string>
     <string name="cd_back_to_folders">Back to folders</string>
     <string name="cd_scroll_top">Scroll to top</string>
@@ -60,8 +59,6 @@
     <string name="player_cd_next">Next item</string>
     <string name="player_cd_replay_10">Rewind 10 seconds</string>
     <string name="player_cd_forward_10">Forward 10 seconds</string>
-    <string name="player_cd_rotate">Rotate screen</string>
-    <string name="player_cd_aspect">Cycle aspect ratio</string>
     <string name="player_cd_speed">Playback speed</string>
     <string name="player_cd_audio_tracks">Audio tracks</string>
     <string name="player_cd_subtitles">Subtitles</string>
@@ -104,7 +101,5 @@
     <string name="player_background_audio_on">Background audio enabled</string>
     <string name="player_background_audio_off">Background audio paused on exit</string>
     <string name="player_audio_delay_active">Audio delay %1$s ms</string>
-    <string name="player_cd_background_audio">Toggle background playback</string>
-    <string name="mini_player_cd_open">Open full-screen player</string>
     <string name="mini_player_cd_stop">Stop playback</string>
 </resources>

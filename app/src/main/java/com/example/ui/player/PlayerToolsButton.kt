@@ -12,11 +12,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PictureInPictureAlt
-import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -40,7 +35,7 @@ import kotlinx.coroutines.delay
 fun PlayerToolsButton(onClick: () -> Unit) {
     val active = PlayerTools.sleepEndsAt != null || PlayerTools.sleepAtEnd || PlayerTools.pointA != null
     PillButton(onClick = onClick, active = active, modifier = Modifier.testTag("player_options_button")) {
-        Icon(Icons.Filled.MoreVert, contentDescription = "Player options")
+        Icon(Ph.DotsThreeVertical, contentDescription = "Player options")
     }
 }
 
@@ -96,19 +91,19 @@ fun PlayerOptionsPanel(screen: ScreenOptions?, onDismiss: () -> Unit) {
                 Heading("Playback")
                 Tiles {
                     if (activity != null && PlayerTools.videoSize != null && PlayerTools.canPip(activity)) {
-                        Tile("Mini window", Icons.Filled.PictureInPictureAlt) {
+                        Tile("Mini window", Ph.PictureInPicture) {
                             onDismiss()
                             PlayerTools.enterPip(activity)
                         }
                     }
-                    Tile("Queue", Icons.AutoMirrored.Filled.QueueMusic) {
+                    Tile("Queue", Ph.Playlist) {
                         onDismiss()
                         ItemActions.showQueue = true
                     }
                     val a = PlayerTools.pointA
                     val b = PlayerTools.pointB
                     val label = if (a == null) "Set A" else if (b == null) "Set B" else "Clear A-B"
-                    Tile(label, Icons.Filled.Repeat, active = a != null) {
+                    Tile(label, Ph.Repeat, active = a != null) {
                         when {
                             a == null -> PlayerTools.pointA = PlayerTools.positionMs
                             b != null -> PlayerTools.clearRepeat()

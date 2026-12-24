@@ -1,8 +1,7 @@
 package com.example.ui.components
 
+import com.example.ui.icons.Ph
 import androidx.compose.foundation.lazy.grid.items as gridItems
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -16,9 +15,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -75,7 +71,7 @@ fun PlaylistsTabContent(
             val found = keys.mapNotNull { ItemActions.known[it] }
             val shown = keys.filter { ItemActions.known[it]?.title.orEmpty().contains(query, true) }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Action(Icons.AutoMirrored.Filled.ArrowBack, "Back") { openName = null }
+                Action(Ph.ArrowLeft, "Back") { openName = null }
                 Text(
                     name,
                     Modifier.weight(1f).padding(start = 8.dp),
@@ -83,8 +79,8 @@ fun PlaylistsTabContent(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Action(Icons.Filled.Edit, "Rename") { renaming = name }
-                Action(Icons.Filled.Delete, "Delete") { deleting = setOf(name) }
+                Action(Ph.PencilSimple, "Rename") { renaming = name }
+                Action(Ph.Trash, "Delete") { deleting = setOf(name) }
             }
             Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { viewModel.playQueue(found, 0) }, enabled = found.isNotEmpty()) { Text("Play all") }
@@ -107,13 +103,13 @@ fun PlaylistsTabContent(
                         if (item != null) viewModel.playQueue(found, found.indexOf(item))
                     }) {
                         // Moving is off while searching, because hidden rows would be skipped over.
-                        Action(Icons.Filled.KeyboardArrowUp, "Move up", query.isEmpty() && i > 0) {
+                        Action(Ph.CaretUp, "Move up", query.isEmpty() && i > 0) {
                             Playlists.set(context, name, keys.moved(i, i - 1))
                         }
-                        Action(Icons.Filled.KeyboardArrowDown, "Move down", query.isEmpty() && i < keys.size - 1) {
+                        Action(Ph.CaretDown, "Move down", query.isEmpty() && i < keys.size - 1) {
                             Playlists.set(context, name, keys.moved(i, i + 1))
                         }
-                        Action(Icons.Filled.Close, "Remove") { Playlists.set(context, name, keys - k) }
+                        Action(Ph.X, "Remove") { Playlists.set(context, name, keys - k) }
                     }
                 }
             }
@@ -122,21 +118,21 @@ fun PlaylistsTabContent(
             val shown = names.filter { it.contains(query, true) }
             if (marked.isNotEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Action(Icons.Filled.Close, "Cancel selection") { selected = emptySet() }
+                    Action(Ph.X, "Cancel selection") { selected = emptySet() }
                     Text("${marked.size}", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                     if (marked.size == 1) {
                         val one = marked.first()
                         val i = names.indexOf(one)
-                        Action(Icons.AutoMirrored.Filled.ArrowBack, "Move earlier", i > 0) {
+                        Action(Ph.ArrowLeft, "Move earlier", i > 0) {
                             Playlists.move(context, i, i - 1)
                         }
-                        Action(Icons.AutoMirrored.Filled.ArrowForward, "Move later", i < names.size - 1) {
+                        Action(Ph.ArrowRight, "Move later", i < names.size - 1) {
                             Playlists.move(context, i, i + 1)
                         }
-                        Action(Icons.Filled.Edit, "Rename") { renaming = one }
+                        Action(Ph.PencilSimple, "Rename") { renaming = one }
                     }
-                    Action(Icons.Filled.SelectAll, "Select all") { selected = marked + shown }
-                    Action(Icons.Filled.Delete, "Delete selected") { deleting = marked }
+                    Action(Ph.SelectionAll, "Select all") { selected = marked + shown }
+                    Action(Ph.Trash, "Delete selected") { deleting = marked }
                 }
             }
             if (names.isEmpty()) {
@@ -238,11 +234,11 @@ private fun Cover(item: MediaItem?, picked: Boolean) {
         if (item != null) {
             MediaThumbnail(item, Modifier.fillMaxSize(), shape = shape)
         } else {
-            Icon(Icons.AutoMirrored.Filled.QueueMusic, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Ph.Playlist, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (picked) {
             Icon(
-                Icons.Filled.CheckCircle,
+                Ph.CheckCircleFill,
                 "Selected",
                 Modifier.align(Alignment.TopEnd).padding(8.dp),
                 tint = MaterialTheme.colorScheme.primary,
@@ -271,7 +267,7 @@ private fun ColumnScope.Picker(name: String, onDone: () -> Unit) {
         .sortedBy { it.title.lowercase() }
 
     Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Action(Icons.Filled.Close, "Cancel") { onDone() }
+        Action(Ph.X, "Cancel") { onDone() }
         Text("Add to $name", Modifier.weight(1f).padding(horizontal = 8.dp),
             style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Button(
@@ -284,7 +280,7 @@ private fun ColumnScope.Picker(name: String, onDone: () -> Unit) {
         onValueChange = { query = it },
         modifier = Modifier.fillMaxWidth(),
         placeholder = { Text("Search videos and songs") },
-        leadingIcon = { Icon(Icons.Filled.Search, null) },
+        leadingIcon = { Icon(Ph.MagnifyingGlass, null) },
         singleLine = true,
         shape = MaterialTheme.shapes.extraLarge,
     )

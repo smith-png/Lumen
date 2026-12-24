@@ -35,7 +35,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateDpAsState
-import com.example.ui.components.lumenPressScale
 
 /** Lays out related player controls. Each button draws its own raised face. */
 @Composable
