@@ -1,8 +1,27 @@
-# Lumen
+<p align="center">
+  <img src="docs/icon.png" width="112" alt="Lumen icon">
+</p>
 
-A local video and music player for Android phones and tablets, made for personal use. It plays the files on your device, and the app declares no internet permission.
+<h1 align="center">Lumen</h1>
 
-Made by [smith-png](https://github.com/smith-png).
+<p align="center">
+  A local video and music player for Android phones and tablets.<br>
+  Your files, on your device, with no internet permission.
+</p>
+
+<p align="center">
+  <a href="https://github.com/smith-png/Lumen/releases/latest"><img src="https://img.shields.io/github/v/release/smith-png/Lumen?label=download&color=c8713f" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/Android-8.0%2B-c8713f" alt="Android 8.0 or newer">
+  <img src="https://img.shields.io/badge/Kotlin-Compose-c8713f" alt="Kotlin and Compose">
+</p>
+
+## Screenshots
+
+| Library | Player |
+| :---: | :---: |
+| <img src="docs/screenshots/library.png" alt="Library"> | <img src="docs/screenshots/player.png" alt="Player"> |
+| **Side panel** | **Playlists** |
+| <img src="docs/screenshots/panel.png" alt="Side panel"> | <img src="docs/screenshots/playlists.png" alt="Playlists"> |
 
 ## Features
 
@@ -71,3 +90,7 @@ All code is under `app/src/main/java/com/example/`.
 | `playback` | Playback service and audio processing |
 | `data` | Media scanning and saved preferences |
 | `viewmodel` | App state |
+
+---
+
+<p align="center">Made by <a href="https://github.com/smith-png">smith-png</a></p>
