@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.playback.PlayerTools
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -37,6 +38,11 @@ class MainActivity : ComponentActivity() {
                 LumenAppScreen(windowSizeClass = windowSizeClass)
             }
         }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (PlayerTools.isPlaying) PlayerTools.enterPip(this)
     }
 
     override fun onStop() {

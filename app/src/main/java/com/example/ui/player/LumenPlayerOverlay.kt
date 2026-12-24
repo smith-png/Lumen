@@ -1,5 +1,9 @@
 package com.example.ui.player
 
+import androidx.core.util.Consumer
+import androidx.core.app.PictureInPictureModeChangedInfo
+import androidx.activity.ComponentActivity
+import com.example.playback.PlayerTools
 import com.example.ui.components.isTabletop
 import com.example.ui.components.rememberFold
 import android.content.res.Configuration
@@ -283,6 +287,26 @@ fun LumenPlayerOverlay(
         systemController.resetBrightnessOverride()
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         onMinimize()
+    }
+
+    // Picture-in-picture: mark the video as eligible, and show only the picture while in it.
+    var inPip by remember { mutableStateOf(false) }
+    DisposableEffect(currentMediaItem.id) {
+        val video = currentMediaItem as? VideoItem
+        PlayerTools.videoSize = video?.let { it.width to it.height }
+        onDispose { PlayerTools.videoSize = null }
+    }
+    DisposableEffect(context) {
+        val host = context as? ComponentActivity
+        val listener = Consumer<PictureInPictureModeChangedInfo> { inPip = it.isInPictureInPictureMode }
+        host?.addOnPictureInPictureModeChangedListener(listener)
+        onDispose { host?.removeOnPictureInPictureModeChangedListener(listener) }
+    }
+    LaunchedEffect(inPip, controlsVisible) {
+        if (inPip) {
+            controlsVisible = false
+            activeSheet = ActivePlayerSheet.NONE
+        }
     }
 
     BackHandler {
@@ -1707,6 +1731,8 @@ private fun PlayerTopBar(
                     )
                 }
             }
+
+            PlayerToolsButton()
 
             if (isVideo) {
                 IconButton(

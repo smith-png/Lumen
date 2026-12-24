@@ -1,5 +1,7 @@
 package com.example.playback
 
+import android.os.Looper
+import android.os.Handler
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -47,15 +49,31 @@ class LumenPlaybackService : MediaSessionService() {
                     SyncDelays.load(this@LumenPlaybackService, mediaItem?.mediaId)
                 }
 
+                override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                    if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
+                        PlayerTools.sleepAtEnd = false
+                    }
+                }
+
                 override fun onEvents(player: Player, events: Player.Events) {
                     val isVideo = player.currentMediaItem?.mediaMetadata?.mediaType ==
                         MediaMetadata.MEDIA_TYPE_VIDEO
-                    val stopAtEnd = isVideo && !PlayerPrefs.autoPlayNext
+                    val stopAtEnd = (isVideo && !PlayerPrefs.autoPlayNext) || PlayerTools.sleepAtEnd
                     val exo = player as? ExoPlayer ?: return
                     if (exo.pauseAtEndOfMediaItems != stopAtEnd) exo.pauseAtEndOfMediaItems = stopAtEnd
                 }
             },
         )
+
+        toolsHandler.post(object : Runnable {
+            override fun run() {
+                PlayerTools.tick(player)
+                val stop = PlayerTools.sleepAtEnd || (!PlayerPrefs.autoPlayNext &&
+                    player.currentMediaItem?.mediaMetadata?.mediaType == MediaMetadata.MEDIA_TYPE_VIDEO)
+                if (player.pauseAtEndOfMediaItems != stop) player.pauseAtEndOfMediaItems = stop
+                toolsHandler.postDelayed(this, 250)
+            }
+        })
 
         val launchIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -87,7 +105,11 @@ class LumenPlaybackService : MediaSessionService() {
         }
     }
 
+    private val toolsHandler = Handler(Looper.getMainLooper())
+
     override fun onDestroy() {
+        toolsHandler.removeCallbacksAndMessages(null)
+        PlayerTools.cancelSleep()
         mediaSession?.run {
             player.release()
             release()
