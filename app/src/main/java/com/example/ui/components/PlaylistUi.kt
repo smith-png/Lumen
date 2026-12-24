@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
@@ -13,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.example.ui.icons.Ph
 import com.example.data.Playlists
 import com.example.data.key
 import com.example.model.MediaItem
@@ -37,7 +40,8 @@ private fun Line(title: String, onClick: () -> Unit, actions: @Composable RowSco
 }
 
 @Composable
-private fun Small(label: String, onClick: () -> Unit) = TextButton(onClick = onClick) { Text(label) }
+private fun Small(icon: ImageVector, label: String, onClick: () -> Unit) =
+    IconButton(onClick = onClick) { Icon(icon, contentDescription = label, modifier = Modifier.size(20.dp)) }
 
 internal fun <T> List<T>.moved(from: Int, to: Int): List<T> =
     if (to !in indices) this else toMutableList().also { it.add(to, it.removeAt(from)) }
@@ -47,14 +51,19 @@ private fun NameField(label: String, onSave: (String) -> Unit) {
     var name by remember { mutableStateOf("") }
     Row(verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(name, { name = it }, Modifier.weight(1f), label = { Text(label) }, singleLine = true)
-        Small("Save") { if (name.isNotBlank()) { onSave(name.trim()); name = "" } }
+        PillAction("Save", { if (name.isNotBlank()) { onSave(name.trim()); name = "" } }, Modifier.padding(start = 8.dp))
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Sheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+    ) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
             .padding(bottom = 28.dp)) {
             Text(title, style = MaterialTheme.typography.titleLarge)
@@ -86,9 +95,9 @@ fun PlaylistUi(items: List<MediaItem>, session: PlaybackSession?, viewModel: Lum
             session.queue.forEachIndexed { i, item ->
                 val playing = i == session.currentIndex
                 Line((if (playing) "\u25B6 " else "") + item.title, {}) {
-                    Small("\u2191") { viewModel.moveInQueue(i, i - 1) }
-                    Small("\u2193") { viewModel.moveInQueue(i, i + 1) }
-                    if (!playing) Small("\u2715") { viewModel.removeFromQueue(i) }
+                    Small(Ph.ArrowUp, "Move up") { viewModel.moveInQueue(i, i - 1) }
+                    Small(Ph.ArrowDown, "Move down") { viewModel.moveInQueue(i, i + 1) }
+                    if (!playing) Small(Ph.X, "Remove from queue") { viewModel.removeFromQueue(i) }
                 }
             }
             NameField("Save queue as playlist") { name ->

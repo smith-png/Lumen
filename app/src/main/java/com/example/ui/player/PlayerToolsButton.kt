@@ -1,5 +1,9 @@
 package com.example.ui.player
 
+import com.example.ui.components.LumenChip
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.platform.LocalConfiguration
 import android.app.Activity
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
@@ -56,6 +60,9 @@ fun PlayerOptionsPanel(screen: ScreenOptions?, onDismiss: () -> Unit) {
     val activity = LocalContext.current as? Activity
     BackHandler(onBack = onDismiss)
 
+    // Upright phones get a card at the bottom; wider windows get one at the side.
+    val bottomCard = LocalConfiguration.current.screenWidthDp < 600
+
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier
@@ -65,13 +72,12 @@ fun PlayerOptionsPanel(screen: ScreenOptions?, onDismiss: () -> Unit) {
         )
         Surface(
             modifier = Modifier
-                .align(Alignment.CenterEnd)
+                .align(if (bottomCard) Alignment.BottomCenter else Alignment.CenterEnd)
                 .systemBarsPadding()
                 .displayCutoutPadding()
                 .padding(10.dp)
-                .widthIn(max = 320.dp)
+                .widthIn(max = if (bottomCard) 420.dp else 320.dp)
                 .fillMaxWidth()
-                .fillMaxHeight()
                 .pointerInput(Unit) { detectTapGestures() }
                 .testTag("player_options_panel"),
             shape = RoundedCornerShape(24.dp),
@@ -91,7 +97,7 @@ fun PlayerOptionsPanel(screen: ScreenOptions?, onDismiss: () -> Unit) {
                 Heading("Playback")
                 Tiles {
                     if (activity != null && PlayerTools.videoSize != null && PlayerTools.canPip(activity)) {
-                        Tile("Mini window", Ph.PictureInPicture) {
+                        Tile("Picture-in-picture", Ph.PictureInPicture) {
                             onDismiss()
                             PlayerTools.enterPip(activity)
                         }
@@ -112,7 +118,7 @@ fun PlayerOptionsPanel(screen: ScreenOptions?, onDismiss: () -> Unit) {
                     }
                 }
                 if (PlayerTools.pointA != null && PlayerTools.pointB == null) {
-                    Row { Chip("Clear A", false) { PlayerTools.clearRepeat() } }
+                    Row { LumenChip("Clear A", false, { PlayerTools.clearRepeat() }) }
                 }
 
                 if (screen != null) {
@@ -130,6 +136,7 @@ fun PlayerOptionsPanel(screen: ScreenOptions?, onDismiss: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SleepSection() {
     val endsAt = PlayerTools.sleepEndsAt
@@ -144,22 +151,18 @@ private fun SleepSection() {
     Heading(if (left != null) "Sleep timer: $left min left" else "Sleep timer")
 
     val off = endsAt == null && !PlayerTools.sleepAtEnd
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Chip("Off", off) { PlayerTools.cancelSleep() }
-        listOf(15, 30).forEach { m ->
-            Chip("$m min", endsAt != null && PlayerTools.sleepMinutes == m) { PlayerTools.startSleep(m) }
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        LumenChip("Off", off, { PlayerTools.cancelSleep() })
+        listOf(15, 30, 45, 60).forEach { m ->
+            LumenChip("$m min", endsAt != null && PlayerTools.sleepMinutes == m, { PlayerTools.startSleep(m) })
         }
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(45, 60).forEach { m ->
-            Chip("$m min", endsAt != null && PlayerTools.sleepMinutes == m) { PlayerTools.startSleep(m) }
-        }
-    }
-    Row {
-        Chip("End of video", PlayerTools.sleepAtEnd) {
+        LumenChip("End of video", PlayerTools.sleepAtEnd, {
             PlayerTools.cancelSleep()
             PlayerTools.sleepAtEnd = true
-        }
+        })
     }
 }
 
@@ -183,7 +186,7 @@ private fun RowScope.Tile(label: String, icon: ImageVector, active: Boolean = fa
         Modifier
             .weight(1f)
             .height(76.dp)
-            .raised(source, if (active) colors.primary else colors.surfaceContainerHigh, RoundedCornerShape(18.dp))
+            .raised(source, if (active) colors.primary else colors.surfaceContainerHigh, RoundedCornerShape(20.dp))
             .clickable(source, LocalIndication.current, onClick = onClick)
             .padding(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -199,21 +202,5 @@ private fun RowScope.Tile(label: String, icon: ImageVector, active: Boolean = fa
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-    }
-}
-
-@Composable
-private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val source = remember { MutableInteractionSource() }
-    val colors = MaterialTheme.colorScheme
-    Box(
-        Modifier
-            .height(40.dp)
-            .raised(source, if (selected) colors.primary else colors.surfaceContainerHigh, RoundedCornerShape(20.dp))
-            .clickable(source, LocalIndication.current, onClick = onClick)
-            .padding(horizontal = 14.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = if (selected) colors.onPrimary else colors.onSurface)
     }
 }

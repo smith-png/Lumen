@@ -62,7 +62,7 @@ fun PermissionGateScreen(
     val haptics = rememberLumenHaptics()
     val isPermanentlyDenied = permissionStatus == PermissionStatus.DENIED_PERMANENTLY
 
-    val frame = RoundedCornerShape(28.dp)
+    val frame = RoundedCornerShape(24.dp)
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -211,19 +211,14 @@ fun PartialAccessBanner(
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(
-                onClick = {
+            PillAction(
+                stringResource(R.string.action_allow_full_access),
+                {
                     haptics.tick()
                     onAllowAllClick()
                 },
-                modifier = Modifier.testTag("allow_full_access_button"),
-            ) {
-                Text(
-                    text = stringResource(R.string.action_allow_full_access),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-            }
+                Modifier.testTag("allow_full_access_button"),
+            )
         }
     }
 }
@@ -415,30 +410,15 @@ fun LibraryEmptyState(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            OutlinedButton(
-                onClick = {
+            PillAction(
+                stringResource(actionLabelRes),
+                {
                     haptics.tick()
                     onActionClick()
                 },
-                modifier = Modifier
-                    .height(48.dp)
-                    .testTag("empty_state_action_button"),
-                shape = CircleShape,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-            ) {
-                Icon(
-                    imageVector = if (isSearchEmpty) Ph.MagnifyingGlassMinus else Ph.ArrowsClockwise,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = stringResource(actionLabelRes),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
+                Modifier.testTag("empty_state_action_button"),
+                icon = if (isSearchEmpty) Ph.MagnifyingGlassMinus else Ph.ArrowsClockwise,
+            )
         }
     }
 }

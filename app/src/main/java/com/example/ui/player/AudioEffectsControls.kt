@@ -1,5 +1,7 @@
 package com.example.ui.player
 
+import com.example.ui.components.LumenChip
+import com.example.ui.components.PillAction
 import com.example.ui.components.LineSlider
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -36,8 +38,7 @@ fun AudioEffectsControls(modifier: Modifier = Modifier) {
             }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 repeat(eq.numberOfPresets.toInt()) { i ->
-                    AssistChip(onClick = { AudioEffects.usePreset(i) },
-                        label = { Text(eq.getPresetName(i.toShort())) })
+                    LumenChip(eq.getPresetName(i.toShort()), false, { AudioEffects.usePreset(i) })
                 }
             }
             val range = eq.bandLevelRange
@@ -52,6 +53,6 @@ fun AudioEffectsControls(modifier: Modifier = Modifier) {
                 )
             }
         }
-        TextButton(onClick = AudioEffects::reset) { Text("Reset") }
+        PillAction("Reset", AudioEffects::reset)
     }
 }

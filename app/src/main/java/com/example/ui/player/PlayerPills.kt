@@ -1,5 +1,6 @@
 package com.example.ui.player
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -51,33 +52,20 @@ fun PillGroup(
     )
 }
 
-/** A solid face on a dark edge; it sinks into the edge while pressed. */
+/** A flat filled face that shrinks a little while pressed. */
 fun Modifier.raised(source: InteractionSource, face: Color, shape: Shape): Modifier = composed {
     val pressed by source.collectIsPressedAsState()
-    val drop by animateDpAsState(if (pressed) 3.dp else 0.dp, label = "raised_drop")
-    val scale by animateFloatAsState(if (pressed) 0.95f else 1f, label = "raised_scale")
+    val scale by animateFloatAsState(if (pressed) 0.95f else 1f, label = "press_scale")
     this
         .graphicsLayer {
-            translationY = drop.toPx()
             scaleX = scale
             scaleY = scale
         }
-        .drawBehind {
-            val outline = shape.createOutline(size, layoutDirection, this)
-            translate(top = (3.dp - drop).toPx()) {
-                drawOutline(outline, Color.Black.copy(alpha = 0.65f))
-            }
-            drawOutline(outline, face)
-            drawOutline(
-                outline,
-                Brush.verticalGradient(0f to Color.White.copy(alpha = 0.16f), 0.4f to Color.Transparent),
-                style = Stroke(1.dp.toPx()),
-            )
-        }
         .clip(shape)
+        .background(face)
 }
 
-/** A raised round button, filled with the accent colour while its feature is on. */
+/** A flat round button, filled with the accent colour while its feature is on. */
 @Composable
 fun PillButton(
     onClick: () -> Unit,

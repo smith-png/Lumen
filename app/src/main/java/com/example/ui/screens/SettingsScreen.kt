@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.LumenChip
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -520,11 +521,7 @@ private fun <T> ChoiceRow(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             options.forEach { option ->
-                FilterChip(
-                    selected = selected == option,
-                    onClick = { onSelect(option) },
-                    label = { Text(option.toString()) },
-                )
+                LumenChip(option.toString(), selected == option, { onSelect(option) })
             }
         }
     }

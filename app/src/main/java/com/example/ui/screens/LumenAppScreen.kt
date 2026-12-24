@@ -782,53 +782,25 @@ private fun PhoneAdaptiveShell(
         bottomBar = {
             Column {
                 miniPlayerBar()
-                NavigationBar(
-                    containerColor = Color.Transparent,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    windowInsets = WindowInsets(0, 0, 0, 0),
-                    tonalElevation = 0.dp,
+                Row(
                     modifier = Modifier
                         .windowInsetsPadding(WindowInsets.navigationBars)
-                        .padding(start = 12.dp, end = 12.dp, bottom = 10.dp)
-                        .clip(RoundedCornerShape(24.dp))
+                        .padding(start = 20.dp, end = 20.dp, bottom = 8.dp)
+                        .fillMaxWidth()
+                        .height(60.dp)
+                        .clip(CircleShape)
                         .lumenGlass()
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp))
+                        .padding(horizontal = 6.dp)
                         .testTag("phone_bottom_nav"),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     LibraryTab.entries.forEach { tab ->
                         val selected = tab == uiState.activeTab
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = { onSelectTab(tab) },
-                            icon = {
-                                Icon(
-                                    imageVector = tabIcon(tab, selected),
-                                    contentDescription = stringResource(tabLabelRes(tab)),
-                                )
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.onSurface,
-                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                                indicatorColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            ),
-                            modifier = Modifier.testTag("nav_tab_${tab.name.lowercase()}"),
-                        )
+                        RailPill(tabIcon(tab, selected), stringResource(tabLabelRes(tab)), selected,
+                            "nav_tab_${tab.name.lowercase()}") { onSelectTab(tab) }
                     }
-                    NavigationBarItem(
-                        selected = false,
-                        onClick = onOpenSettings,
-                        icon = { Icon(Ph.GearSix, contentDescription = "Settings") },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.onSurface,
-                            selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                            indicatorColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        ),
-                        modifier = Modifier.testTag("settings_button"),
-                    )
+                    RailPill(Ph.GearSix, "Settings", false, "settings_button", onOpenSettings)
                 }
             }
         },
@@ -878,7 +850,7 @@ private fun TabletAdaptiveShell(
     } else {
         MaterialTheme.colorScheme.surfaceContainerLow
     }
-    val panelShape = RoundedCornerShape(28.dp)
+    val panelShape = RoundedCornerShape(24.dp)
     Row(
         modifier = Modifier
             .fillMaxSize()
@@ -961,7 +933,7 @@ private fun TabletAdaptiveShell(
 private fun RailPill(icon: ImageVector, label: String, selected: Boolean, tag: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .size(width = 60.dp, height = 48.dp)
+            .size(width = 56.dp, height = 46.dp)
             .clip(RoundedCornerShape(50))
             .background(if (selected) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)

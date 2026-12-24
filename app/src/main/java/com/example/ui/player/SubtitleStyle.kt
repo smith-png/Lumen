@@ -1,5 +1,6 @@
 package com.example.ui.player
 
+import com.example.ui.components.LumenChip
 import com.example.ui.components.LineSlider
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.background
@@ -108,21 +109,13 @@ fun SubtitleStyleControls(modifier: Modifier = Modifier) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             SubtitleColor.entries.forEach { color ->
-                FilterChip(
-                    selected = color == PlayerPrefs.subtitleColor,
-                    onClick = { PlayerPrefs.updateSubtitleColor(color) },
-                    label = { Text(color.label) },
-                )
+                LumenChip(color.label, color == PlayerPrefs.subtitleColor, { PlayerPrefs.updateSubtitleColor(color) })
             }
         }
         Text("Background", style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SubtitleBackground.entries.forEach { background ->
-                FilterChip(
-                    selected = background == PlayerPrefs.subtitleBackground,
-                    onClick = { PlayerPrefs.updateSubtitleBackground(background) },
-                    label = { Text(background.label) },
-                )
+                LumenChip(background.label, background == PlayerPrefs.subtitleBackground, { PlayerPrefs.updateSubtitleBackground(background) })
             }
         }
     }

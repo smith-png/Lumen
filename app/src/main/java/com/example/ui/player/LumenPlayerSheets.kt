@@ -1,5 +1,7 @@
 package com.example.ui.player
 
+import com.example.ui.components.LumenChip
+import com.example.ui.components.PillAction
 import com.example.ui.components.LineSlider
 import com.example.ui.icons.Ph
 import androidx.annotation.OptIn
@@ -96,7 +98,7 @@ fun extractSelectableTracks(
 
             val rawLabel = format.label?.takeIf { it.isNotBlank() }
             val fallbackTitle = when (trackType) {
-                C.TRACK_TYPE_AUDIO -> "Audio Track $counter"
+                C.TRACK_TYPE_AUDIO -> "Audio track $counter"
                 C.TRACK_TYPE_TEXT -> externalSrtLabel ?: "Subtitle $counter"
                 else -> "Track $counter"
             }
@@ -206,7 +208,7 @@ fun SpeedSelectorSheet(
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
     ) {
         Column(
             modifier = Modifier
@@ -231,18 +233,14 @@ fun SpeedSelectorSheet(
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
-                TextButton(
-                    onClick = {
+                PillAction(
+                    stringResource(R.string.player_speed_reset),
+                    {
                         haptics.tick()
                         onSelectSpeed(1.0f)
                     },
-                    modifier = Modifier.testTag("speed_reset_button"),
-                ) {
-                    Text(
-                        text = stringResource(R.string.player_speed_reset),
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
+                    Modifier.testTag("speed_reset_button"),
+                )
             }
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -277,36 +275,15 @@ fun SpeedSelectorSheet(
             ) {
                 presets.forEach { preset ->
                     val selected = kotlin.math.abs(currentSpeed - preset) < 0.02f
-                    Surface(
-                        onClick = {
+                    LumenChip(
+                        formatSpeedLabel(preset),
+                        selected,
+                        {
                             haptics.tick()
                             onSelectSpeed(preset)
                         },
-                        shape = RoundedCornerShape(20.dp),
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerLow
-                        },
-                        border = BorderStroke(
-                            1.dp,
-                            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                        ),
-                        modifier = Modifier
-                            .height(48.dp)
-                            .testTag("speed_preset_$preset"),
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                        ) {
-                            Text(
-                                text = formatSpeedLabel(preset),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    }
+                        Modifier.testTag("speed_preset_$preset"),
+                    )
                 }
             }
         }
@@ -329,7 +306,7 @@ fun AudioTrackSelectorSheet(
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
     ) {
         Column(
             modifier = Modifier
@@ -346,21 +323,7 @@ fun AudioTrackSelectorSheet(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            AudioEffectsControls()
-            Spacer(modifier = Modifier.height(14.dp))
-
-            OutlinedButton(
-                onClick = {
-                    onOpenDelay()
-                },
-                shape = RoundedCornerShape(20.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-                    .testTag("audio_delay_button"),
-            ) {
-                Text(text = "Audio delay", style = MaterialTheme.typography.labelLarge)
-            }
+            PillAction("Audio delay", { onOpenDelay() }, Modifier.fillMaxWidth().testTag("audio_delay_button"))
 
             Spacer(modifier = Modifier.height(14.dp))
 
@@ -427,7 +390,7 @@ fun SubtitleSelectorSheet(
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
     ) {
         Column(
             modifier = Modifier
@@ -444,47 +407,20 @@ fun SubtitleSelectorSheet(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            OutlinedButton(
-                onClick = {
-                    onOpenDelay()
-                },
-                shape = RoundedCornerShape(20.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-                    .testTag("subtitle_delay_button"),
-            ) {
-                Text(text = "Subtitle delay", style = MaterialTheme.typography.labelLarge)
-            }
+            PillAction("Subtitle delay", { onOpenDelay() }, Modifier.fillMaxWidth().testTag("subtitle_delay_button"))
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            Button(
-                onClick = {
+            PillAction(
+                stringResource(R.string.player_load_srt),
+                {
                     haptics.click()
                     onPickExternalSrt()
                 },
-                shape = RoundedCornerShape(20.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-                    .testTag("load_external_srt_button"),
-            ) {
-                Icon(
-                    imageVector = Ph.FileArrowUp,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = stringResource(R.string.player_load_srt),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
+                Modifier.fillMaxWidth().testTag("load_external_srt_button"),
+                primary = true,
+                icon = Ph.FileArrowUp,
+            )
 
             Spacer(modifier = Modifier.height(14.dp))
 
@@ -528,11 +464,6 @@ fun SubtitleSelectorSheet(
                     )
                 }
             }
-
-            Spacer(modifier = Modifier.height(18.dp))
-            Text("Appearance", style = MaterialTheme.typography.titleMedium)
-            Spacer(modifier = Modifier.height(8.dp))
-            SubtitleStyleControls()
         }
     }
 }
@@ -684,48 +615,26 @@ fun UnsupportedFormatErrorCard(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    OutlinedButton(
-                        onClick = {
+                    PillAction(
+                        stringResource(R.string.player_error_close),
+                        {
                             haptics.tick()
                             onClose()
                         },
-                        shape = RoundedCornerShape(20.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("error_close_button"),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.player_error_close),
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
+                        Modifier.weight(1f).testTag("error_close_button"),
+                    )
 
                     if (hasNext) {
-                        Button(
-                            onClick = {
+                        PillAction(
+                            stringResource(R.string.player_error_next),
+                            {
                                 haptics.click()
                                 onNext()
                             },
-                            shape = RoundedCornerShape(20.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .testTag("error_next_button"),
-                        ) {
-                            Icon(
-                                imageVector = Ph.SkipForwardFill,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(text = stringResource(R.string.player_error_next))
-                        }
+                            Modifier.weight(1f).testTag("error_next_button"),
+                            primary = true,
+                            icon = Ph.SkipForwardFill,
+                        )
                     }
                 }
             }

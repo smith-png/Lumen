@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.ui.components.LumenChip
 import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -310,14 +311,17 @@ private fun SortRow(
     modifier: Modifier = Modifier,
 ) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = onOpenSortSheet, modifier = Modifier.testTag("sort_pill_button")) {
-            Text(
-                text = sortFieldLabel(sortField),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        IconButton(onClick = onToggleOrder, modifier = Modifier.testTag("sort_direction_toggle")) {
+        Text(
+            text = sortFieldLabel(sortField),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .clip(CircleShape)
+                .clickable(onClick = onOpenSortSheet)
+                .padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 12.dp)
+                .testTag("sort_pill_button"),
+        )
+        IconButton(onClick = onToggleOrder, modifier = Modifier.size(36.dp).testTag("sort_direction_toggle")) {
             Icon(
                 imageVector = if (sortOrder == SortOrder.DESCENDING) Ph.ArrowDown else Ph.ArrowUp,
                 contentDescription = stringResource(
@@ -347,7 +351,7 @@ fun SortBottomSheet(
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
     ) {
         Column(
             modifier = Modifier
@@ -367,8 +371,7 @@ fun SortBottomSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                OrderToggleChip(
-                    label = stringResource(R.string.sort_order_desc),
+                LumenChip(label = stringResource(R.string.sort_order_desc),
                     selected = currentOrder == SortOrder.DESCENDING,
                     icon = Ph.ArrowDown,
                     onClick = {
@@ -377,8 +380,7 @@ fun SortBottomSheet(
                     },
                     modifier = Modifier.weight(1f),
                 )
-                OrderToggleChip(
-                    label = stringResource(R.string.sort_order_asc),
+                LumenChip(label = stringResource(R.string.sort_order_asc),
                     selected = currentOrder == SortOrder.ASCENDING,
                     icon = Ph.ArrowUp,
                     onClick = {
@@ -435,49 +437,6 @@ fun SortBottomSheet(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun OrderToggleChip(
-    label: String,
-    selected: Boolean,
-    icon: ImageVector,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier.height(48.dp),
-        shape = CircleShape,
-        color = if (selected) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        },
-        border = BorderStroke(
-            1.dp,
-            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-        ),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp),
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-            )
         }
     }
 }

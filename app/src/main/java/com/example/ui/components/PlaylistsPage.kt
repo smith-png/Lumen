@@ -304,7 +304,7 @@ private fun ColumnScope.Picker(name: String, onDone: () -> Unit) {
     )
     Row(Modifier.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf("All", "Videos", "Songs").forEachIndexed { i, label ->
-            FilterChip(selected = filter == i, onClick = { filter = i }, label = { Text(label) })
+            LumenChip(label, filter == i, { filter = i })
         }
     }
     LazyColumn(
@@ -363,7 +363,7 @@ private fun Entry(item: MediaItem?, title: String, subtitle: String, onClick: ()
 private fun Empty(message: String, action: String, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        TextButton(onClick = onClick) { Text(action) }
+        PillAction(action, onClick, Modifier.padding(top = 12.dp))
     }
 }
 

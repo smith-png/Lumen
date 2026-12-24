@@ -1,5 +1,6 @@
 package com.example.ui.player
 
+import com.example.ui.components.PillAction
 import androidx.compose.ui.zIndex
 import androidx.core.util.Consumer
 import androidx.core.app.PictureInPictureModeChangedInfo
@@ -1397,29 +1398,18 @@ fun LumenPlayerOverlay(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        TextButton(
-                            onClick = {
+                        PillAction(
+                            stringResource(R.string.player_start_over),
+                            {
                                 haptics.tick()
                                 player?.seekTo(0L)
                                 positionMs = 0L
                                 resumedFromMs = 0L
                                 onClearPlaybackPosition(currentMediaItem.id)
                             },
-                            modifier = Modifier.testTag("resume_start_over_button"),
-                        ) {
-                            Icon(
-                                imageVector = Ph.ArrowCounterClockwise,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = stringResource(R.string.player_start_over),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
+                            Modifier.testTag("resume_start_over_button"),
+                            icon = Ph.ArrowCounterClockwise,
+                        )
                     }
                 }
             }
@@ -1474,80 +1464,86 @@ fun LumenPlayerOverlay(
         }
     }
 
-    when (activeSheet) {
-        ActivePlayerSheet.SPEED -> {
-            SpeedSelectorSheet(
-                currentSpeed = playbackSpeed,
-                onSelectSpeed = { newSpeed ->
-                    playbackSpeed = newSpeed
-                    player?.setPlaybackSpeed(newSpeed)
-                    if (currentMediaItem is VideoItem) PlayerPrefs.updateSpeed(newSpeed)
-                    interactionTick++
-                },
-                onDismiss = { activeSheet = ActivePlayerSheet.NONE },
-            )
-        }
-
-        ActivePlayerSheet.AUDIO_TRACKS -> {
-            val audioTracks = remember(currentTracks) {
-                extractSelectableTracks(currentTracks, C.TRACK_TYPE_AUDIO)
+    val sheetOverVideo = currentMediaItem is VideoItem
+    LumenTheme(
+        darkTheme = sheetOverVideo || MaterialTheme.colorScheme.background.luminance() < 0.5f,
+        forceDark = sheetOverVideo,
+    ) {
+        when (activeSheet) {
+            ActivePlayerSheet.SPEED -> {
+                SpeedSelectorSheet(
+                    currentSpeed = playbackSpeed,
+                    onSelectSpeed = { newSpeed ->
+                        playbackSpeed = newSpeed
+                        player?.setPlaybackSpeed(newSpeed)
+                        if (currentMediaItem is VideoItem) PlayerPrefs.updateSpeed(newSpeed)
+                        interactionTick++
+                    },
+                    onDismiss = { activeSheet = ActivePlayerSheet.NONE },
+                )
             }
-            AudioTrackSelectorSheet(
-                audioTracks = audioTracks,
-                onSelectTrack = { track ->
-                    val activePlayer = player ?: return@AudioTrackSelectorSheet
-                    activePlayer.trackSelectionParameters = activePlayer.trackSelectionParameters
-                        .buildUpon()
-                        .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
-                        .setOverrideForType(
-                            TrackSelectionOverride(track.mediaTrackGroup, track.trackIndex),
-                        )
-                        .build()
-                },
-                onOpenDelay = { openSyncPanel(SyncMode.AUDIO) },
-                onDismiss = { activeSheet = ActivePlayerSheet.NONE },
-            )
-        }
 
-        ActivePlayerSheet.SUBTITLES -> {
-            val extLabel = externalSubtitles[currentMediaItem.id]?.label
-            val subtitleTracks = remember(currentTracks, extLabel) {
-                extractSelectableTracks(currentTracks, C.TRACK_TYPE_TEXT, externalSrtLabel = extLabel)
+            ActivePlayerSheet.AUDIO_TRACKS -> {
+                val audioTracks = remember(currentTracks) {
+                    extractSelectableTracks(currentTracks, C.TRACK_TYPE_AUDIO)
+                }
+                AudioTrackSelectorSheet(
+                    audioTracks = audioTracks,
+                    onSelectTrack = { track ->
+                        val activePlayer = player ?: return@AudioTrackSelectorSheet
+                        activePlayer.trackSelectionParameters = activePlayer.trackSelectionParameters
+                            .buildUpon()
+                            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                            .setOverrideForType(
+                                TrackSelectionOverride(track.mediaTrackGroup, track.trackIndex),
+                            )
+                            .build()
+                    },
+                    onOpenDelay = { openSyncPanel(SyncMode.AUDIO) },
+                    onDismiss = { activeSheet = ActivePlayerSheet.NONE },
+                )
             }
-            SubtitleSelectorSheet(
-                subtitleTracks = subtitleTracks,
-                subtitlesDisabled = subtitlesDisabled,
-                onDisableSubtitles = {
-                    val activePlayer = player ?: return@SubtitleSelectorSheet
-                    subtitlesDisabled = true
-                    activeCues = emptyList()
-                    activePlayer.trackSelectionParameters = activePlayer.trackSelectionParameters
-                        .buildUpon()
-                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-                        .build()
-                },
-                onSelectSubtitle = { track ->
-                    val activePlayer = player ?: return@SubtitleSelectorSheet
-                    subtitlesDisabled = false
-                    activePlayer.trackSelectionParameters = activePlayer.trackSelectionParameters
-                        .buildUpon()
-                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-                        .setOverrideForType(
-                            TrackSelectionOverride(track.mediaTrackGroup, track.trackIndex),
-                        )
-                        .build()
-                },
-                onPickExternalSrt = {
-                    srtPickerLauncher.launch(
-                        arrayOf("application/x-subrip", "text/plain", "text/*", "*/*"),
-                    )
-                },
-                onOpenDelay = { openSyncPanel(SyncMode.SUBTITLE) },
-                onDismiss = { activeSheet = ActivePlayerSheet.NONE },
-            )
-        }
 
-        ActivePlayerSheet.NONE -> Unit
+            ActivePlayerSheet.SUBTITLES -> {
+                val extLabel = externalSubtitles[currentMediaItem.id]?.label
+                val subtitleTracks = remember(currentTracks, extLabel) {
+                    extractSelectableTracks(currentTracks, C.TRACK_TYPE_TEXT, externalSrtLabel = extLabel)
+                }
+                SubtitleSelectorSheet(
+                    subtitleTracks = subtitleTracks,
+                    subtitlesDisabled = subtitlesDisabled,
+                    onDisableSubtitles = {
+                        val activePlayer = player ?: return@SubtitleSelectorSheet
+                        subtitlesDisabled = true
+                        activeCues = emptyList()
+                        activePlayer.trackSelectionParameters = activePlayer.trackSelectionParameters
+                            .buildUpon()
+                            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                            .build()
+                    },
+                    onSelectSubtitle = { track ->
+                        val activePlayer = player ?: return@SubtitleSelectorSheet
+                        subtitlesDisabled = false
+                        activePlayer.trackSelectionParameters = activePlayer.trackSelectionParameters
+                            .buildUpon()
+                            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                            .setOverrideForType(
+                                TrackSelectionOverride(track.mediaTrackGroup, track.trackIndex),
+                            )
+                            .build()
+                    },
+                    onPickExternalSrt = {
+                        srtPickerLauncher.launch(
+                            arrayOf("application/x-subrip", "text/plain", "text/*", "*/*"),
+                        )
+                    },
+                    onOpenDelay = { openSyncPanel(SyncMode.SUBTITLE) },
+                    onDismiss = { activeSheet = ActivePlayerSheet.NONE },
+                )
+            }
+
+            ActivePlayerSheet.NONE -> Unit
+        }
     }
 }
 
@@ -1679,7 +1675,7 @@ private fun PlayerTopBar(
                     .raised(
                         speedSource,
                         if (speedChanged) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
-                        RoundedCornerShape(22.dp),
+                        RoundedCornerShape(20.dp),
                     )
                     .clickable(speedSource, LocalIndication.current, onClick = onOpenSpeed)
                     .testTag("player_speed_button"),
@@ -1899,7 +1895,7 @@ private fun PlayerControlsFooter(
                 onClick = onPlayPause,
                 active = true,
                 size = 76.dp,
-                shape = RoundedCornerShape(26.dp),
+                shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.testTag("player_play_pause_button"),
             ) {
                 Icon(

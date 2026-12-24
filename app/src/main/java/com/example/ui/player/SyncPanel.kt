@@ -1,5 +1,6 @@
 package com.example.ui.player
 
+import com.example.ui.components.PillAction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -94,41 +95,33 @@ fun SyncPanel(
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf(-500L to "−500", -50L to "−50", 50L to "+50", 500L to "+500")
                     .forEach { (step, label) ->
-                        TextButton(
-                            onClick = { onDelayChange(delayMs + step) },
-                            contentPadding = PaddingValues(horizontal = 12.dp),
-                        ) {
-                            Text(label, color = LumenCream)
-                        }
+                        PillAction(label, { onDelayChange(delayMs + step) })
                     }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                    onClick = {
+                PillAction(
+                    (if (heardAt != null) "✓ " else "") + mode.heard,
+                    {
                         heardAt = currentPositionMs()
                         applyMarks()
                     },
-                ) {
-                    Text((if (heardAt != null) "✓ " else "") + mode.heard, color = LumenCream)
-                }
-                OutlinedButton(
-                    onClick = {
+                )
+                PillAction(
+                    (if (seenAt != null) "✓ " else "") + mode.seen,
+                    {
                         seenAt = currentPositionMs()
                         applyMarks()
                     },
-                ) {
-                    Text((if (seenAt != null) "✓ " else "") + mode.seen, color = LumenCream)
-                }
+                )
             }
-            TextButton(
-                onClick = {
+            PillAction(
+                "Reset",
+                {
                     heardAt = null
                     seenAt = null
                     onDelayChange(0L)
                 },
-            ) {
-                Text("Reset", color = MaterialTheme.colorScheme.primary)
-            }
+            )
         }
     }
 }
