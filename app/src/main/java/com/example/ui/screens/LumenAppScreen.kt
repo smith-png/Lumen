@@ -41,6 +41,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.tween
@@ -370,6 +376,12 @@ fun LumenAppScreen(
         }
     }
 
+    // The library stays visible, blurred, behind the floating Settings panel.
+    val libraryBlur by animateDpAsState(
+        targetValue = if (showSortSheet || (settingsPage != null && fullScreenSession == null)) 18.dp else 0.dp,
+        label = "library_blur",
+    )
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -378,7 +390,7 @@ fun LumenAppScreen(
         SharedTransitionLayout(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (showSortSheet) Modifier.blur(18.dp) else Modifier),
+                .then(if (libraryBlur > 0.dp) Modifier.blur(libraryBlur) else Modifier),
         ) {
             AnimatedContent(
                 targetState = fullScreenSession,
@@ -534,11 +546,27 @@ fun LumenAppScreen(
         if (shownPage != null) lastPage = shownPage
         AnimatedVisibility(
             visible = shownPage != null,
-            enter = slideInHorizontally(spring(stiffness = Spring.StiffnessMediumLow)) { it },
-            exit = slideOutHorizontally(spring(stiffness = Spring.StiffnessMediumLow)) { it },
+            enter = fadeIn(tween(180)) + scaleIn(tween(220), initialScale = 0.96f),
+            exit = fadeOut(tween(140)) + scaleOut(tween(140), targetScale = 0.96f),
         ) {
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            val panelShape = RoundedCornerShape(28.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    // Tapping outside the panel closes it.
+                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.45f))
+                    .pointerInput(Unit) { detectTapGestures { settingsPage = null } }
+                    .windowInsetsPadding(WindowInsets.systemBars)
+                    .padding(if (isTablet) 32.dp else 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
                 AnimatedContent(
+                    modifier = Modifier
+                        .widthIn(max = 960.dp)
+                        .fillMaxSize()
+                        .clip(panelShape)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, panelShape)
+                        .testTag("settings_panel"),
                     targetState = lastPage,
                     transitionSpec = {
                         val dir = if (settingsDepth(targetState) > settingsDepth(initialState)) 1 else -1
@@ -552,6 +580,7 @@ fun LumenAppScreen(
                     SettingsScreen(
                         page = page,
                         onNavigate = { settingsPage = it },
+                        onClose = { settingsPage = null },
                         onRescan = { viewModel.rescanLibrary() },
                     )
                 }

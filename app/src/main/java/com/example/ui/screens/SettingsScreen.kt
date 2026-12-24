@@ -89,7 +89,12 @@ enum class SettingsPage(val title: String, val summary: String = "") {
 }
 
 @Composable
-fun SettingsScreen(page: SettingsPage, onNavigate: (SettingsPage?) -> Unit, onRescan: () -> Unit) {
+fun SettingsScreen(
+    page: SettingsPage,
+    onNavigate: (SettingsPage?) -> Unit,
+    onClose: () -> Unit,
+    onRescan: () -> Unit,
+) {
     val config = LocalConfiguration.current
     val wide = config.screenWidthDp >= 840 && config.screenHeightDp >= 480
     val back = {
@@ -106,7 +111,7 @@ fun SettingsScreen(page: SettingsPage, onNavigate: (SettingsPage?) -> Unit, onRe
     val haptics = rememberLumenHaptics()
     val haze = rememberHazeState()
     val scroll = key(page) { rememberScrollState() }
-    val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val canGoBack = page == SettingsPage.ACCENT || (!wide && page != SettingsPage.ROOT)
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         CompositionLocalProvider(LocalHazeState provides haze) {
@@ -117,8 +122,7 @@ fun SettingsScreen(page: SettingsPage, onNavigate: (SettingsPage?) -> Unit, onRe
                             .widthIn(max = if (wide) 1040.dp else 720.dp)
                             .fillMaxWidth()
                             .verticalScroll(scroll)
-                            .navigationBarsPadding()
-                            .padding(start = 16.dp, end = 16.dp, top = topInset + 76.dp, bottom = 24.dp),
+                            .padding(start = 16.dp, end = 16.dp, top = 72.dp, bottom = 24.dp),
                     ) {
                         val section: @Composable (SettingsPage) -> Unit = { shown ->
                         when (shown) {
@@ -161,24 +165,41 @@ fun SettingsScreen(page: SettingsPage, onNavigate: (SettingsPage?) -> Unit, onRe
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(MaterialTheme.colorScheme.background)
-                        .statusBarsPadding()
                         .wrapContentWidth()
                         .widthIn(max = if (wide) 1040.dp else 720.dp)
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (canGoBack) {
+                        IconButton(
+                            onClick = {
+                                haptics.tick()
+                                back()
+                            },
+                            modifier = Modifier.testTag("settings_back_button"),
+                        ) {
+                            Icon(Ph.ArrowLeft, contentDescription = "Back")
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = page.title,
+                        style = MaterialTheme.typography.headlineSmall,
+                        modifier = Modifier.weight(1f),
+                    )
                     IconButton(
                         onClick = {
                             haptics.tick()
-                            back()
+                            onClose()
                         },
-                        modifier = Modifier.testTag("settings_back_button"),
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainer)
+                            .testTag("settings_close_button"),
                     ) {
-                        Icon(Ph.ArrowLeft, contentDescription = "Back")
+                        Icon(Ph.X, contentDescription = "Close settings")
                     }
-                    Spacer(Modifier.width(8.dp))
-                    Text(text = page.title, style = MaterialTheme.typography.headlineSmall)
                 }
             }
         }
