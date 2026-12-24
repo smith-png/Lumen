@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.ui.platform.LocalConfiguration
 import com.example.ui.components.ItemActions
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -127,10 +128,12 @@ fun VideosTabContent(
         if (gridState.firstVisibleItemIndex <= 1) gridState.scrollToItem(0)
     }
 
+    val large = LocalConfiguration.current.screenWidthDp >= 840
+
     Box(modifier = modifier.fillMaxSize()) {
         LazyVerticalGrid(
             state = gridState,
-            columns = GridCells.Adaptive(minSize = if (isTablet) 216.dp else 164.dp),
+            columns = GridCells.Adaptive(minSize = if (large) 260.dp else if (isTablet) 216.dp else 164.dp),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp + LocalBottomBarInset.current),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -457,9 +460,8 @@ private fun FolderDetailSubheader(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -578,7 +580,7 @@ private fun VideoMediaCard(
         modifier = Modifier
             .fillMaxWidth()
             .lumenPressScale(interactionSource)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(24.dp))
             .combinedClickable(
                 onLongClick = { ItemActions.target = video },
                 interactionSource = interactionSource,
@@ -685,7 +687,7 @@ private fun CompactVideoRow(
         modifier = Modifier
             .fillMaxWidth()
             .lumenPressScale(interactionSource, pressedScale = 0.98f)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(24.dp))
             .combinedClickable(
                 onLongClick = { ItemActions.target = video },
                 interactionSource = interactionSource,
@@ -696,9 +698,8 @@ private fun CompactVideoRow(
                 },
             )
             .testTag("compact_video_row_${video.id}"),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Row(
             modifier = Modifier
@@ -794,7 +795,7 @@ private fun AudioMediaRow(
         modifier = Modifier
             .fillMaxWidth()
             .lumenPressScale(interactionSource, pressedScale = 0.98f)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(24.dp))
             .combinedClickable(
                 onLongClick = { ItemActions.target = track },
                 interactionSource = interactionSource,
@@ -805,9 +806,8 @@ private fun AudioMediaRow(
                 },
             )
             .testTag("audio_row_${track.id}"),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Row(
             modifier = Modifier
@@ -899,14 +899,7 @@ private fun FolderMediaCard(
         } else {
             MaterialTheme.colorScheme.surfaceContainerLow
         },
-        border = BorderStroke(
-            width = if (isSelected) 1.5.dp else 1.dp,
-            color = if (isSelected) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
-            },
-        ),
+        border = if (isSelected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
     ) {
         Column(modifier = Modifier.padding(10.dp)) {
             Box(

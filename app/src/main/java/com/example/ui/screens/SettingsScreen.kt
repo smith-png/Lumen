@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.ColumnScope
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import com.example.data.PlaybackPositionStore
@@ -143,17 +145,16 @@ fun SettingsScreen(page: SettingsPage, onNavigate: (SettingsPage?) -> Unit, onRe
                         }
                     }
                 }
-                // Floating blurred header pill; the page scrolls underneath it.
+                // Flat header; the page scrolls underneath it.
                 Row(
                     modifier = Modifier
-                        .statusBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                        .widthIn(max = if (wide) 1008.dp else 688.dp)
                         .fillMaxWidth()
-                        .clip(CircleShape)
-                        .lumenGlass()
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                        .padding(4.dp),
+                        .background(MaterialTheme.colorScheme.background)
+                        .statusBarsPadding()
+                        .wrapContentWidth()
+                        .widthIn(max = if (wide) 1040.dp else 720.dp)
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(
@@ -200,9 +201,8 @@ private fun FolderPill(folder: SettingsPage, modifier: Modifier, onClick: () -> 
     }
     Row(
         modifier = modifier
-            .clip(CircleShape)
+            .clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
             .clickable(onClick = onClick)
             .testTag("settings_folder_${folder.name.lowercase()}")
             .padding(start = 10.dp, end = 18.dp, top = 10.dp, bottom = 10.dp),
@@ -235,13 +235,13 @@ private fun FolderPill(folder: SettingsPage, modifier: Modifier, onClick: () -> 
 @Composable
 private fun AppearanceSection(onOpenAccent: () -> Unit) {
     val context = LocalContext.current
-    ChoiceRow("Theme", listOf("System", "Light", "Dark"), AccentStore.themeMode) {
+    ChoiceRow("Theme", listOf("System", "Light", "Dark"), AccentStore.themeMode, onSelect = {
         AccentStore.setTheme(context, it)
-    }
+    })
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(50))
+            .clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .clickable(onClick = onOpenAccent)
             .testTag("settings_accent_row")
@@ -267,7 +267,7 @@ private fun AppearanceSection(onOpenAccent: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(50))
+            .clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .toggleable(
                 value = AccentStore.amoled,
@@ -299,7 +299,7 @@ private fun SwitchRow(title: String, detail: String, checked: Boolean, onChange:
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(50))
+            .clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .toggleable(value = checked, role = Role.Switch, onValueChange = {
                 haptics.tick()
@@ -324,23 +324,8 @@ private fun SwitchRow(title: String, detail: String, checked: Boolean, onChange:
 
 @Composable
 private fun PlayerSection() {
-    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-        Text("Decoder", style = MaterialTheme.typography.titleMedium)
-        Text(
-            "Applies after you close and reopen Lumen",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Auto", "Hardware", "Software").forEach { option ->
-                FilterChip(
-                    selected = PlayerPrefs.decoder == option,
-                    onClick = { PlayerPrefs.updateDecoder(option) },
-                    label = { Text(option) },
-                )
-            }
-        }
-    }
+    ChoiceRow("Decoder", listOf("Auto", "Hardware", "Software"), PlayerPrefs.decoder,
+        PlayerPrefs::updateDecoder, detail = "Applies after you close and reopen Lumen")
     ChoiceRow("Double-tap skip (seconds)", listOf(5, 10, 15, 30), PlayerPrefs.seekStep, PlayerPrefs::updateSeekStep)
     ChoiceRow("Hold speed", listOf(1.5f, 2f, 3f), PlayerPrefs.holdSpeed, PlayerPrefs::updateHoldRate)
     SwitchRow("Resume playback", "Continue where you stopped",
@@ -368,11 +353,9 @@ private fun AudioSection() {
 
     SwitchRow("Background audio", "Keep a video's sound playing after leaving Lumen",
         PlayerPrefs.backgroundAudio, PlayerPrefs::updateBackgroundAudio)
-    TextButton(onClick = {
+    ActionRow(if (delaysCleared) "Delays cleared" else "Clear saved audio and subtitle delays") {
         SyncDelays.clearAll(context)
         delaysCleared = true
-    }) {
-        Text(if (delaysCleared) "Delays cleared" else "Clear saved audio and subtitle delays")
     }
 }
 
@@ -382,8 +365,8 @@ private fun LibrarySection(onRescan: () -> Unit) {
     val scope = rememberCoroutineScope()
     var confirm by remember { mutableStateOf<String?>(null) }
     var done by remember { mutableStateOf("") }
-    // Both actions need a second tap.
-    TextButton(onClick = {
+    // Both destructive actions need a second tap.
+    ActionRow(if (confirm == "history") "Tap again to clear history" else "Clear watch history") {
         if (confirm == "history") {
             scope.launch { PlaybackPositionStore(context.applicationContext).clearAll() }
             confirm = null
@@ -391,8 +374,8 @@ private fun LibrarySection(onRescan: () -> Unit) {
         } else {
             confirm = "history"
         }
-    }) { Text(if (confirm == "history") "Tap again to clear history" else "Clear watch history") }
-    TextButton(onClick = {
+    }
+    ActionRow(if (confirm == "reset") "Tap again to reset" else "Reset player and caption settings") {
         if (confirm == "reset") {
             PlayerPrefs.resetAll(context)
             confirm = null
@@ -400,21 +383,18 @@ private fun LibrarySection(onRescan: () -> Unit) {
         } else {
             confirm = "reset"
         }
-    }) { Text(if (confirm == "reset") "Tap again to reset" else "Reset player and caption settings") }
-    if (done.isNotEmpty()) Text(done, style = MaterialTheme.typography.labelMedium)
+    }
     var rescanStarted by remember { mutableStateOf(false) }
-
-    TextButton(onClick = {
+    ActionRow(if (rescanStarted) "Rescan started" else "Rescan library") {
         onRescan()
         rescanStarted = true
-    }) {
-        Text(if (rescanStarted) "Rescan started" else "Rescan library")
     }
+    if (done.isNotEmpty()) Text(done, style = MaterialTheme.typography.labelMedium)
 }
 
 @Composable
 private fun AboutSection() {
-    Column(Modifier.padding(horizontal = 12.dp)) {
+    SettingsCard {
         Text("Lumen ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
         Text(
             "Icons by Phosphor (MIT licence)\nAudio decoding by FFmpeg (LGPL), via io.put:media3-ffmpeg-decoder",
@@ -434,7 +414,7 @@ private fun AccentPage() {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(50))
+                    .clip(MaterialTheme.shapes.large)
                     .background(
                         if (selected) MaterialTheme.colorScheme.primaryContainer
                         else MaterialTheme.colorScheme.surfaceContainerLow,
@@ -473,9 +453,22 @@ private fun AccentPage() {
 }
 
 @Composable
-private fun <T> ChoiceRow(title: String, options: List<T>, selected: T, onSelect: (T) -> Unit) {
-    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+private fun <T> ChoiceRow(
+    title: String,
+    options: List<T>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    detail: String? = null,
+) {
+    SettingsCard {
         Text(title, style = MaterialTheme.typography.titleMedium)
+        if (detail != null) {
+            Text(
+                detail,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             options.forEach { option ->
                 FilterChip(
@@ -486,6 +479,26 @@ private fun <T> ChoiceRow(title: String, options: List<T>, selected: T, onSelect
             }
         }
     }
+}
+
+/** The one container every settings block sits in. */
+@Composable
+private fun SettingsCard(onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 24.dp, vertical = 14.dp),
+        content = content,
+    )
+    Spacer(Modifier.height(8.dp))
+}
+
+@Composable
+private fun ActionRow(label: String, onClick: () -> Unit) {
+    SettingsCard(onClick) { Text(label, style = MaterialTheme.typography.titleMedium) }
 }
 
 @Composable

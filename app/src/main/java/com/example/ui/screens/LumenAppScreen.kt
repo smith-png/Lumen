@@ -122,8 +122,7 @@ import com.example.ui.components.LibraryLoadingState
 import com.example.ui.components.LibraryTopHeader
 import com.example.ui.components.LocalAnimatedVisibilityScope
 import com.example.ui.components.LocalSharedTransitionScope
-import com.example.ui.components.LumenLogoVariant
-import com.example.ui.components.LumenMark
+import com.example.ui.components.LumenEmblem
 import com.example.ui.components.LumenMotion
 import com.example.ui.components.MediaThumbnail
 import com.example.ui.components.PartialAccessBanner
@@ -696,9 +695,9 @@ private fun PhoneAdaptiveShell(
                     modifier = Modifier
                         .windowInsetsPadding(WindowInsets.navigationBars)
                         .padding(start = 12.dp, end = 12.dp, bottom = 10.dp)
-                        .clip(RoundedCornerShape(32.dp))
+                        .clip(RoundedCornerShape(24.dp))
                         .lumenGlass()
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(32.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp))
                         .testTag("phone_bottom_nav"),
                 ) {
                     LibraryTab.entries.forEach { tab ->
@@ -789,44 +788,66 @@ private fun TabletAdaptiveShell(
             .windowInsetsPadding(WindowInsets.statusBars)
             .windowInsetsPadding(WindowInsets.navigationBars),
     ) {
-        Box(
-            modifier = Modifier.fillMaxHeight().padding(horizontal = 10.dp, vertical = 8.dp),
-            contentAlignment = Alignment.Center,
-        ) {
+        // Large tablets get a full-height sidebar; smaller ones keep the compact rail.
+        val config = LocalConfiguration.current
+        val sidebar = config.screenWidthDp >= 840 && config.screenHeightDp >= 480
+        val navItems: @Composable () -> Unit = {
+            LibraryTab.entries.forEach { tab ->
+                val selected = tab == uiState.activeTab
+                NavEntry(sidebar, tabIcon(tab, selected), stringResource(tabLabelRes(tab)), selected,
+                    "rail_tab_${tab.name.lowercase()}") { onSelectTab(tab) }
+            }
+            NavEntry(sidebar, Icons.AutoMirrored.Filled.QueueMusic, "Lists", false, "playlists_button") {
+                ItemActions.showPlaylists = true
+            }
+        }
+        if (sidebar) {
             Column(
                 modifier = Modifier
-                    .width(84.dp)
-                    .clip(RoundedCornerShape(50))
+                    .width(220.dp)
+                    .fillMaxHeight()
+                    .padding(12.dp)
+                    .clip(RoundedCornerShape(24.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50))
-                    .verticalScroll(rememberScrollState())
-                    .padding(vertical = 14.dp)
+                    .padding(12.dp)
                     .testTag("tablet_nav_rail"),
-                horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                // The logo only shows when the screen is tall enough for it and all four tabs.
-                if (LocalConfiguration.current.screenHeightDp >= 520) {
-                    LumenMark(
-                        size = 40.dp,
-                        variant = LumenLogoVariant.OrangeAndCreamOnCharcoal,
-                        contentDescription = stringResource(R.string.cd_lumen_logo),
-                    )
+                LumenEmblem(
+                    modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 16.dp),
+                    height = 56.dp,
+                    contentDescription = stringResource(R.string.cd_lumen_logo),
+                )
+                navItems()
+                Spacer(Modifier.weight(1f))
+                NavEntry(true, Ph.GearSix, "Settings", false, "settings_button", onOpenSettings)
+            }
+        } else {
+            Box(
+                modifier = Modifier.fillMaxHeight().padding(horizontal = 10.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .width(84.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .verticalScroll(rememberScrollState())
+                        .padding(vertical = 14.dp)
+                        .testTag("tablet_nav_rail"),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    // The logo only shows when the screen is tall enough for it and all four tabs.
+                    if (LocalConfiguration.current.screenHeightDp >= 520) {
+                        LumenEmblem(
+                            height = 48.dp,
+                            contentDescription = stringResource(R.string.cd_lumen_logo),
+                        )
+                    }
+                    navItems()
+                    NavEntry(false, Ph.GearSix, "Settings", false, "settings_button", onOpenSettings)
                 }
-                LibraryTab.entries.forEach { tab ->
-                    val selected = tab == uiState.activeTab
-                    RailPill(
-                        icon = tabIcon(tab, selected),
-                        label = stringResource(tabLabelRes(tab)),
-                        selected = selected,
-                        tag = "rail_tab_${tab.name.lowercase()}",
-                        onClick = { onSelectTab(tab) },
-                    )
-                }
-                RailPill(Icons.AutoMirrored.Filled.QueueMusic, "Lists", false, "playlists_button") {
-                    ItemActions.showPlaylists = true
-                }
-                RailPill(Ph.GearSix, "Settings", false, "settings_button", onOpenSettings)
             }
         }
 
@@ -850,6 +871,38 @@ private fun TabletAdaptiveShell(
             )
             miniPlayerBar()
         }
+    }
+}
+
+/** One navigation destination: a full-width row in the sidebar, a stacked pill in the rail. */
+@Composable
+private fun NavEntry(
+    wide: Boolean,
+    icon: ImageVector,
+    label: String,
+    selected: Boolean,
+    tag: String,
+    onClick: () -> Unit,
+) {
+    if (!wide) {
+        RailPill(icon, label, selected, tag, onClick)
+        return
+    }
+    val content = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .clip(RoundedCornerShape(50))
+            .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+            .clickable(onClick = onClick)
+            .testTag(tag)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = content)
+        Spacer(Modifier.width(14.dp))
+        Text(label, style = MaterialTheme.typography.titleMedium, color = content)
     }
 }
 

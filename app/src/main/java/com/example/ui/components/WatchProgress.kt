@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -64,6 +65,8 @@ fun ContinueWatchingRow(videos: List<VideoItem>, onPlay: (VideoItem) -> Unit) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     val progress = rememberWatchProgress()
+    val large = LocalConfiguration.current.screenWidthDp >= 840
+    val cardWidth = if (large) 340.dp else 196.dp
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Continue Watching", style = MaterialTheme.typography.titleMedium)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -71,14 +74,14 @@ fun ContinueWatchingRow(videos: List<VideoItem>, onPlay: (VideoItem) -> Unit) {
                 var menu by remember { mutableStateOf(false) }
                 val minutes = (video.durationMs - (progress[video.id]?.positionMs ?: 0L)) / 60_000L
                 Column(
-                    Modifier.width(196.dp)
+                    Modifier.width(cardWidth)
                         .combinedClickable(onClick = { onPlay(video) }, onLongClick = { menu = true }),
                 ) {
-                    Box(Modifier.fillMaxWidth().height(110.dp)) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
                         MediaThumbnail(
                             item = video,
                             shape = RoundedCornerShape(20.dp),
-                            targetSizePx = 480,
+                            targetSizePx = if (large) 720 else 480,
                             fallbackIconSize = 30.dp,
                             modifier = Modifier.fillMaxSize(),
                         )

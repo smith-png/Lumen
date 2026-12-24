@@ -2,7 +2,7 @@
 <resources>
     <style name="Theme.Lumen" parent="android:Theme.DeviceDefault.Light.NoActionBar">
         <item name="android:windowBackground">@android:color/black</item>
-        <item name="android:colorBackground">@color/lumen_cream</item>
+        <item name="android:colorBackground">#FFFFFFFF</item>
         <!-- Plain black system splash; the icon animation is drawn by the app. -->
         <item name="android:windowSplashScreenBackground">@android:color/black</item>
         <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
