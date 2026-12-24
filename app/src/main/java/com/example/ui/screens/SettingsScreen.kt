@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.player.AudioEffectsControls
 import androidx.compose.material3.FilterChip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.border
@@ -354,6 +355,8 @@ private fun PlayerSection() {
 private fun AudioSection() {
     val context = LocalContext.current
     var delaysCleared by remember { mutableStateOf(false) }
+
+    AudioEffectsControls(Modifier.padding(horizontal = 12.dp))
 
     SwitchRow("Background audio", "Keep a video's sound playing after leaving Lumen",
         PlayerPrefs.backgroundAudio, PlayerPrefs::updateBackgroundAudio)

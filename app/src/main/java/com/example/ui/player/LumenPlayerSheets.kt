@@ -353,6 +353,9 @@ fun AudioTrackSelectorSheet(
 
             Spacer(modifier = Modifier.height(14.dp))
 
+            AudioEffectsControls()
+            Spacer(modifier = Modifier.height(14.dp))
+
             OutlinedButton(
                 onClick = {
                     onOpenDelay()

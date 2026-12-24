@@ -83,6 +83,13 @@ class LumenPlaybackService : MediaSessionService() {
             },
         )
 
+        AudioEffects.attach(this, player.audioSessionId)
+        player.addListener(object : Player.Listener {
+            override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                AudioEffects.attach(this@LumenPlaybackService, audioSessionId)
+            }
+        })
+
         toolsHandler.post(object : Runnable {
             override fun run() {
                 PlayerTools.tick(player)
@@ -128,6 +135,7 @@ class LumenPlaybackService : MediaSessionService() {
     override fun onDestroy() {
         toolsHandler.removeCallbacksAndMessages(null)
         PlayerTools.cancelSleep()
+        AudioEffects.release()
         mediaSession?.run {
             player.release()
             release()
