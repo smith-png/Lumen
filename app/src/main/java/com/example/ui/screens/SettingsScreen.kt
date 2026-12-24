@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
@@ -77,12 +78,14 @@ enum class SettingsPage(val title: String, val summary: String = "") {
 
 @Composable
 fun SettingsScreen(page: SettingsPage, onNavigate: (SettingsPage?) -> Unit, onRescan: () -> Unit) {
+    val config = LocalConfiguration.current
+    val wide = config.screenWidthDp >= 840 && config.screenHeightDp >= 480
     val back = {
         onNavigate(
             when (page) {
                 SettingsPage.ROOT -> null
                 SettingsPage.ACCENT -> SettingsPage.APPEARANCE
-                else -> SettingsPage.ROOT
+                else -> if (wide) null else SettingsPage.ROOT
             },
         )
     }
@@ -99,13 +102,14 @@ fun SettingsScreen(page: SettingsPage, onNavigate: (SettingsPage?) -> Unit, onRe
                 Box(Modifier.fillMaxSize().lumenHazeSource(), contentAlignment = Alignment.TopCenter) {
                     Column(
                         modifier = Modifier
-                            .widthIn(max = 720.dp)
+                            .widthIn(max = if (wide) 1040.dp else 720.dp)
                             .fillMaxWidth()
                             .verticalScroll(scroll)
                             .navigationBarsPadding()
                             .padding(start = 16.dp, end = 16.dp, top = topInset + 76.dp, bottom = 24.dp),
                     ) {
-                        when (page) {
+                        val section: @Composable (SettingsPage) -> Unit = { shown ->
+                        when (shown) {
                             SettingsPage.ROOT -> FolderList(onOpen = {
                                 haptics.tick()
                                 onNavigate(it)
@@ -121,6 +125,17 @@ fun SettingsScreen(page: SettingsPage, onNavigate: (SettingsPage?) -> Unit, onRe
                             SettingsPage.ABOUT -> AboutSection()
                             SettingsPage.ACCENT -> AccentPage()
                         }
+                        }
+                        if (wide) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                Column(Modifier.weight(0.4f)) { section(SettingsPage.ROOT) }
+                                Column(Modifier.weight(0.6f)) {
+                                    section(if (page == SettingsPage.ROOT) SettingsPage.APPEARANCE else page)
+                                }
+                            }
+                        } else {
+                            section(page)
+                        }
                     }
                 }
                 // Floating blurred header pill; the page scrolls underneath it.
@@ -128,7 +143,7 @@ fun SettingsScreen(page: SettingsPage, onNavigate: (SettingsPage?) -> Unit, onRe
                     modifier = Modifier
                         .statusBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 8.dp)
-                        .widthIn(max = 688.dp)
+                        .widthIn(max = if (wide) 1008.dp else 688.dp)
                         .fillMaxWidth()
                         .clip(CircleShape)
                         .lumenGlass()

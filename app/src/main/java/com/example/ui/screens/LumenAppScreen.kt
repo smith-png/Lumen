@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import androidx.compose.material3.windowsizeclass.WindowHeightSizeClass
+import com.example.ui.components.splitsColumns
+import com.example.ui.components.rememberFold
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.platform.LocalConfiguration
@@ -150,7 +153,10 @@ fun LumenAppScreen(
     val haptics = rememberLumenHaptics()
 
     val isTablet = windowSizeClass.widthSizeClass != WindowWidthSizeClass.Compact
-    val isExpandedTwoPane = windowSizeClass.widthSizeClass == WindowWidthSizeClass.Expanded
+    val fold = rememberFold()
+    // Never two panes on a short (phone landscape) window; a book-style hinge always gets two.
+    val isExpandedTwoPane = windowSizeClass.heightSizeClass != WindowHeightSizeClass.Compact &&
+        (windowSizeClass.widthSizeClass == WindowWidthSizeClass.Expanded || (isTablet && fold.splitsColumns))
 
     var showSortSheet by remember { mutableStateOf(false) }
     var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }

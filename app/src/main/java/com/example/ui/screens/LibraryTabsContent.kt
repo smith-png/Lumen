@@ -1,5 +1,12 @@
 package com.example.ui.screens
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import com.example.ui.components.splitsColumns
+import com.example.ui.components.rememberFold
 import com.example.ui.components.LocalBottomBarInset
 import com.example.ui.components.lumenGlass
 import com.example.ui.components.lumenHazeSource
@@ -284,18 +291,29 @@ fun FoldersTabContent(
             }
         }
 
-        Row(modifier = modifier.fillMaxSize()) {
+        val fold = rememberFold()
+        val density = LocalDensity.current
+        var rowX by remember { mutableFloatStateOf(0f) }
+        Row(modifier = modifier.fillMaxSize().onGloballyPositioned { rowX = it.positionInWindow().x }) {
+            // Split at the hinge when there is one, so nothing sits under it.
+            val hinge = fold?.takeIf { it.splitsColumns }
+            val leftPane = if (hinge != null) {
+                Modifier.width(with(density) { (hinge.bounds.left - rowX).coerceAtLeast(0f).toDp() })
+            } else {
+                Modifier.weight(0.42f)
+            }
             FoldersGrid(
                 folders = folders,
                 selectedFolderId = selectedFolder?.bucketId,
                 isTablet = true,
                 gridState = foldersGridState,
                 onFolderClick = { onSelectFolder(it.bucketId) },
-                modifier = Modifier
-                    .weight(0.42f)
-                    .fillMaxHeight(),
+                modifier = leftPane.fillMaxHeight(),
             )
 
+            if (hinge != null) {
+                Spacer(Modifier.width(with(density) { hinge.bounds.width().toDp() }))
+            }
             VerticalDivider(
                 color = MaterialTheme.colorScheme.outlineVariant,
                 thickness = 1.dp,

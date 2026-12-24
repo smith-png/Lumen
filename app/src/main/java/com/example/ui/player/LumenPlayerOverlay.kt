@@ -1,5 +1,7 @@
 package com.example.ui.player
 
+import com.example.ui.components.isTabletop
+import com.example.ui.components.rememberFold
 import android.content.res.Configuration
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.verticalScroll
@@ -827,6 +829,15 @@ fun LumenPlayerOverlay(
                                 }
                             },
                     ) {
+                        // Tabletop posture: picture above the hinge, controls in the lower half.
+                        val fold = rememberFold()
+                        val tabletopInset = if (fold != null && fold.isTabletop) {
+                            with(LocalDensity.current) {
+                                (stageSize.height - fold.bounds.top).coerceAtLeast(0).toDp()
+                            }
+                        } else {
+                            0.dp
+                        }
                         VideoStageWithAspect(
                             player = player,
                             video = currentMediaItem,
@@ -836,14 +847,14 @@ fun LumenPlayerOverlay(
                             zoom = zoom,
                             panX = panX,
                             panY = panY,
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize().padding(bottom = tabletopInset),
                         )
 
                         // Subtitles overlay (embedded + external .srt). The saved height applies,
                         // lifted above the controls while they are on screen.
                         val savedHeight = with(LocalDensity.current) {
                             (stageSize.height * PlayerPrefs.subtitlePosition / 100f).toDp()
-                        }
+                        } + tabletopInset
                         val subtitleBottom by animateDpAsState(
                             targetValue = if (controlsVisible && !isControlsLocked) {
                                 maxOf(savedHeight, 196.dp)
