@@ -66,6 +66,13 @@ class ExampleRobolectricTest {
             R.font.inter_regular,
             R.font.inter_medium,
             R.font.inter_semibold,
+            R.font.manrope_regular,
+            R.font.manrope_medium,
+            R.font.manrope_semibold,
+            R.font.manrope_bold,
+            R.font.dm_sans_medium,
+            R.font.dm_sans_semibold,
+            R.font.dm_sans_bold,
         )
         fontIds.forEach { fontId ->
             assertNotNull("Expected font resource $fontId to load", ResourcesCompat.getFont(context, fontId))

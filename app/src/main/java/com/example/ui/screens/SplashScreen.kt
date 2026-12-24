@@ -94,10 +94,10 @@ internal fun LumenSplashOverlay(animationsEnabled: Boolean, onPlayed: () -> Unit
             style = TextStyle(
                 color = LumenCream,
                 fontFamily = SyneFontFamily,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.ExtraBold,
                 // From dp, so the system font scale can't break the lockup.
-                fontSize = 44.dp.toSp(),
-                letterSpacing = 3.dp.toSp(),
+                fontSize = 34.dp.toSp(),
+                letterSpacing = 2.dp.toSp(),
             ),
             softWrap = false,
             maxLines = 1,

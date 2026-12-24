@@ -583,7 +583,8 @@ private fun VideoMediaCard(
         modifier = Modifier
             .fillMaxWidth()
             .lumenPressScale(interactionSource)
-            .clip(RoundedCornerShape(24.dp))
+            // Small bottom corners, so they don't cut into the file name and details.
+            .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 8.dp, bottomEnd = 8.dp))
             .combinedClickable(
                 onLongClick = { ItemActions.target = video },
                 interactionSource = interactionSource,
