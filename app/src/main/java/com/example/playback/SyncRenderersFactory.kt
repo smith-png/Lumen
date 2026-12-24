@@ -1,5 +1,7 @@
 package com.example.playback
 
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import com.example.data.PlayerPrefs
 import android.content.Context
 import android.os.Looper
 import androidx.annotation.OptIn
@@ -15,6 +17,25 @@ import androidx.media3.exoplayer.text.TextOutput
 /** The default renderers, with the manual delays from [SyncDelays] applied. */
 @OptIn(UnstableApi::class)
 class SyncRenderersFactory(context: Context) : DefaultRenderersFactory(context) {
+
+    init {
+        PlayerPrefs.load(context)
+        // FFmpeg covers AC3, E-AC3 and DTS; "Software" tries it before the device's decoders.
+        setExtensionRendererMode(
+            if (PlayerPrefs.decoder == "Software") EXTENSION_RENDERER_MODE_PREFER
+            else EXTENSION_RENDERER_MODE_ON,
+        )
+        setEnableDecoderFallback(true)
+        setMediaCodecSelector { mimeType, secure, tunneling ->
+            val codecs = MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType, secure, tunneling)
+            // Sorting keeps the other kind as a fallback.
+            when (PlayerPrefs.decoder) {
+                "Hardware" -> codecs.sortedBy { it.softwareOnly }
+                "Software" -> codecs.sortedByDescending { it.softwareOnly }
+                else -> codecs
+            }
+        }
+    }
 
     // Subtitles: the text renderer is told the time is earlier or later than it is.
     override fun buildTextRenderers(

@@ -110,6 +110,7 @@ dependencies {
   implementation(libs.haze)
   implementation(libs.androidx.window)
   implementation(libs.androidx.media3.exoplayer)
+  implementation(libs.media3.ffmpeg)
   implementation(libs.androidx.media3.session)
   implementation(libs.androidx.media3.ui.compose)
   // implementation(libs.converter.moshi)

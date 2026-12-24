@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.material3.FilterChip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -316,6 +317,23 @@ private fun SwitchRow(title: String, detail: String, checked: Boolean, onChange:
 
 @Composable
 private fun PlayerSection() {
+    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Text("Decoder", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Applies after you close and reopen Lumen",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Auto", "Hardware", "Software").forEach { option ->
+                FilterChip(
+                    selected = PlayerPrefs.decoder == option,
+                    onClick = { PlayerPrefs.updateDecoder(option) },
+                    label = { Text(option) },
+                )
+            }
+        }
+    }
     SwitchRow("Resume playback", "Continue where you stopped",
         PlayerPrefs.resumePlayback, PlayerPrefs::updateResumePlayback)
     SwitchRow("Auto-play next video", "Next name in the same folder",
@@ -364,7 +382,7 @@ private fun AboutSection() {
     Column(Modifier.padding(horizontal = 12.dp)) {
         Text("Lumen ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Icons by Phosphor (MIT licence)",
+            "Icons by Phosphor (MIT licence)\nAudio decoding by FFmpeg (LGPL), via io.put:media3-ffmpeg-decoder",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

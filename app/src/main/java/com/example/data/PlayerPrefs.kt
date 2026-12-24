@@ -49,6 +49,8 @@ object PlayerPrefs {
     var backgroundAudio by mutableStateOf(false)
         private set
 
+    var decoder by mutableStateOf("Auto")
+        private set
     var speed by mutableStateOf(1f)
         private set
     var aspect by mutableStateOf("")
@@ -73,6 +75,7 @@ object PlayerPrefs {
         pinchZoom = p.getBoolean("pinch_zoom", true)
         holdForSpeed = p.getBoolean("hold_speed", true)
         backgroundAudio = p.getBoolean("background_audio", false)
+        decoder = p.getString("decoder", "Auto") ?: "Auto"
         speed = p.getFloat("speed", 1f)
         aspect = p.getString("aspect", "") ?: ""
         landscapeLock = p.getBoolean("landscape_lock", false)
@@ -140,6 +143,11 @@ object PlayerPrefs {
     fun updateBackgroundAudio(value: Boolean) {
         backgroundAudio = value
         edit { putBoolean("background_audio", value) }
+    }
+
+    fun updateDecoder(value: String) {
+        decoder = value
+        edit { putString("decoder", value) }
     }
 
     fun updateSpeed(value: Float) {

@@ -1,5 +1,7 @@
 package com.example.playback
 
+import androidx.media3.common.Tracks
+import android.widget.Toast
 import android.os.Looper
 import android.os.Handler
 import android.app.PendingIntent
@@ -52,6 +54,22 @@ class LumenPlaybackService : MediaSessionService() {
                 override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                     if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
                         PlayerTools.sleepAtEnd = false
+                    }
+                }
+
+                // Say so instead of playing a black screen or silence.
+                override fun onTracksChanged(tracks: Tracks) {
+                    listOf(C.TRACK_TYPE_VIDEO to "video", C.TRACK_TYPE_AUDIO to "audio").forEach { (type, name) ->
+                        val groups = tracks.groups.filter { it.type == type }
+                        if (groups.isNotEmpty() && groups.none { it.isSupported }) {
+                            val format = groups.first().getTrackFormat(0).sampleMimeType
+                                ?.substringAfter('/')?.uppercase() ?: "unknown"
+                            Toast.makeText(
+                                this@LumenPlaybackService,
+                                "This device can't play the $name format: $format",
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        }
                     }
                 }
 
