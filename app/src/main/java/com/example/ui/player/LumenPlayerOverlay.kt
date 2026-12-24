@@ -377,6 +377,13 @@ fun LumenPlayerOverlay(
         }
     }
 
+    // Keep the screen awake while a video is playing; pause or leave and it can sleep again.
+    val keepAwake = isPlaying && currentMediaItem is VideoItem
+    DisposableEffect(view, keepAwake) {
+        view.keepScreenOn = keepAwake
+        onDispose { view.keepScreenOn = false }
+    }
+
     // Immersive video: system bars stay hidden; a swipe from the edge shows them briefly.
     DisposableEffect(view, activity, currentMediaItem, errorInfo, activeSheet) {
         val window = activity?.window
