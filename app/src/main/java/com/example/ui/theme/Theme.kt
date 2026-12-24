@@ -87,8 +87,12 @@ fun LumenTheme(
     content: @Composable () -> Unit,
 ) {
     val accent = AccentStore.current
-    val amoled = AccentStore.amoled
-    val dark = darkTheme || amoled
+    val dark = when (AccentStore.themeMode) {
+        "Light" -> false
+        "Dark" -> true
+        else -> darkTheme || AccentStore.amoled
+    }
+    val amoled = AccentStore.amoled && dark
     val base = when {
         amoled -> LumenDarkColorScheme.copy(
             background = Color.Black,

@@ -232,7 +232,7 @@ fun DoubleTapSeekFeedback(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = if (direction == DoubleTapSeekDirection.BACKWARD) "-10s" else "+10s",
+                    text = if (direction == DoubleTapSeekDirection.BACKWARD) "-${com.example.data.PlayerPrefs.seekStep}s" else "+${com.example.data.PlayerPrefs.seekStep}s",
                     style = MaterialTheme.typography.labelLarge,
                     color = com.example.ui.theme.LumenCream,
                 )

@@ -1,5 +1,6 @@
 package com.example.ui.player
 
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,8 +55,9 @@ fun SubtitleOverlayBox(
                 color = Color(PlayerPrefs.subtitleColor.argb),
                 fontSize = (16f * scale).sp,
                 lineHeight = (22f * scale).sp,
+                fontWeight = if (PlayerPrefs.captionBold) FontWeight.Bold else FontWeight.Normal,
                 // Without a box, a shadow keeps the text readable over bright scenes.
-                shadow = if (background == SubtitleBackground.NONE) {
+                shadow = if (background == SubtitleBackground.NONE || PlayerPrefs.captionShadow) {
                     Shadow(color = Color.Black, blurRadius = 8f)
                 } else {
                     null

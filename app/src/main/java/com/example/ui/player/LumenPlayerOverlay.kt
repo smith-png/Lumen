@@ -683,7 +683,7 @@ fun LumenPlayerOverlay(
                                             errorInfo == null && player?.isPlaying == true
                                         ) {
                                             isHoldingSpeed = true
-                                            player.setPlaybackSpeed(2f)
+                                            player.setPlaybackSpeed(PlayerPrefs.holdSpeed)
                                             haptics.click()
                                         }
                                     },
@@ -703,10 +703,10 @@ fun LumenPlayerOverlay(
                                         }
                                         val isLeft = offset.x < stageSize.width / 2f
                                         val targetPos = if (isLeft) {
-                                            (player.currentPosition - 10_000L).coerceAtLeast(0L)
+                                            (player.currentPosition - (PlayerPrefs.seekStep * 1000L)).coerceAtLeast(0L)
                                         } else {
                                             val limit = durationMs.takeIf { it > 0L } ?: Long.MAX_VALUE
-                                            (player.currentPosition + 10_000L).coerceAtMost(limit)
+                                            (player.currentPosition + (PlayerPrefs.seekStep * 1000L)).coerceAtMost(limit)
                                         }
                                         player.seekTo(targetPos)
                                         positionMs = targetPos
@@ -902,7 +902,7 @@ fun LumenPlayerOverlay(
                             MediaStoreScanner.formatDuration(target) + "  (" + sign +
                                 MediaStoreScanner.formatDuration(kotlin.math.abs(change)) + ")"
                         } ?: when {
-                            isHoldingSpeed -> "2× speed"
+                            isHoldingSpeed -> "${PlayerPrefs.holdSpeed}× speed"
                             zoom > 1f -> "Zoom ${(zoom * 100).roundToInt()}%"
                             else -> null
                         }
@@ -1095,13 +1095,13 @@ fun LumenPlayerOverlay(
                                         val activePlayer = player ?: return@PlayerControlsFooter
                                         haptics.tick()
                                         interactionTick++
-                                        activePlayer.seekTo((activePlayer.currentPosition - 10_000L).coerceAtLeast(0L))
+                                        activePlayer.seekTo((activePlayer.currentPosition - (PlayerPrefs.seekStep * 1000L)).coerceAtLeast(0L))
                                     },
                                     onForward10 = {
                                         val activePlayer = player ?: return@PlayerControlsFooter
                                         haptics.tick()
                                         interactionTick++
-                                        activePlayer.seekTo(activePlayer.currentPosition + 10_000L)
+                                        activePlayer.seekTo(activePlayer.currentPosition + (PlayerPrefs.seekStep * 1000L))
                                     },
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
@@ -1297,12 +1297,12 @@ fun LumenPlayerOverlay(
                             onReplay10 = {
                                 val activePlayer = player ?: return@PlayerControlsFooter
                                 haptics.tick()
-                                activePlayer.seekTo((activePlayer.currentPosition - 10_000L).coerceAtLeast(0L))
+                                activePlayer.seekTo((activePlayer.currentPosition - (PlayerPrefs.seekStep * 1000L)).coerceAtLeast(0L))
                             },
                             onForward10 = {
                                 val activePlayer = player ?: return@PlayerControlsFooter
                                 haptics.tick()
-                                activePlayer.seekTo(activePlayer.currentPosition + 10_000L)
+                                activePlayer.seekTo(activePlayer.currentPosition + (PlayerPrefs.seekStep * 1000L))
                             },
                             modifier = Modifier.widthIn(max = 640.dp),
                         )

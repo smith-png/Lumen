@@ -49,6 +49,13 @@ class LumenPlaybackService : MediaSessionService() {
             object : Player.Listener {
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                     SyncDelays.load(this@LumenPlaybackService, mediaItem?.mediaId)
+                    val lang = PlayerPrefs.captionLanguage
+                    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !PlayerPrefs.captionsOn)
+                        .setPreferredTextLanguage(
+                            when (lang) { "English" -> "en"; "Hindi" -> "hi"; "Marathi" -> "mr"; else -> null },
+                        )
+                        .build()
                 }
 
                 override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {

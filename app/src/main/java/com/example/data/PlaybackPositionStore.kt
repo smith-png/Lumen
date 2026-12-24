@@ -48,6 +48,10 @@ class PlaybackPositionStore(private val context: Context) {
         }
     }
 
+    suspend fun clearAll() {
+        runCatching { context.lumenPlaybackDataStore.edit { it.clear() } }
+    }
+
     suspend fun clearPosition(mediaId: Long) {
         val key = longPreferencesKey("pos_$mediaId")
         runCatching {

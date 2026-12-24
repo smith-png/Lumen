@@ -49,6 +49,18 @@ object PlayerPrefs {
     var backgroundAudio by mutableStateOf(false)
         private set
 
+    var captionsOn by mutableStateOf(true)
+        private set
+    var captionBold by mutableStateOf(false)
+        private set
+    var captionShadow by mutableStateOf(false)
+        private set
+    var captionLanguage by mutableStateOf("Auto")
+        private set
+    var seekStep by mutableStateOf(10)
+        private set
+    var holdSpeed by mutableStateOf(2f)
+        private set
     var decoder by mutableStateOf("Auto")
         private set
     var speed by mutableStateOf(1f)
@@ -75,6 +87,12 @@ object PlayerPrefs {
         pinchZoom = p.getBoolean("pinch_zoom", true)
         holdForSpeed = p.getBoolean("hold_speed", true)
         backgroundAudio = p.getBoolean("background_audio", false)
+        captionsOn = p.getBoolean("cap_on", true)
+        captionBold = p.getBoolean("cap_bold", false)
+        captionShadow = p.getBoolean("cap_shadow", false)
+        captionLanguage = p.getString("cap_lang", "Auto") ?: "Auto"
+        seekStep = p.getInt("seek_step", 10)
+        holdSpeed = p.getFloat("hold_rate", 2f)
         decoder = p.getString("decoder", "Auto") ?: "Auto"
         speed = p.getFloat("speed", 1f)
         aspect = p.getString("aspect", "") ?: ""
@@ -143,6 +161,18 @@ object PlayerPrefs {
     fun updateBackgroundAudio(value: Boolean) {
         backgroundAudio = value
         edit { putBoolean("background_audio", value) }
+    }
+
+    fun updateCaptionsOn(v: Boolean) { captionsOn = v; edit { putBoolean("cap_on", v) } }
+    fun updateCaptionBold(v: Boolean) { captionBold = v; edit { putBoolean("cap_bold", v) } }
+    fun updateCaptionShadow(v: Boolean) { captionShadow = v; edit { putBoolean("cap_shadow", v) } }
+    fun updateCaptionLanguage(v: String) { captionLanguage = v; edit { putString("cap_lang", v) } }
+    fun updateSeekStep(v: Int) { seekStep = v; edit { putInt("seek_step", v) } }
+    fun updateHoldRate(v: Float) { holdSpeed = v; edit { putFloat("hold_rate", v) } }
+
+    fun resetAll(context: Context) {
+        prefs?.edit()?.clear()?.apply()
+        load(context)
     }
 
     fun updateDecoder(value: String) {

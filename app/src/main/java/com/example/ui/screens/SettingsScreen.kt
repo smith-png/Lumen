@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import com.example.data.PlaybackPositionStore
 import com.example.ui.player.AudioEffectsControls
 import androidx.compose.material3.FilterChip
 import androidx.compose.ui.platform.LocalConfiguration
@@ -71,7 +74,7 @@ enum class SettingsPage(val title: String, val summary: String = "") {
     ROOT("Settings"),
     APPEARANCE("Appearance", "Accent colour, AMOLED black"),
     PLAYER("Player", "Playback and gestures"),
-    SUBTITLES("Subtitles", "Subtitle style"),
+    SUBTITLES("Captions", "Language and style"),
     AUDIO("Audio", "Background audio, saved delays"),
     LIBRARY("Library", "Rescan"),
     ABOUT("About", "Version and licences"),
@@ -121,7 +124,7 @@ fun SettingsScreen(page: SettingsPage, onNavigate: (SettingsPage?) -> Unit, onRe
                                 onNavigate(SettingsPage.ACCENT)
                             })
                             SettingsPage.PLAYER -> PlayerSection()
-                            SettingsPage.SUBTITLES -> SubtitleStyleControls(Modifier.padding(horizontal = 12.dp))
+                            SettingsPage.SUBTITLES -> CaptionSection()
                             SettingsPage.AUDIO -> AudioSection()
                             SettingsPage.LIBRARY -> LibrarySection(onRescan)
                             SettingsPage.ABOUT -> AboutSection()
@@ -231,6 +234,10 @@ private fun FolderPill(folder: SettingsPage, modifier: Modifier, onClick: () -> 
 
 @Composable
 private fun AppearanceSection(onOpenAccent: () -> Unit) {
+    val context = LocalContext.current
+    ChoiceRow("Theme", listOf("System", "Light", "Dark"), AccentStore.themeMode) {
+        AccentStore.setTheme(context, it)
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -335,6 +342,8 @@ private fun PlayerSection() {
             }
         }
     }
+    ChoiceRow("Double-tap skip (seconds)", listOf(5, 10, 15, 30), PlayerPrefs.seekStep, PlayerPrefs::updateSeekStep)
+    ChoiceRow("Hold speed", listOf(1.5f, 2f, 3f), PlayerPrefs.holdSpeed, PlayerPrefs::updateHoldRate)
     SwitchRow("Resume playback", "Continue where you stopped",
         PlayerPrefs.resumePlayback, PlayerPrefs::updateResumePlayback)
     SwitchRow("Auto-play next video", "Next name in the same folder",
@@ -347,7 +356,7 @@ private fun PlayerSection() {
         PlayerPrefs.swipeSeek, PlayerPrefs::updateSwipeSeek)
     SwitchRow("Pinch to zoom", "Two fingers; up to 400%",
         PlayerPrefs.pinchZoom, PlayerPrefs::updatePinchZoom)
-    SwitchRow("Hold for 2× speed", "While your finger stays down",
+    SwitchRow("Hold to speed up", "While your finger stays down",
         PlayerPrefs.holdForSpeed, PlayerPrefs::updateHoldForSpeed)
 }
 
@@ -370,6 +379,30 @@ private fun AudioSection() {
 
 @Composable
 private fun LibrarySection(onRescan: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var confirm by remember { mutableStateOf<String?>(null) }
+    var done by remember { mutableStateOf("") }
+    // Both actions need a second tap.
+    TextButton(onClick = {
+        if (confirm == "history") {
+            scope.launch { PlaybackPositionStore(context.applicationContext).clearAll() }
+            confirm = null
+            done = "Watch history cleared"
+        } else {
+            confirm = "history"
+        }
+    }) { Text(if (confirm == "history") "Tap again to clear history" else "Clear watch history") }
+    TextButton(onClick = {
+        if (confirm == "reset") {
+            PlayerPrefs.resetAll(context)
+            confirm = null
+            done = "Player and caption settings reset"
+        } else {
+            confirm = "reset"
+        }
+    }) { Text(if (confirm == "reset") "Tap again to reset" else "Reset player and caption settings") }
+    if (done.isNotEmpty()) Text(done, style = MaterialTheme.typography.labelMedium)
     var rescanStarted by remember { mutableStateOf(false) }
 
     TextButton(onClick = {
@@ -438,4 +471,32 @@ private fun AccentPage() {
             modifier = Modifier.align(Alignment.CenterHorizontally),
         )
     }
+}
+
+@Composable
+private fun <T> ChoiceRow(title: String, options: List<T>, selected: T, onSelect: (T) -> Unit) {
+    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            options.forEach { option ->
+                FilterChip(
+                    selected = selected == option,
+                    onClick = { onSelect(option) },
+                    label = { Text(option.toString()) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CaptionSection() {
+    SwitchRow("Show captions", "Turn on when a video has them",
+        PlayerPrefs.captionsOn, PlayerPrefs::updateCaptionsOn)
+    ChoiceRow("Preferred language", listOf("Auto", "English", "Hindi", "Marathi"),
+        PlayerPrefs.captionLanguage, PlayerPrefs::updateCaptionLanguage)
+    SwitchRow("Bold text", "Heavier letters", PlayerPrefs.captionBold, PlayerPrefs::updateCaptionBold)
+    SwitchRow("Text shadow", "Adds contrast over bright scenes",
+        PlayerPrefs.captionShadow, PlayerPrefs::updateCaptionShadow)
+    SubtitleStyleControls(Modifier.padding(horizontal = 12.dp))
 }

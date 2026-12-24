@@ -1,5 +1,6 @@
 package com.example
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import com.example.playback.PlayerTools
 import android.graphics.Color
 import android.os.Bundle
@@ -26,11 +27,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             val windowSizeClass = calculateWindowSizeClass(this)
             val amoled = AccentStore.amoled
-            LaunchedEffect(amoled) {
-                val style = if (amoled) {
+            val mode = AccentStore.themeMode
+            val system = isSystemInDarkTheme()
+            LaunchedEffect(amoled, mode, system) {
+                val dark = mode == "Dark" || (mode == "System" && (system || amoled))
+                val style = if (dark) {
                     SystemBarStyle.dark(Color.TRANSPARENT)
                 } else {
-                    SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
+                    SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
                 }
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
