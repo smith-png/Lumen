@@ -426,8 +426,34 @@ private fun LibrarySection(onRescan: () -> Unit) {
 
 @Composable
 private fun AboutSection() {
+    val links = androidx.compose.ui.platform.LocalUriHandler.current
     SettingsCard {
         Text("Lumen ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "A clean video and music player for the files on your device.",
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        Text(
+            "• Plays videos and music, with background audio\n" +
+                "• Gestures for seeking, volume and brightness\n" +
+                "• Subtitles, playlists and a sleep timer\n" +
+                "• AMOLED black and accent colours",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+    }
+    SettingsCard(onClick = { runCatching { links.openUri("https://github.com/smith-png") } }) {
+        Text("Made by smith-png", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "github.com/smith-png",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
+    SettingsCard {
+        Text("Licences", style = MaterialTheme.typography.titleMedium)
         Text(
             "Icons by Phosphor (MIT licence)\nAudio decoding by FFmpeg (LGPL), via io.put:media3-ffmpeg-decoder",
             style = MaterialTheme.typography.labelMedium,
