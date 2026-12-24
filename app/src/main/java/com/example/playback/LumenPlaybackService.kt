@@ -7,6 +7,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.BackgroundExecutor
 import androidx.media3.common.util.UnstableApi
@@ -15,6 +16,7 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.example.MainActivity
+import com.example.data.PlayerPrefs
 import java.util.concurrent.Executor
 
 @OptIn(UnstableApi::class)
@@ -43,6 +45,14 @@ class LumenPlaybackService : MediaSessionService() {
             object : Player.Listener {
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                     SyncDelays.load(this@LumenPlaybackService, mediaItem?.mediaId)
+                }
+
+                override fun onEvents(player: Player, events: Player.Events) {
+                    val isVideo = player.currentMediaItem?.mediaMetadata?.mediaType ==
+                        MediaMetadata.MEDIA_TYPE_VIDEO
+                    val stopAtEnd = isVideo && !PlayerPrefs.autoPlayNext
+                    val exo = player as? ExoPlayer ?: return
+                    if (exo.pauseAtEndOfMediaItems != stopAtEnd) exo.pauseAtEndOfMediaItems = stopAtEnd
                 }
             },
         )

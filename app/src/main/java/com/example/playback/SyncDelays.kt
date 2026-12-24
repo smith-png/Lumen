@@ -28,6 +28,13 @@ object SyncDelays {
         audioUs = read(context, "a_", id) * 1_000L
     }
 
+    /** Forgets every saved delay. */
+    fun clearAll(context: Context) {
+        subtitleUs = 0L
+        audioUs = 0L
+        prefs(context).edit().clear().apply()
+    }
+
     fun setSubtitleMs(context: Context, ms: Long) {
         val value = ms.coerceIn(-MAX_SUBTITLE_MS, MAX_SUBTITLE_MS)
         subtitleUs = value * 1_000L

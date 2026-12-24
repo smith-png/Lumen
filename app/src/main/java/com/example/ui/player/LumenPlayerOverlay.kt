@@ -13,6 +13,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -20,6 +21,11 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
@@ -35,6 +41,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -75,6 +83,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -91,6 +100,7 @@ import androidx.media3.common.MediaItem as ExoMediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
@@ -99,6 +109,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.ContentFrame
 import com.example.R
 import com.example.data.MediaStoreScanner
+import com.example.data.PlayerPrefs
 import com.example.model.AudioItem
 import com.example.model.MediaItem
 import com.example.model.VideoItem
@@ -183,12 +194,16 @@ fun LumenPlayerOverlay(
     var lockedHintTick by remember { mutableIntStateOf(0) }
     var showLockedHint by remember { mutableStateOf(false) }
     var interactionTick by remember { mutableIntStateOf(0) }
-    var aspectMode by remember { mutableStateOf(VideoAspectMode.FIT) }
+    var aspectMode by remember {
+        mutableStateOf(
+            VideoAspectMode.entries.firstOrNull { it.name == PlayerPrefs.aspect } ?: VideoAspectMode.FIT,
+        )
+    }
     var playbackSpeed by remember(player) {
         mutableFloatStateOf(player?.playbackParameters?.speed ?: 1.0f)
     }
     var activeSheet by remember { mutableStateOf(ActivePlayerSheet.NONE) }
-    var isLandscapeLocked by remember { mutableStateOf(false) }
+    var isLandscapeLocked by remember { mutableStateOf(PlayerPrefs.landscapeLock) }
 
     var currentTracks by remember(player) { mutableStateOf(player?.currentTracks ?: Tracks.EMPTY) }
     var subtitlesDisabled by remember(player) {
@@ -229,7 +244,20 @@ fun LumenPlayerOverlay(
     var doubleTapDirection by remember { mutableStateOf(DoubleTapSeekDirection.NONE) }
     var doubleTapNonce by remember { mutableIntStateOf(0) }
 
+    var seekPreviewMs by remember { mutableStateOf<Long?>(null) }
+    var seekStartMs by remember { mutableLongStateOf(0L) }
+    var isHoldingSpeed by remember { mutableStateOf(false) }
+
     val currentMediaItem = session.queue.getOrElse(activeIndex) { session.currentItem }
+    var zoom by remember(currentMediaItem.id) { mutableFloatStateOf(1f) }
+    var panX by remember(currentMediaItem.id) { mutableFloatStateOf(0f) }
+    var panY by remember(currentMediaItem.id) { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(currentMediaItem is VideoItem) {
+        if (currentMediaItem is VideoItem && PlayerPrefs.landscapeLock) {
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
+    }
 
     val handleClose: () -> Unit = {
         val currentId = currentMediaItem.id
@@ -370,6 +398,10 @@ fun LumenPlayerOverlay(
                 }
             }
 
+            override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+                if (!isHoldingSpeed) playbackSpeed = playbackParameters.speed
+            }
+
             override fun onRenderedFirstFrame() {
                 hasRenderedFirstFrame = true
             }
@@ -403,7 +435,7 @@ fun LumenPlayerOverlay(
 
                     if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
                         coroutineScope.launch {
-                            val saved = onLoadSavedPosition(newItem.id)
+                            val saved = if (PlayerPrefs.resumePlayback) onLoadSavedPosition(newItem.id) else 0L
                             if (saved > 3_000L && (newItem.durationMs <= 0L || saved < newItem.durationMs - 3_000L)) {
                                 player.seekTo(saved)
                                 positionMs = saved
@@ -607,6 +639,25 @@ fun LumenPlayerOverlay(
                             .onSizeChanged { stageSize = it }
                             .pointerInput(isControlsLocked, errorInfo, player) {
                                 detectTapGestures(
+                                    onPress = {
+                                        try {
+                                            tryAwaitRelease()
+                                        } finally {
+                                            if (isHoldingSpeed) {
+                                                player?.setPlaybackSpeed(playbackSpeed)
+                                                isHoldingSpeed = false
+                                            }
+                                        }
+                                    },
+                                    onLongPress = {
+                                        if (PlayerPrefs.holdForSpeed && !isControlsLocked &&
+                                            errorInfo == null && player?.isPlaying == true
+                                        ) {
+                                            isHoldingSpeed = true
+                                            player.setPlaybackSpeed(2f)
+                                            haptics.click()
+                                        }
+                                    },
                                     onTap = {
                                         if (errorInfo != null) return@detectTapGestures
                                         if (isControlsLocked) {
@@ -644,7 +695,11 @@ fun LumenPlayerOverlay(
                             .pointerInput(isControlsLocked, errorInfo, stageSize) {
                                 detectVerticalDragGestures(
                                     onDragStart = { startOffset ->
-                                        if (isControlsLocked || errorInfo != null) return@detectVerticalDragGestures
+                                        if (isControlsLocked || errorInfo != null || isHoldingSpeed ||
+                                            !PlayerPrefs.swipeBrightnessVolume
+                                        ) {
+                                            return@detectVerticalDragGestures
+                                        }
                                         val isBrightnessSide = startOffset.x < stageSize.width / 2f
                                         activeGestureKind = if (isBrightnessSide) {
                                             gestureFraction = systemController.readCurrentBrightnessFraction()
@@ -710,6 +765,62 @@ fun LumenPlayerOverlay(
                                         gestureReleaseNonce++
                                     },
                                 )
+                            }
+                            .pointerInput(isControlsLocked, errorInfo, player, session.sessionId) {
+                                var dragPx = 0f
+                                detectHorizontalDragGestures(
+                                    onDragStart = {
+                                        dragPx = 0f
+                                        if (!isControlsLocked && errorInfo == null && !isHoldingSpeed &&
+                                            PlayerPrefs.swipeSeek && player != null
+                                        ) {
+                                            seekStartMs = player.currentPosition.coerceAtLeast(0L)
+                                            seekPreviewMs = seekStartMs
+                                        }
+                                    },
+                                    onHorizontalDrag = { change, amount ->
+                                        if (seekPreviewMs != null) {
+                                            change.consume()
+                                            dragPx += amount
+                                            seekPreviewMs = swipeSeekTarget(
+                                                seekStartMs, dragPx, size.width, durationMs,
+                                            )
+                                        }
+                                    },
+                                    onDragEnd = {
+                                        seekPreviewMs?.let {
+                                            player?.seekTo(it)
+                                            positionMs = it
+                                        }
+                                        seekPreviewMs = null
+                                    },
+                                    onDragCancel = { seekPreviewMs = null },
+                                )
+                            }
+                            // Two fingers. Last in the chain, so it sees events first and the
+                            // one-finger gestures above stand down.
+                            .pointerInput(isControlsLocked, errorInfo, currentMediaItem.id) {
+                                awaitEachGesture {
+                                    awaitFirstDown(requireUnconsumed = false)
+                                    do {
+                                        val event = awaitPointerEvent()
+                                        val fingers = event.changes.count { it.pressed }
+                                        if (fingers >= 2 && PlayerPrefs.pinchZoom &&
+                                            !isControlsLocked && errorInfo == null
+                                        ) {
+                                            zoom = nextZoom(zoom, event.calculateZoom())
+                                            val pan = event.calculatePan()
+                                            panX = clampPan(panX + pan.x, size.width, zoom)
+                                            panY = clampPan(panY + pan.y, size.height, zoom)
+                                            event.changes.forEach { it.consume() }
+                                        }
+                                    } while (event.changes.any { it.pressed })
+                                    if (zoom < 1.05f) {
+                                        zoom = 1f
+                                        panX = 0f
+                                        panY = 0f
+                                    }
+                                }
                             },
                     ) {
                         VideoStageWithAspect(
@@ -718,21 +829,60 @@ fun LumenPlayerOverlay(
                             aspectMode = aspectMode,
                             hasRenderedFirstFrame = hasRenderedFirstFrame,
                             sharedKey = sharedKey,
+                            zoom = zoom,
+                            panX = panX,
+                            panY = panY,
                             modifier = Modifier.fillMaxSize(),
                         )
 
-                        // Subtitles overlay (embedded + external .srt)
+                        // Subtitles overlay (embedded + external .srt). The saved height applies,
+                        // lifted above the controls while they are on screen.
+                        val savedHeight = with(LocalDensity.current) {
+                            (stageSize.height * PlayerPrefs.subtitlePosition / 100f).toDp()
+                        }
+                        val subtitleBottom by animateDpAsState(
+                            targetValue = if (controlsVisible && !isControlsLocked) {
+                                maxOf(savedHeight, 196.dp)
+                            } else {
+                                savedHeight
+                            },
+                            label = "subtitle_bottom",
+                        )
                         if (activeCues.isNotEmpty() && !subtitlesDisabled) {
                             SubtitleOverlayBox(
                                 cues = activeCues,
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
-                                    .padding(
-                                        start = 24.dp,
-                                        end = 24.dp,
-                                        bottom = if (controlsVisible && !isControlsLocked) 196.dp else 44.dp,
-                                    ),
+                                    .padding(start = 24.dp, end = 24.dp, bottom = subtitleBottom),
                             )
+                        }
+
+                        // Swipe-to-seek, hold-for-speed and zoom feedback
+                        val gestureLabel = seekPreviewMs?.let { target ->
+                            val change = target - seekStartMs
+                            val sign = if (change < 0L) "−" else "+"
+                            MediaStoreScanner.formatDuration(target) + "  (" + sign +
+                                MediaStoreScanner.formatDuration(kotlin.math.abs(change)) + ")"
+                        } ?: when {
+                            isHoldingSpeed -> "2× speed"
+                            zoom > 1f -> "Zoom ${(zoom * 100).roundToInt()}%"
+                            else -> null
+                        }
+                        if (gestureLabel != null) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = LumenCharcoal.copy(alpha = 0.86f),
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .padding(top = 116.dp),
+                            ) {
+                                Text(
+                                    text = gestureLabel,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = LumenCream,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                )
+                            }
                         }
 
                         // Gesture HUD capsules (Brightness on left, Volume on right)
@@ -830,16 +980,21 @@ fun LumenPlayerOverlay(
                                         haptics.tick()
                                         interactionTick++
                                         isLandscapeLocked = !isLandscapeLocked
+                                        PlayerPrefs.updateLandscapeLock(isLandscapeLocked)
                                         activity?.requestedOrientation = if (isLandscapeLocked) {
                                             ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                                         } else {
-                                            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                                            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                                         }
                                     },
                                     onCycleAspect = {
                                         haptics.tick()
                                         interactionTick++
                                         aspectMode = aspectMode.next()
+                                        PlayerPrefs.updateAspect(aspectMode.name)
+                                        zoom = 1f
+                                        panX = 0f
+                                        panY = 0f
                                         statusBannerText = context.getString(aspectMode.labelRes)
                                     },
                                     onOpenSpeed = {
@@ -1235,6 +1390,7 @@ fun LumenPlayerOverlay(
                 onSelectSpeed = { newSpeed ->
                     playbackSpeed = newSpeed
                     player?.setPlaybackSpeed(newSpeed)
+                    if (currentMediaItem is VideoItem) PlayerPrefs.updateSpeed(newSpeed)
                     interactionTick++
                 },
                 onDismiss = { activeSheet = ActivePlayerSheet.NONE },
@@ -1312,6 +1468,9 @@ private fun VideoStageWithAspect(
     aspectMode: VideoAspectMode,
     hasRenderedFirstFrame: Boolean,
     sharedKey: MediaSharedElementKey,
+    zoom: Float,
+    panX: Float,
+    panY: Float,
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(
@@ -1348,8 +1507,29 @@ private fun VideoStageWithAspect(
             -> ContentScale.FillBounds
         }
 
+        // Zoom makes the video itself larger; scaling a layer does not work reliably
+        // with a video surface.
+        val zoomedModifier = if (zoom > 1f) {
+            val baseWidth = if (targetRatio == null) {
+                maxWidth
+            } else {
+                minOf(maxWidth, maxHeight * targetRatio)
+            }
+            val baseHeight = if (targetRatio == null) {
+                maxHeight
+            } else {
+                minOf(maxHeight, maxWidth / targetRatio)
+            }
+            val density = LocalDensity.current
+            Modifier
+                .offset(x = with(density) { panX.toDp() }, y = with(density) { panY.toDp() })
+                .requiredSize(baseWidth * zoom, baseHeight * zoom)
+        } else {
+            frameModifier
+        }
+
         Box(
-            modifier = frameModifier.lumenSharedThumbnailBounds(sharedKey),
+            modifier = zoomedModifier.lumenSharedThumbnailBounds(sharedKey),
             contentAlignment = Alignment.Center,
         ) {
             if (player != null) {
@@ -1371,27 +1551,6 @@ private fun VideoStageWithAspect(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun SubtitleOverlayBox(
-    cues: List<String>,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        modifier = modifier.widthIn(max = 640.dp),
-        shape = RoundedCornerShape(8.dp),
-        color = LumenCharcoal.copy(alpha = 0.84f),
-    ) {
-        Text(
-            text = cues.joinToString("\n"),
-            style = MaterialTheme.typography.bodyLarge.copy(
-                color = LumenCream,
-            ),
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-        )
     }
 }
 
@@ -1809,6 +1968,7 @@ fun buildExoMediaItem(
         }
         is VideoItem -> {
             metadataBuilder.setSubtitle(item.bucketName)
+            metadataBuilder.setMediaType(MediaMetadata.MEDIA_TYPE_VIDEO)
         }
     }
 

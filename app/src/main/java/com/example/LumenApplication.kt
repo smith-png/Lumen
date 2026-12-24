@@ -7,6 +7,7 @@ import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import com.example.data.MediaThumbnailFetcher
 import com.example.data.MediaThumbnailKeyer
+import com.example.data.PlayerPrefs
 import com.example.ui.theme.AccentStore
 
 class LumenApplication : Application(), ImageLoaderFactory {
@@ -14,6 +15,7 @@ class LumenApplication : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         AccentStore.load(this)
+        PlayerPrefs.load(this)
     }
 
     private var cachedDiskCache: DiskCache? = null

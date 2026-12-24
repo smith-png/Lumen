@@ -532,6 +532,11 @@ fun SubtitleSelectorSheet(
                     )
                 }
             }
+
+            Spacer(modifier = Modifier.height(18.dp))
+            Text("Appearance", style = MaterialTheme.typography.titleMedium)
+            Spacer(modifier = Modifier.height(8.dp))
+            SubtitleStyleControls()
         }
     }
 }

@@ -33,7 +33,7 @@ object AccentStore {
     private const val PREFS = "lumen_appearance"
     private const val KEY = "accent"
 
-    var current by mutableStateOf(AccentColor.ORANGE)
+    var current by mutableStateOf(AccentColor.TEAL)
         private set
 
     /** Pure black dark theme. */
@@ -50,7 +50,7 @@ object AccentStore {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         amoled = prefs.getBoolean("amoled", false)
         val saved = prefs.getString(KEY, null)
-        current = AccentColor.entries.firstOrNull { it.name == saved } ?: AccentColor.ORANGE
+        current = AccentColor.entries.firstOrNull { it.name == saved } ?: AccentColor.TEAL
     }
 
     fun select(context: Context, accent: AccentColor) {
@@ -75,7 +75,7 @@ object AccentStore {
             }
             val state = pm.getComponentEnabledSetting(component)
             val alreadyDefault = state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT &&
-                (accent == AccentColor.ORANGE) == (accent == current)
+                (accent == AccentColor.TEAL) == (accent == current)
             if (state != wanted && !alreadyDefault) {
                 pm.setComponentEnabledSetting(component, wanted, PackageManager.DONT_KILL_APP)
             }

@@ -91,6 +91,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.example.R
+import com.example.data.PlayerPrefs
 import com.example.model.AudioItem
 import com.example.model.LibraryTab
 import com.example.model.PermissionStatus
@@ -220,6 +221,8 @@ fun LumenAppScreen(
                 0L
             }
             controller.setMediaItems(mediaItems, session.currentIndex, startPos)
+            val useSavedSpeed = PlayerPrefs.rememberSpeed && session.currentItem is VideoItem
+            controller.setPlaybackSpeed(if (useSavedSpeed) PlayerPrefs.speed else 1f)
             controller.prepare()
             controller.playWhenReady = true
         }
@@ -457,7 +460,11 @@ fun LumenAppScreen(
 
         val page = settingsPage
         if (page != null && fullScreenSession == null) {
-            SettingsScreen(page = page, onNavigate = { settingsPage = it })
+            SettingsScreen(
+                page = page,
+                onNavigate = { settingsPage = it },
+                onRescan = { viewModel.rescanLibrary() },
+            )
         }
 
         AnimatedVisibility(

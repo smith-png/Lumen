@@ -12,6 +12,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.MediaAccessCapability
 import com.example.data.MediaStoreScanner
 import com.example.data.PlaybackPositionStore
+import com.example.data.PlayerPrefs
+import com.example.data.compareNatural
 import com.example.model.AudioItem
 import com.example.model.LibraryTab
 import com.example.model.MediaFolder
@@ -378,10 +380,19 @@ class LumenViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun playMedia(item: MediaItem, queue: List<MediaItem>, sharedSource: String) {
-        val index = queue.indexOfFirst { it.id == item.id && it::class == item::class }.coerceAtLeast(0)
-        val safeQueue = if (queue.isEmpty()) listOf(item) else queue
+        // Videos play on in name order within their own folder, so "next" is the next
+        // episode however the list on screen is sorted.
+        val ordered = if (item is VideoItem) {
+            queue.filter { it is VideoItem && it.bucketId == item.bucketId }
+                .sortedWith { a, b -> compareNatural(a.title, b.title) }
+        } else {
+            queue
+        }
+        val found = ordered.indexOfFirst { it.id == item.id && it::class == item::class }
+        val safeQueue = if (found < 0) listOf(item) else ordered
+        val index = found.coerceAtLeast(0)
         viewModelScope.launch {
-            val savedPosition = positionStore.getSavedPosition(item.id)
+            val savedPosition = if (PlayerPrefs.resumePlayback) positionStore.getSavedPosition(item.id) else 0L
             playbackSession.value = PlaybackSession(
                 currentItem = item,
                 queue = safeQueue,
@@ -390,9 +401,7 @@ class LumenViewModel(application: Application) : AndroidViewModel(application) {
                 initialPositionMs = savedPosition,
             )
             isPlayerFullScreen.value = true
-            if (item is AudioItem) {
-                backgroundAudioEnabled.value = true
-            }
+            backgroundAudioEnabled.value = item is AudioItem || PlayerPrefs.backgroundAudio
         }
     }
 
@@ -409,6 +418,7 @@ class LumenViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleBackgroundAudio() {
         backgroundAudioEnabled.value = !backgroundAudioEnabled.value
+        PlayerPrefs.updateBackgroundAudio(backgroundAudioEnabled.value)
     }
 
     fun minimizePlayer() {

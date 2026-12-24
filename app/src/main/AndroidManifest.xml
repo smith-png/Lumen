@@ -21,9 +21,9 @@
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@mipmap/ic_launcher_teal"
         android:label="@string/app_name"
-        android:roundIcon="@mipmap/ic_launcher_round"
+        android:roundIcon="@mipmap/ic_launcher_teal_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Lumen">
         <activity
@@ -37,7 +37,7 @@
 
         <activity-alias
             android:name=".IconOrange"
-            android:enabled="true"
+            android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
             android:label="@string/app_name"
@@ -50,7 +50,7 @@
         </activity-alias>
         <activity-alias
             android:name=".IconTeal"
-            android:enabled="false"
+            android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_teal"
             android:label="@string/app_name"

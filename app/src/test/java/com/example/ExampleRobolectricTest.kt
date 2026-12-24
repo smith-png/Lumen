@@ -110,7 +110,7 @@ class ExampleRobolectricTest {
         }
 
         assertEquals(LumenCream, lightBg)
-        assertEquals(LumenMatteOrange, lightPrimary)
+        assertEquals(com.example.ui.theme.AccentColor.TEAL.color, lightPrimary)
         assertEquals(LumenCharcoal, lightOnBg)
         assertEquals(LumenCharcoal, darkBg)
         assertEquals(LumenCream, darkOnBg)
