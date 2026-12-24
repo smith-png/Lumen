@@ -281,7 +281,7 @@ private fun LibrarySearchBar(
 
     Surface(
         modifier = modifier.height(50.dp),
-        shape = RoundedCornerShape(20.dp),
+        shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) {
@@ -498,27 +498,20 @@ fun SortBottomSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(24.dp))
                         .clickable {
                             haptics.click()
                             onSelectField(field)
                             onDismiss()
                         }
                         .testTag("sort_option_${field.name.lowercase()}"),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(24.dp),
                     color = if (isSelected) {
                         MaterialTheme.colorScheme.primaryContainer
                     } else {
-                        MaterialTheme.colorScheme.surfaceContainerLow
+                        MaterialTheme.colorScheme.surfaceContainer
                     },
-                    border = BorderStroke(
-                        width = if (isSelected) 1.5.dp else 1.dp,
-                        color = if (isSelected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant
-                        },
-                    ),
+                    border = if (isSelected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
                 ) {
                     Row(
                         modifier = Modifier
@@ -558,7 +551,7 @@ private fun OrderToggleChip(
     Surface(
         onClick = onClick,
         modifier = modifier.height(48.dp),
-        shape = RoundedCornerShape(20.dp),
+        shape = CircleShape,
         color = if (selected) {
             MaterialTheme.colorScheme.primary
         } else {

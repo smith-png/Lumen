@@ -167,7 +167,7 @@ fun SettingsScreen(page: SettingsPage, onNavigate: (SettingsPage?) -> Unit, onRe
                         Icon(Ph.ArrowLeft, contentDescription = "Back")
                     }
                     Spacer(Modifier.width(8.dp))
-                    Text(text = page.title, style = MaterialTheme.typography.titleLarge)
+                    Text(text = page.title, style = MaterialTheme.typography.headlineSmall)
                 }
             }
         }

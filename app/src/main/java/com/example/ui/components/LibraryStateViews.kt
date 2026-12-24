@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.shape.CircleShape
 import com.example.ui.icons.Ph
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -70,7 +71,6 @@ fun PermissionGateScreen(
             modifier = Modifier.widthIn(max = 460.dp),
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLowest,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
             Column(
                 modifier = Modifier
@@ -125,9 +125,8 @@ fun PermissionGateScreen(
                 Spacer(modifier = Modifier.height(22.dp))
 
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(24.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
                     Row(
                         modifier = Modifier
@@ -162,7 +161,7 @@ fun PermissionGateScreen(
                         .fillMaxWidth()
                         .height(52.dp)
                         .testTag("grant_media_access_button"),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -185,7 +184,7 @@ fun PermissionGateScreen(
                             .fillMaxWidth()
                             .height(48.dp)
                             .testTag("open_app_settings_button"),
-                        shape = RoundedCornerShape(20.dp),
+                        shape = CircleShape,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     ) {
                         Icon(
@@ -217,7 +216,7 @@ fun PartialAccessBanner(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.primaryContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
     ) {
@@ -272,9 +271,8 @@ fun LibraryLoadingState(
             .padding(horizontal = 16.dp),
     ) {
         Surface(
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 8.dp),
@@ -446,7 +444,7 @@ fun LibraryEmptyState(
                 modifier = Modifier
                     .height(48.dp)
                     .testTag("empty_state_action_button"),
-                shape = RoundedCornerShape(20.dp),
+                shape = CircleShape,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             ) {
                 Icon(
