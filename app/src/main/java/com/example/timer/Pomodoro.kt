@@ -13,30 +13,29 @@ object Pomodoro {
     var phase by mutableStateOf(Phase.FOCUS)
     var endAt by mutableStateOf(0L) // 0 while stopped
     var left by mutableStateOf(25 * 60_000L)
-    var long by mutableStateOf(false) // 50/10 instead of 25/5
     var done by mutableStateOf(0)
 
     fun total(p: Phase = phase): Long = 60_000L * when (p) {
-        Phase.FOCUS -> if (long) 50 else 25
-        Phase.SHORT -> if (long) 10 else 5
-        Phase.LONG -> if (long) 20 else 15
+        Phase.FOCUS -> TimerPrefs.focusMin
+        Phase.SHORT -> TimerPrefs.shortMin
+        Phase.LONG -> TimerPrefs.longMin
     }
 
     private fun prefs(c: Context) = c.getSharedPreferences("lumen_pomodoro", Context.MODE_PRIVATE)
 
     fun load(c: Context) {
         val p = prefs(c)
-        long = p.getBoolean("long", false)
         phase = Phase.values()[p.getInt("phase", 0)]
         endAt = p.getLong("end", 0L)
         left = p.getLong("left", total())
         done = p.getInt("done", 0)
     }
 
-    private fun save(c: Context) = prefs(c).edit().putBoolean("long", long).putInt("phase", phase.ordinal)
+    private fun save(c: Context) = prefs(c).edit().putInt("phase", phase.ordinal)
         .putLong("end", endAt).putLong("left", left).putInt("done", done).apply()
 
-    fun start(c: Context) {
+    fun start(c: Context, silence: Boolean = true) {
+        if (silence) TimerAlarms.silence(c)
         endAt = System.currentTimeMillis() + left
         TimerAlarms.schedule(c, ALARM_ID, endAt)
         save(c)
@@ -53,33 +52,35 @@ object Pomodoro {
         save(c)
     }
 
-    fun set(c: Context, next: Phase, longPreset: Boolean = long) {
+    fun set(c: Context, next: Phase) {
         stop(c)
-        long = longPreset
         phase = next
         left = total(next)
         save(c)
     }
 
-    /** Moves to the next phase. Every fourth focus session earns the long break. */
+    /** Moves to the next phase. A full set of focus sessions earns the long break. */
     fun advance(c: Context) {
         if (phase == Phase.FOCUS) {
             done++
-            set(c, if (done % 4 == 0) Phase.LONG else Phase.SHORT)
+            set(c, if (done % TimerPrefs.sessions == 0) Phase.LONG else Phase.SHORT)
         } else {
             set(c, Phase.FOCUS)
         }
+    }
+
+    /** Puts the alarm back after a restart. */
+    fun restore(c: Context) {
+        if (endAt > System.currentTimeMillis()) TimerAlarms.schedule(c, ALARM_ID, endAt)
     }
 
     fun finishIfDue(c: Context) {
         if (endAt == 0L || System.currentTimeMillis() < endAt - 500L) return
         val wasFocus = phase == Phase.FOCUS
         advance(c)
-        if (wasFocus) PlayerTools.pauseRequest = true
-        TimerAlarms.notify(
-            c, ALARM_ID, "pomodoro", "Pomodoro",
-            title = if (wasFocus) "Focus done" else "Break over",
-            text = "Next: " + phase.label,
-        )
+        if (wasFocus && TimerPrefs.pauseMedia) PlayerTools.pauseRequest = true
+        if (TimerPrefs.autoStart) start(c, silence = false)
+        val done = if (wasFocus) "Focus done" else "Break over"
+        TimerAlarms.ring(c, KIND_POMODORO, done + ". Next: " + phase.label)
     }
 }

@@ -42,6 +42,8 @@ import androidx.compose.ui.unit.sp
 import com.example.ui.components.LumenChip
 import com.example.ui.components.LumenDialog
 import com.example.ui.icons.Ph
+import com.example.ui.screens.SettingsPage
+import com.example.ui.screens.SettingsScreen
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Date
@@ -80,13 +82,13 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
             delay(200L)
         }
     }
-    val prefs = remember { context.getSharedPreferences("lumen_timer", Context.MODE_PRIVATE) }
-    var scene by remember { mutableStateOf(Scene.entries.getOrElse(prefs.getInt("scene", 0)) { Scene.OFF }) }
+    val scene = Scene.entries.getOrElse(TimerPrefs.scene) { Scene.OFF }
+    var settings by remember { mutableStateOf<SettingsPage?>(null) }
     var immersive by rememberSaveable { mutableStateOf(false) }
     BackHandler(immersive) { immersive = false }
     // Timer stays awake while counting; Clock and immersive view stay awake while open.
     val view = LocalView.current
-    val awake = immersive || mode == 2 || (mode == 1 && CountdownTimer.endAt > 0L)
+    val awake = immersive || mode == 2 || (mode == 1 && TimerPrefs.keepAwake && CountdownTimer.endAt > 0L)
     DisposableEffect(view, awake) {
         view.keepScreenOn = awake
         onDispose { view.keepScreenOn = false }
@@ -94,13 +96,15 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
 
     val titles = listOf("Pomodoro", "Timer", "Clock")
     val sceneRow: @Composable () -> Unit = {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             LumenChip("Immersive", false, { immersive = true })
+            Text("Look", Modifier.padding(start = 16.dp), style = MaterialTheme.typography.labelLarge)
             Scene.entries.forEach { s ->
-                LumenChip(s.label, scene == s, {
-                    scene = s
-                    prefs.edit().putInt("scene", s.ordinal).apply()
-                })
+                LumenChip(s.label, scene == s, { TimerPrefs.updateScene(s.ordinal) })
             }
         }
     }
@@ -152,6 +156,16 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
             Row(slide(0f, -2f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onBack) { Icon(Ph.X, "Close") }
                 Text(titles[mode], style = MaterialTheme.typography.titleLarge)
+                IconButton({
+                    settings = when (mode) {
+                        0 -> SettingsPage.POMODORO
+                        1 -> SettingsPage.TIMER
+                        else -> SettingsPage.CLOCK
+                    }
+                }) { Icon(Ph.GearSix, titles[mode] + " settings") }
+                if (mode != 2) {
+                    LumenChip("Alarm", false, { settings = SettingsPage.ALARM })
+                }
                 if (wide) {
                     Spacer(Modifier.weight(1f))
                     tabs()
@@ -169,7 +183,7 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
                             when (mode) {
                                 0 -> PomodoroDial(now, dial, shown, resting, dialBounds)
                                 1 -> TimerDial(context, now, dial, shown, resting, dialBounds)
-                                else -> FlipClock(context, now)
+                                else -> ClockFace(context, now, shown, dial)
                             }
                         }
                     }
@@ -183,12 +197,12 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
                                 Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight)
                                     .fillMaxWidth().padding(20.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+                                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
                             ) {
                                 when (mode) {
                                     0 -> PomodoroPanel(context, now)
                                     1 -> TimerPanel(context)
-                                    else -> CalendarCard(today(now))
+                                    else -> PanelCard("Calendar") { CalendarCard(today(now)) }
                                 }
                             }
                         }
@@ -207,7 +221,7 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
                 when (mode) {
                     0 -> { PomodoroDial(now, 340.dp, shown, resting, dialBounds); PomodoroPanel(context, now) }
                     1 -> { TimerDial(context, now, 340.dp, shown, resting, dialBounds); TimerPanel(context) }
-                    else -> { FlipClock(context, now); CalendarCard(today(now), Modifier.widthIn(max = 420.dp)) }
+                    else -> { ClockFace(context, now, shown, 340.dp); CalendarCard(today(now), Modifier.widthIn(max = 420.dp)) }
                 }
             }
         }
@@ -215,6 +229,9 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
     if (!resting) ImmersiveView(context, mode, now, shown, { progress }, dialBounds, rootAt) { immersive = false }
     }
     }
+    }
+    settings?.let { page ->
+        SettingsScreen(page, onNavigate = { settings = it }, onClose = { settings = null }, onRescan = {}, single = true)
     }
 }
 
@@ -237,7 +254,7 @@ private fun ImmersiveView(
     val text = when (mode) {
         0 -> clockText(remaining(Pomodoro.endAt, Pomodoro.left, now))
         1 -> clockText(remaining(CountdownTimer.endAt, CountdownTimer.left, now))
-        else -> DateFormat.format(if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm", Date(now)).toString()
+        else -> clockNow(context, now)
     }
     BoxWithConstraints(Modifier.fillMaxSize().clickable { controls = !controls }) {
         val byWidth = maxWidth * 0.9f / clockEms(text)
@@ -363,17 +380,11 @@ private fun PomodoroPanel(context: Context, now: Long) {
     val colors = MaterialTheme.colorScheme
     val running = Pomodoro.endAt > 0L
 
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-        Phase.values().forEach { p ->
-            LumenChip(p.label, Pomodoro.phase == p, { Pomodoro.set(context, p) })
-        }
-    }
-    // All four stay lit through the long break they earned.
-    val lit = if (Pomodoro.phase == Phase.LONG && Pomodoro.done > 0 && Pomodoro.done % 4 == 0) 4 else Pomodoro.done % 4
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        repeat(4) { i ->
-            Box(Modifier.size(12.dp).clip(CircleShape)
-                .background(if (i < lit) colors.primary else colors.surfaceContainerHighest))
+    PanelCard("Phase") {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+            Phase.values().forEach { p ->
+                LumenChip(p.label, Pomodoro.phase == p, { Pomodoro.set(context, p) })
+            }
         }
     }
     Controls(
@@ -382,11 +393,33 @@ private fun PomodoroPanel(context: Context, now: Long) {
         { Pomodoro.set(context, Pomodoro.phase) },
         { Pomodoro.advance(context) },
     )
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        LumenChip("25 / 5", !Pomodoro.long, { Pomodoro.set(context, Phase.FOCUS, false) })
-        LumenChip("50 / 10", Pomodoro.long, { Pomodoro.set(context, Phase.FOCUS, true) })
+    PanelCard("Presets") {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(Triple(25, 5, 15), Triple(50, 10, 20)).forEach { (focus, short, long) ->
+                LumenChip(
+                    "$focus / $short",
+                    TimerPrefs.focusMin == focus && TimerPrefs.shortMin == short,
+                    {
+                        TimerPrefs.updateLengths(focus, short, long)
+                        Pomodoro.set(context, Phase.FOCUS)
+                    },
+                )
+            }
+        }
     }
-    Text("Focus sessions completed: " + Pomodoro.done, color = colors.onSurfaceVariant)
+    // All stay lit through the long break they earned.
+    val total = TimerPrefs.sessions
+    val lit = if (Pomodoro.phase == Phase.LONG && Pomodoro.done > 0 && Pomodoro.done % total == 0) total
+        else Pomodoro.done % total
+    PanelCard("Progress") {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            repeat(total) { i ->
+                Box(Modifier.size(12.dp).clip(CircleShape)
+                    .background(if (i < lit) colors.primary else colors.surfaceContainerHighest))
+            }
+        }
+        Text("Focus sessions completed: " + Pomodoro.done, color = colors.onSurfaceVariant)
+    }
 }
 
 @Composable
@@ -425,20 +458,27 @@ private fun TimerPanel(context: Context) {
     )
     // Changing the length restarts a running timer, so these are off while it counts.
     if (!running) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LumenChip("- 1 min", false, { CountdownTimer.set(context, CountdownTimer.total - 60_000L) })
-            LumenChip("+ 1 min", false, { CountdownTimer.set(context, CountdownTimer.total + 60_000L) })
-        }
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            listOf(5, 10, 15, 30, 45, 60, 90, 120, 180).forEach { m ->
-                LumenChip(lengthLabel(m * 60_000L), CountdownTimer.total == m * 60_000L,
-                    { CountdownTimer.set(context, m * 60_000L) })
+        val step = TimerPrefs.stepMin
+        PanelCard("Adjust") {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LumenChip("- $step min", false, { CountdownTimer.set(context, CountdownTimer.total - step * 60_000L) })
+                LumenChip("+ $step min", false, { CountdownTimer.set(context, CountdownTimer.total + step * 60_000L) })
             }
         }
-        LumenChip("Set time", false, { editing = true }, icon = Ph.PencilSimple)
+        PanelCard("Quick presets") {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TimerPrefs.presets.forEach { m ->
+                    LumenChip(lengthLabel(m * 60_000L), CountdownTimer.total == m * 60_000L,
+                        { CountdownTimer.set(context, m * 60_000L) })
+                }
+            }
+        }
+        PanelCard("Custom") {
+            LumenChip("Set time", false, { editing = true }, icon = Ph.PencilSimple)
+        }
     }
     if (editing) TimeEntry(context) { editing = false }
 }
@@ -482,18 +522,64 @@ private fun TimeField(label: String, value: String, modifier: Modifier, onChange
 @Composable
 private fun FlipClock(context: Context, now: Long) {
     val date = Date(now)
-    val is24 = DateFormat.is24HourFormat(context)
-    val parts = listOf(if (is24) "HH" else "hh", "mm", "ss").map { DateFormat.format(it, date).toString() }
+    val is24 = TimerPrefs.is24(context)
+    val parts = listOfNotNull(if (is24) "HH" else "hh", "mm", "ss".takeIf { TimerPrefs.seconds }).map { DateFormat.format(it, date).toString() }
 
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val card = minOf((maxWidth - 24.dp) / 3, 210.dp)
+        val card = minOf((maxWidth - 24.dp) / parts.size, 210.dp)
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 parts.forEach { FlipCard(it, card) }
             }
             val pattern = if (is24) "EEEE, d MMMM" else "a  ·  EEEE, d MMMM"
-            Text(DateFormat.format(pattern, date).toString(), color = MaterialTheme.colorScheme.primary,
+            if (TimerPrefs.showDate) Text(DateFormat.format(pattern, date).toString(), color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.titleLarge)
+        }
+    }
+}
+
+private fun clockNow(context: Context, now: Long): String {
+    val hours = if (TimerPrefs.is24(context)) "HH" else "h"
+    val pattern = if (TimerPrefs.seconds) "$hours:mm:ss" else "$hours:mm"
+    return DateFormat.format(pattern, Date(now)).toString()
+}
+
+/** The Clock tab's face, in the chosen style. */
+@Composable
+private fun ClockFace(context: Context, now: Long, scene: Scene, size: Dp) {
+    if (TimerPrefs.clockStyle == "Flip") {
+        FlipClock(context, now)
+        return
+    }
+    val text = clockNow(context, now)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        val digits = with(LocalDensity.current) { (size * 0.9f / clockEms(text)).toSp() }
+        ClockDigits(text, digits, scene)
+        if (TimerPrefs.showDate) {
+            Text(
+                DateFormat.format("EEEE, d MMMM", Date(now)).toString(),
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.titleLarge,
+            )
+        }
+    }
+}
+
+/** One titled group in the side panel. */
+@Composable
+private fun PanelCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Column(
+            Modifier.padding(14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            content()
         }
     }
 }

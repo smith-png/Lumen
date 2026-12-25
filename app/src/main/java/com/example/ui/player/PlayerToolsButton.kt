@@ -97,74 +97,76 @@ fun PlayerOptionsPanel(screen: ScreenOptions?, onDismiss: () -> Unit) {
                     PillButton(onClick = onDismiss) { Icon(Ph.X, contentDescription = "Close options") }
                 }
 
-                Heading("Playback")
-                Tiles {
-                    if (activity != null && PlayerTools.videoSize != null && PlayerTools.canPip(activity)) {
-                        Tile("Picture-in-picture", Ph.PictureInPicture) {
-                            onDismiss()
-                            PlayerTools.enterPip(activity)
-                        }
-                    }
-                    Tile("Queue", Ph.Playlist) {
-                        onDismiss()
-                        ItemActions.showQueue = true
-                    }
-                    val a = PlayerTools.pointA
-                    val b = PlayerTools.pointB
-                    val label = if (a == null) "Set A" else if (b == null) "Set B" else "Clear A-B"
-                    Tile(label, Ph.Repeat, active = a != null) {
-                        when {
-                            a == null -> PlayerTools.pointA = PlayerTools.positionMs
-                            b != null -> PlayerTools.clearRepeat()
-                            PlayerTools.positionMs > a + 1000 -> PlayerTools.pointB = PlayerTools.positionMs
-                        }
-                    }
-                }
-                if (PlayerTools.pointA != null && PlayerTools.pointB == null) {
-                    Row { LumenChip("Clear A", false, { PlayerTools.clearRepeat() }) }
-                }
-
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    val mode = PlayerTools.repeatMode
-                    val repeatLabel = when (mode) {
-                        Player.REPEAT_MODE_ONE -> "Repeat one"
-                        Player.REPEAT_MODE_ALL -> "Repeat all"
-                        else -> "Repeat off"
-                    }
-                    LumenChip(repeatLabel, mode != Player.REPEAT_MODE_OFF, {
-                        PlayerTools.repeatMode = when (mode) {
-                            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-                            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-                            else -> Player.REPEAT_MODE_OFF
-                        }
-                    })
-                    LumenChip("Shuffle", PlayerTools.shuffle, { PlayerTools.shuffle = !PlayerTools.shuffle })
-                    LumenChip("Voice boost", PlayerPrefs.voiceBoost, {
-                        PlayerPrefs.updateVoiceBoost(!PlayerPrefs.voiceBoost)
-                    })
-                    LumenChip("Skip silence", PlayerPrefs.skipSilence, {
-                        PlayerPrefs.updateSkipSilence(!PlayerPrefs.skipSilence)
-                    })
-                }
-
-                if (screen != null) {
-                    Heading("Screen")
+                Group("Playback") {
                     Tiles {
-                        Tile(screen.fitLabel, Ph.FrameCorners, screen.fitChanged, screen.onFit)
-                        Tile("Rotate", Ph.DeviceRotate, screen.rotationLocked, screen.onRotate)
-                        Tile("Audio only", Ph.Headphones, screen.audioOnly, screen.onAudioOnly)
+                        if (activity != null && PlayerTools.videoSize != null && PlayerTools.canPip(activity)) {
+                            Tile("Picture-in-picture", Ph.PictureInPicture) {
+                                onDismiss()
+                                PlayerTools.enterPip(activity)
+                            }
+                        }
+                        Tile("Queue", Ph.Playlist) {
+                            onDismiss()
+                            ItemActions.showQueue = true
+                        }
+                        val a = PlayerTools.pointA
+                        val b = PlayerTools.pointB
+                        val label = if (a == null) "Set A" else if (b == null) "Set B" else "Clear A-B"
+                        Tile(label, Ph.Repeat, active = a != null) {
+                            when {
+                                a == null -> PlayerTools.pointA = PlayerTools.positionMs
+                                b != null -> PlayerTools.clearRepeat()
+                                PlayerTools.positionMs > a + 1000 -> PlayerTools.pointB = PlayerTools.positionMs
+                            }
+                        }
+                    }
+                    if (PlayerTools.pointA != null && PlayerTools.pointB == null) {
+                        Row { LumenChip("Clear A", false, { PlayerTools.clearRepeat() }) }
+                    }
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        val mode = PlayerTools.repeatMode
+                        val repeatLabel = when (mode) {
+                            Player.REPEAT_MODE_ONE -> "Repeat one"
+                            Player.REPEAT_MODE_ALL -> "Repeat all"
+                            else -> "Repeat off"
+                        }
+                        LumenChip(repeatLabel, mode != Player.REPEAT_MODE_OFF, {
+                                PlayerTools.repeatMode = when (mode) {
+                                    Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                                    Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                                    else -> Player.REPEAT_MODE_OFF
+                                }
+                            })
+                        LumenChip("Shuffle", PlayerTools.shuffle, { PlayerTools.shuffle = !PlayerTools.shuffle })
                     }
                 }
-
-                if (screen != null) {
-                    Heading("Study")
-                    StudySection()
+                Group("Sound") {
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        LumenChip("Voice boost", PlayerPrefs.voiceBoost, {
+                                PlayerPrefs.updateVoiceBoost(!PlayerPrefs.voiceBoost)
+                            })
+                        LumenChip("Skip silence", PlayerPrefs.skipSilence, {
+                                PlayerPrefs.updateSkipSilence(!PlayerPrefs.skipSilence)
+                            })
+                    }
                 }
-
-                SleepSection()
+                if (screen != null) {
+                    Group("Screen") {
+                        Tiles {
+                            Tile(screen.fitLabel, Ph.FrameCorners, screen.fitChanged, screen.onFit)
+                            Tile("Rotate", Ph.DeviceRotate, screen.rotationLocked, screen.onRotate)
+                            Tile("Audio only", Ph.Headphones, screen.audioOnly, screen.onAudioOnly)
+                        }
+                    }
+                }
+                if (screen != null) Group("Study") { StudySection() }
+                Group(null) { SleepSection() }
             }
         }
     }
@@ -197,6 +199,17 @@ private fun SleepSection() {
             PlayerTools.cancelSleep()
             PlayerTools.sleepAtEnd = true
         })
+    }
+}
+
+/** A card around related options. */
+@Composable
+private fun Group(title: String?, content: @Composable ColumnScope.() -> Unit) {
+    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (title != null) Heading(title)
+            content()
+        }
     }
 }
 

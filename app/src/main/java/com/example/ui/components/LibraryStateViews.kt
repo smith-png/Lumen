@@ -64,6 +64,8 @@ fun PermissionGateScreen(
     onOpenSettings: () -> Unit,
     onContinue: () -> Unit,
     modifier: Modifier = Modifier,
+    extra: List<com.example.ui.screens.Access> = emptyList(),
+    canSkip: Boolean = false,
 ) {
     val haptics = rememberLumenHaptics()
     val context = LocalContext.current
@@ -95,9 +97,16 @@ fun PermissionGateScreen(
                     openManageFiles(context)
                 }
             }
+            extra.forEach { access ->
+                Spacer(Modifier.height(10.dp))
+                AccessRow(access.title, access.why, false, "Allow", "access_row") {
+                    haptics.click()
+                    access.fix()
+                }
+            }
             Spacer(Modifier.height(28.dp))
             PillAction(
-                "Continue", onContinue, Modifier.fillMaxWidth(), primary = true, enabled = media,
+                "Continue", onContinue, Modifier.fillMaxWidth(), primary = true, enabled = media || canSkip,
             )
         }
     }

@@ -72,15 +72,21 @@ import com.example.ui.player.SubtitleStyleControls
 import com.example.ui.theme.AccentColor
 import com.example.ui.theme.AccentStore
 
-enum class SettingsPage(val title: String, val summary: String = "") {
+enum class SettingsPage(val title: String, val summary: String = "", val group: String = "") {
     ROOT("Settings"),
-    APPEARANCE("Appearance", "Accent colour, AMOLED black"),
-    PLAYER("Player", "Playback and gestures"),
-    SUBTITLES("Captions", "Language and style"),
-    AUDIO("Audio", "Background audio, saved delays"),
-    LIBRARY("Library", "Rescan"),
-    NETWORK("Network", "NR only or auto"),
-    ABOUT("About", "Version and licences"),
+    APPEARANCE("Appearance", "Theme and accent", "General"),
+    PERMISSIONS("Permissions", "Check and fix access", "General"),
+    PLAYBACK("Playback", "Resume, speed, decoder", "Media player"),
+    GESTURES("Gestures", "Swipe, pinch, hold", "Media player"),
+    SUBTITLES("Captions", "Language and style", "Media player"),
+    AUDIO("Audio", "Background audio, effects", "Media player"),
+    POMODORO("Pomodoro", "Lengths and auto-start", "Time"),
+    TIMER("Timer", "Presets and step", "Time"),
+    CLOCK("Clock", "Format, style, scene", "Time"),
+    ALARM("Alarm", "Sound, snooze, full screen", "Time"),
+    LIBRARY("Library", "Folders, backup, rescan", "Library & system"),
+    NETWORK("Network", "NR only or auto", "Library & system"),
+    ABOUT("About", "Version and licences", "Library & system"),
     ACCENT("Accent colour"),
 }
 
@@ -90,15 +96,16 @@ fun SettingsScreen(
     onNavigate: (SettingsPage?) -> Unit,
     onClose: () -> Unit,
     onRescan: () -> Unit,
+    single: Boolean = false, // only this page, as opened from the timers screen
 ) {
     val config = LocalConfiguration.current
-    val wide = config.screenWidthDp >= 840 && config.screenHeightDp >= 480
+    val wide = !single && config.screenWidthDp >= 840 && config.screenHeightDp >= 480
     val back = {
         onNavigate(
             when (page) {
                 SettingsPage.ROOT -> null
                 SettingsPage.ACCENT -> SettingsPage.APPEARANCE
-                else -> if (wide) null else SettingsPage.ROOT
+                else -> if (wide || single) null else SettingsPage.ROOT
             },
         )
     }
@@ -137,7 +144,13 @@ fun SettingsScreen(
                                 haptics.tick()
                                 onNavigate(SettingsPage.ACCENT)
                             })
-                            SettingsPage.PLAYER -> PlayerSection()
+                            SettingsPage.PERMISSIONS -> PermissionSection()
+                            SettingsPage.PLAYBACK -> PlaybackSection()
+                            SettingsPage.GESTURES -> GestureSection()
+                            SettingsPage.POMODORO -> PomodoroSection()
+                            SettingsPage.TIMER -> TimerSection()
+                            SettingsPage.CLOCK -> ClockSection()
+                            SettingsPage.ALARM -> AlarmSection()
                             SettingsPage.SUBTITLES -> CaptionSection()
                             SettingsPage.AUDIO -> AudioSection()
                             SettingsPage.LIBRARY -> LibrarySection(onRescan)
@@ -217,9 +230,18 @@ private fun FolderList(onOpen: (SettingsPage) -> Unit) {
     BoxWithConstraints {
         val columns = if (maxWidth >= 520.dp) 2 else 1
         Column {
-            folders.chunked(columns).forEach { pair ->
-                Row {
-                    pair.forEach { FolderPill(it, Modifier.weight(1f)) { onOpen(it) } }
+            folders.groupBy { it.group }.forEach { (group, pages) ->
+                Text(
+                    group,
+                    Modifier.padding(start = 24.dp, top = 16.dp, bottom = 4.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                pages.chunked(columns).forEach { pair ->
+                    Row {
+                        pair.forEach { FolderPill(it, Modifier.weight(1f)) { onOpen(it) } }
+                        if (pair.size < columns) Spacer(Modifier.weight(1f))
+                    }
                 }
             }
         }
@@ -230,7 +252,9 @@ private fun FolderList(onOpen: (SettingsPage) -> Unit) {
 private fun FolderPill(folder: SettingsPage, modifier: Modifier, onClick: () -> Unit) {
     val icon = when (folder) {
         SettingsPage.APPEARANCE -> Ph.Palette
-        SettingsPage.PLAYER -> Ph.PlayFill
+        SettingsPage.PERMISSIONS -> Ph.ShieldCheck
+        SettingsPage.PLAYBACK, SettingsPage.GESTURES -> Ph.PlayFill
+        SettingsPage.POMODORO, SettingsPage.TIMER, SettingsPage.CLOCK, SettingsPage.ALARM -> Ph.Gauge
         SettingsPage.SUBTITLES -> Ph.ClosedCaptioning
         SettingsPage.AUDIO -> Ph.Headphones
         SettingsPage.LIBRARY -> Ph.FolderOpen
@@ -327,7 +351,7 @@ private fun AppearanceSection(onOpenAccent: () -> Unit) {
 }
 
 @Composable
-private fun SwitchRow(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     val haptics = rememberLumenHaptics()
     Row(
         modifier = Modifier
@@ -354,7 +378,7 @@ private fun SwitchRow(title: String, detail: String, checked: Boolean, onChange:
 }
 
 @Composable
-private fun PlayerSection() {
+private fun FileRows() {
     val appContext = androidx.compose.ui.platform.LocalContext.current
     val library: com.example.viewmodel.LumenViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
     val folderPicker = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -379,15 +403,10 @@ private fun PlayerSection() {
             library.rescanLibrary()
         }
     }
-    if (android.os.Build.VERSION.SDK_INT >= 30) {
-        var manager by remember { mutableStateOf(android.os.Environment.isExternalStorageManager()) }
-        androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-            manager = android.os.Environment.isExternalStorageManager()
-        }
-        ActionRow(if (manager) "Manage files: allowed (tap to change)" else "Allow Lumen to manage files") {
-            com.example.ui.components.openManageFiles(appContext)
-        }
-    }
+}
+
+@Composable
+private fun PlaybackSection() {
     ChoiceRow("Decoder", listOf("Auto", "Hardware", "Software"), PlayerPrefs.decoder,
         PlayerPrefs::updateDecoder, detail = "Applies after you close and reopen Lumen")
     ChoiceRow("Double-tap skip (seconds)", listOf(5, 10, 15, 30), PlayerPrefs.seekStep, PlayerPrefs::updateSeekStep)
@@ -398,6 +417,10 @@ private fun PlayerSection() {
         PlayerPrefs.autoPlayNext, PlayerPrefs::updateAutoPlayNext)
     SwitchRow("Remember speed", "Use the last speed for the next video",
         PlayerPrefs.rememberSpeed, PlayerPrefs::updateRememberSpeed)
+}
+
+@Composable
+private fun GestureSection() {
     SwitchRow("Swipe for brightness and volume", "Up or down on the left or right half",
         PlayerPrefs.swipeBrightnessVolume, PlayerPrefs::updateSwipeBrightnessVolume)
     SwitchRow("Swipe to seek", "Left or right; full width is 2 minutes",
@@ -451,6 +474,7 @@ private fun LibrarySection(onRescan: () -> Unit) {
             report(ok, "Restored. Close and reopen Lumen.")
         }
     }
+    FileRows()
     ActionRow("Back up my data") { saveBackup.launch("lumen-backup.json") }
     ActionRow("Restore a backup") { openBackup.launch(arrayOf("*/*")) }
     ActionRow(if (confirm == "history") "Tap again to clear history" else "Clear watch history") {
@@ -584,7 +608,7 @@ private fun AccentPage() {
 }
 
 @Composable
-private fun <T> ChoiceRow(
+internal fun <T> ChoiceRow(
     title: String,
     options: List<T>,
     selected: T,
@@ -600,9 +624,11 @@ private fun <T> ChoiceRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Row(
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(
             modifier = Modifier.padding(top = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             options.forEach { option ->
                 LumenChip(option.toString(), selected == option, { onSelect(option) })
@@ -625,7 +651,7 @@ private fun SettingsCard(onClick: (() -> Unit)? = null, content: @Composable Col
 }
 
 @Composable
-private fun ActionRow(label: String, onClick: () -> Unit) {
+internal fun ActionRow(label: String, onClick: () -> Unit) {
     SettingsCard(onClick) { Text(label, style = MaterialTheme.typography.titleMedium) }
 }
 
