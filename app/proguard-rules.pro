@@ -19,3 +19,14 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# FFmpeg audio decoder: native code and media3 look these classes up by name.
+-keep class androidx.media3.decoder.** { *; }
+-keepclasseswithmembernames class * { native <methods>; }
+
+# LumenPlaybackService recognises this media3 task by its class name.
+-keep,allowshrinking class androidx.media3.session.AndroidAutoConnectionStateObserver* { *; }
+
+# Keep line numbers in crash reports, without real file names.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
