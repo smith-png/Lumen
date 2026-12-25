@@ -4,6 +4,9 @@ import android.content.*
 import android.text.format.DateFormat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -343,10 +346,19 @@ private fun FlipClock(context: Context, now: Long) {
     val parts = listOf(if (is24) "HH" else "hh", "mm", "ss").map { DateFormat.format(it, date).toString() }
 
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val card = minOf((maxWidth - 24.dp) / 3, 210.dp)
+        val card = minOf((maxWidth - 56.dp) / 3, 200.dp)
+        val ranges = listOf(if (is24) 0..23 else 1..12, 0..59, 0..59)
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                parts.forEach { FlipCard(it, card) }
+            // The clock's case.
+            Row(
+                Modifier
+                    .shadow(16.dp, RoundedCornerShape(28.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF1B1A1E), Color(0xFF0E0D10))), RoundedCornerShape(28.dp))
+                    .border(1.dp, Color(0xFF343338), RoundedCornerShape(28.dp))
+                    .padding(horizontal = 16.dp, vertical = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                parts.forEachIndexed { i, part -> FlipCard(part, ranges[i], card) }
             }
             val pattern = if (is24) "EEEE, d MMMM" else "a  ·  EEEE, d MMMM"
             Text(DateFormat.format(pattern, date).toString(), color = MaterialTheme.colorScheme.primary,
