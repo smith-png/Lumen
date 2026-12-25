@@ -17,6 +17,8 @@
     </queries>
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
 
     <application
         android:name=".LumenApplication"
@@ -100,6 +102,23 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+
+        <activity
+            android:name=".PomodoroActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Lumen" />
+        <receiver android:name=".PomodoroReceiver" android:exported="false" />
+
+        <receiver
+            android:name=".playback.ResumeWidget"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_resume_info" />
+        </receiver>
 
         <service
             android:name=".playback.LumenPlaybackService"

@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.draw.shadow
 import com.example.ui.components.PlaylistsTabContent
@@ -991,6 +993,9 @@ private fun RailPill(
 @Composable
 private fun SettingsPill(onOpenSettings: (SettingsPage) -> Unit) {
     val context = LocalContext.current
+    RailPill(Icons.Outlined.Timer, "Pomodoro", false, "pomodoro_button") {
+        context.startActivity(android.content.Intent(context, com.example.PomodoroActivity::class.java))
+    }
     RailPill(
         Ph.GearSix, "Settings", false, "settings_button",
         onLongClick = {

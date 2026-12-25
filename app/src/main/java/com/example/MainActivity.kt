@@ -28,7 +28,8 @@ class MainActivity : ComponentActivity() {
     private fun openFrom(intent: Intent?) {
         if (intent?.action != Intent.ACTION_VIEW) return
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-        intent.data?.let { viewModel.openExternal(it, intent.type) }
+        val knownId = intent.getLongExtra("media_id", 0L)
+        intent.data?.let { viewModel.openExternal(it, intent.type, knownId) }
     }
 
     override fun onNewIntent(intent: Intent) {

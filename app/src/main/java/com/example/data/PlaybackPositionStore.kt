@@ -28,6 +28,21 @@ class PlaybackPositionStore(private val context: Context) {
         prefs.asMap().keys.mapNotNull { it.name.removePrefix("done_").takeIf { _ -> it.name.startsWith("done_") }?.toLongOrNull() }.toSet()
     }
 
+    suspend fun export(): org.json.JSONObject {
+        val json = org.json.JSONObject()
+        context.lumenPlaybackDataStore.data.first().asMap().forEach { (key, value) -> json.put(key.name, value) }
+        return json
+    }
+
+    suspend fun restore(json: org.json.JSONObject) {
+        context.lumenPlaybackDataStore.edit { prefs ->
+            json.keys().forEach { name ->
+                if (name.startsWith("done_")) prefs[booleanPreferencesKey(name)] = json.getBoolean(name)
+                else prefs[longPreferencesKey(name)] = json.getLong(name)
+            }
+        }
+    }
+
     suspend fun getSavedPosition(mediaId: Long): Long {
         val key = longPreferencesKey("pos_$mediaId")
         return runCatching {

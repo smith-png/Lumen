@@ -416,6 +416,29 @@ private fun LibrarySection(onRescan: () -> Unit) {
     var confirm by remember { mutableStateOf<String?>(null) }
     var done by remember { mutableStateOf("") }
     // Both destructive actions need a second tap.
+    val backupContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val backupScope = rememberCoroutineScope()
+    fun report(ok: Boolean, good: String) = android.widget.Toast.makeText(
+        backupContext, if (ok) good else "That didn't work", android.widget.Toast.LENGTH_LONG,
+    ).show()
+    val saveBackup = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) backupScope.launch {
+            val ok = withContext(Dispatchers.IO) { com.example.data.Backup.write(backupContext, uri) }
+            report(ok, "Backup saved")
+        }
+    }
+    val openBackup = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) backupScope.launch {
+            val ok = withContext(Dispatchers.IO) { com.example.data.Backup.read(backupContext, uri) }
+            report(ok, "Restored. Close and reopen Lumen.")
+        }
+    }
+    ActionRow("Back up my data") { saveBackup.launch("lumen-backup.json") }
+    ActionRow("Restore a backup") { openBackup.launch(arrayOf("*/*")) }
     ActionRow(if (confirm == "history") "Tap again to clear history" else "Clear watch history") {
         if (confirm == "history") {
             scope.launch { PlaybackPositionStore(context.applicationContext).clearAll() }

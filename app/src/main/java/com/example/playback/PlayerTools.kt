@@ -28,6 +28,15 @@ object PlayerTools {
     var seekRequest: Long? = null
     var pauseRequest = false
     var toggleRequest = false
+    var studyMinutes by mutableStateOf(0)
+    var breakDue = false
+    private var studiedMs = 0L
+    private var lastTick = 0L
+
+    fun setStudy(minutes: Int) {
+        studyMinutes = minutes
+        studiedMs = 0L
+    }
     var isPlaying = false
     var videoSize: Pair<Int, Int>? = null // set while a video is full screen
     private var mediaId: String? = null
@@ -71,6 +80,14 @@ object PlayerTools {
             seekRequest = null
         }
         positionMs = player.currentPosition
+        val now = SystemClock.elapsedRealtime()
+        if (studyMinutes > 0 && player.isPlaying && lastTick > 0L) studiedMs += (now - lastTick).coerceAtMost(1_000L)
+        lastTick = now
+        if (studyMinutes > 0 && studiedMs >= studyMinutes * 60_000L) {
+            player.pause()
+            studiedMs = 0L
+            breakDue = true
+        }
         isPlaying = player.isPlaying
         sleepEndsAt?.let {
             if (SystemClock.elapsedRealtime() >= it) {

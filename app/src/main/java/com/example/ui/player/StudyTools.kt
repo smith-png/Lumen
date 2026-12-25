@@ -111,6 +111,10 @@ fun StudySection() {
         }
     }
 
+    LumenChip("Open Pomodoro", false, {
+        context.startActivity(Intent(context, com.example.PomodoroActivity::class.java))
+    })
+
     marks.forEach { mark ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(

@@ -49,6 +49,7 @@ class LumenPlaybackService : MediaSessionService() {
             object : Player.Listener {
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                     SyncDelays.load(this@LumenPlaybackService, mediaItem?.mediaId)
+                    ResumeWidget.remember(this@LumenPlaybackService, mediaItem)
                     val lang = PlayerPrefs.captionLanguage
                     player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                         .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !PlayerPrefs.captionsOn)
@@ -101,6 +102,10 @@ class LumenPlaybackService : MediaSessionService() {
         toolsHandler.post(object : Runnable {
             override fun run() {
                 PlayerTools.tick(player)
+                if (PlayerTools.breakDue) {
+                    PlayerTools.breakDue = false
+                    Toast.makeText(this@LumenPlaybackService, "Time for a short break", Toast.LENGTH_LONG).show()
+                }
                 val rate = player.videoFormat?.frameRate ?: 0f
                 PlayerTools.frameMs = if (rate > 0f) (1000f / rate).toLong().coerceAtLeast(1L) else 33L
                 if (player.repeatMode != PlayerTools.repeatMode) player.repeatMode = PlayerTools.repeatMode

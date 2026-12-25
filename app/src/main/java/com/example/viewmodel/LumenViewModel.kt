@@ -410,7 +410,7 @@ class LumenViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Plays a file handed over by another app. */
-    fun openExternal(uri: android.net.Uri, type: String?) {
+    fun openExternal(uri: android.net.Uri, type: String?, knownId: Long = 0L) {
         viewModelScope.launch {
             val resolver = getApplication<Application>().contentResolver
             val (name, size, mime) = kotlinx.coroutines.withContext(Dispatchers.IO) {
@@ -428,7 +428,7 @@ class LumenViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 Triple(n, s, type ?: runCatching { resolver.getType(uri) }.getOrNull() ?: "video/*")
             }
-            val id = -(uri.toString().hashCode().toLong() and 0xffffffffL) - 1L
+            val id = if (knownId > 0L) knownId else -(uri.toString().hashCode().toLong() and 0xffffffffL) - 1L
             val title = name.substringBeforeLast('.')
             val item: MediaItem = if (mime.startsWith("audio/")) {
                 com.example.model.AudioItem(id, uri, title, name, 0L, size, 0L, mime, -1L, "", "", "", "",
