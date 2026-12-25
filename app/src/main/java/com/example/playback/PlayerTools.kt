@@ -27,6 +27,7 @@ object PlayerTools {
     var frameMs = 33L
     var seekRequest: Long? = null
     var pauseRequest = false
+    var toggleRequest = false
     var isPlaying = false
     var videoSize: Pair<Int, Int>? = null // set while a video is full screen
     private var mediaId: String? = null
@@ -60,6 +61,10 @@ object PlayerTools {
         if (pauseRequest) {
             player.pause()
             pauseRequest = false
+        }
+        if (toggleRequest) {
+            if (player.isPlaying) player.pause() else player.play()
+            toggleRequest = false
         }
         seekRequest?.let {
             player.seekTo(it.coerceAtLeast(0L))

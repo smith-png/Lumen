@@ -1825,6 +1825,8 @@ private fun PlayerControlsFooter(
             .padding(horizontal = 24.dp, vertical = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        if (isScrubbing) SeekThumbnail(positionMs)
+
         // Floating scrubbed timestamp preview badge
         AnimatedVisibility(
             visible = isScrubbing,

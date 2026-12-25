@@ -68,6 +68,6 @@ class SyncRenderersFactory(context: Context) : DefaultRenderersFactory(context) 
         DefaultAudioSink.Builder(context)
             .setEnableFloatOutput(enableFloatOutput)
             .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
-            .setAudioProcessors(arrayOf<AudioProcessor>(AudioDelayProcessor()))
+            .setAudioProcessors(arrayOf<AudioProcessor>(AudioDelayProcessor(), VoiceBoostProcessor()))
             .build()
 }

@@ -4,6 +4,9 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import com.example.playback.PlayerTools
 import android.graphics.Color
 import android.os.Bundle
+import android.media.AudioManager
+import android.view.KeyEvent
+import com.example.data.PlayerPrefs
 import android.content.Intent
 import androidx.activity.viewModels
 import com.example.viewmodel.LumenViewModel
@@ -60,6 +63,35 @@ class MainActivity : ComponentActivity() {
                 LumenAppScreen(windowSizeClass = windowSizeClass)
             }
         }
+    }
+
+    /** Keyboard controls while a video is full screen. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (PlayerTools.videoSize == null || event.isCtrlPressed || event.isAltPressed || event.isMetaPressed) {
+            return super.dispatchKeyEvent(event)
+        }
+        val down = event.action == KeyEvent.ACTION_DOWN
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_K ->
+                if (down && event.repeatCount == 0) PlayerTools.toggleRequest = true
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_J -> if (down) seekBy(-PlayerPrefs.seekStep)
+            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_L -> if (down) seekBy(PlayerPrefs.seekStep)
+            KeyEvent.KEYCODE_DPAD_UP -> if (down) volume(AudioManager.ADJUST_RAISE)
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (down) volume(AudioManager.ADJUST_LOWER)
+            else -> return super.dispatchKeyEvent(event)
+        }
+        return true
+    }
+
+    private fun seekBy(seconds: Int) {
+        val target = (PlayerTools.positionMs + seconds * 1000L).coerceAtLeast(0L)
+        PlayerTools.seekRequest = target
+        PlayerTools.positionMs = target
+    }
+
+    private fun volume(direction: Int) {
+        getSystemService(AudioManager::class.java)
+            .adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI)
     }
 
     override fun onUserLeaveHint() {

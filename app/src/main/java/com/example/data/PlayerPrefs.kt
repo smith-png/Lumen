@@ -88,6 +88,7 @@ object PlayerPrefs {
         holdForSpeed = p.getBoolean("hold_speed", true)
         backgroundAudio = p.getBoolean("background_audio", false)
         skipSilence = p.getBoolean("skip_silence", false)
+        voiceBoost = p.getBoolean("voice_boost", false)
         captionsOn = p.getBoolean("cap_on", true)
         captionBold = p.getBoolean("cap_bold", false)
         captionShadow = p.getBoolean("cap_shadow", false)
@@ -167,6 +168,9 @@ object PlayerPrefs {
     var skipSilence by mutableStateOf(false)
         private set
     fun updateSkipSilence(v: Boolean) { skipSilence = v; edit { putBoolean("skip_silence", v) } }
+    var voiceBoost by mutableStateOf(false)
+        private set
+    fun updateVoiceBoost(v: Boolean) { voiceBoost = v; edit { putBoolean("voice_boost", v) } }
     fun updateCaptionsOn(v: Boolean) { captionsOn = v; edit { putBoolean("cap_on", v) } }
     fun updateCaptionBold(v: Boolean) { captionBold = v; edit { putBoolean("cap_bold", v) } }
     fun updateCaptionShadow(v: Boolean) { captionShadow = v; edit { putBoolean("cap_shadow", v) } }

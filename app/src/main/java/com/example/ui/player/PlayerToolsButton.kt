@@ -142,6 +142,9 @@ fun PlayerOptionsPanel(screen: ScreenOptions?, onDismiss: () -> Unit) {
                         }
                     })
                     LumenChip("Shuffle", PlayerTools.shuffle, { PlayerTools.shuffle = !PlayerTools.shuffle })
+                    LumenChip("Voice boost", PlayerPrefs.voiceBoost, {
+                        PlayerPrefs.updateVoiceBoost(!PlayerPrefs.voiceBoost)
+                    })
                     LumenChip("Skip silence", PlayerPrefs.skipSilence, {
                         PlayerPrefs.updateSkipSilence(!PlayerPrefs.skipSilence)
                     })
