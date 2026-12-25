@@ -823,13 +823,13 @@ private fun PhoneAdaptiveShell(
                         RailPill(tabIcon(tab, selected), stringResource(tabLabelRes(tab)), selected,
                             "nav_tab_${tab.name.lowercase()}") { onSelectTab(tab) }
                     }
-                    SettingsPill(onOpenSettings)
                 }
             }
         },
     ) { innerPadding ->
         CompositionLocalProvider(LocalBottomBarInset provides innerPadding.calculateBottomPadding()) {
         LibraryMainBody(
+            onHeaderSettings = { onOpenSettings(SettingsPage.ROOT) },
             uiState = uiState,
             isTablet = false,
             isExpandedTwoPane = false,
@@ -1015,9 +1015,11 @@ private fun LibraryMainBody(
     onOpenSortSheet: () -> Unit,
     viewModel: LumenViewModel,
     modifier: Modifier = Modifier,
+    onHeaderSettings: (() -> Unit)? = null,
 ) {
     Column(modifier = modifier) {
         LibraryTopHeader(
+            onOpenSettings = onHeaderSettings,
             activeTab = uiState.activeTab,
             selectedFolder = uiState.selectedFolder,
             isTwoPaneTablet = isExpandedTwoPane,

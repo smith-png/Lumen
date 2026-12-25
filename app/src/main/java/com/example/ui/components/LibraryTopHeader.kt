@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material.icons.outlined.Timer
 import com.example.ui.components.LumenChip
 import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.mutableStateOf
@@ -78,6 +80,8 @@ fun LibraryTopHeader(
     onRefresh: () -> Unit,
     onNewPlaylist: () -> Unit,
     modifier: Modifier = Modifier,
+    // Set on the bottom-bar layout; the side rail has its own Settings and timer.
+    onOpenSettings: (() -> Unit)? = null,
 ) {
     val haptics = rememberLumenHaptics()
     val showFolderBack = activeTab == LibraryTab.FOLDERS && selectedFolder != null && !isTwoPaneTablet
@@ -191,7 +195,7 @@ fun LibraryTopHeader(
                         tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }
-            } else {
+            } else if (onOpenSettings == null) {
                 IconButton(
                     onClick = {
                         haptics.tick()
@@ -208,6 +212,9 @@ fun LibraryTopHeader(
                         modifier = Modifier.graphicsLayer { rotationZ = refreshRotation.value },
                     )
                 }
+            }
+            if (onOpenSettings != null && !isSearchExpanded) {
+                HeaderTools(onOpenSettings)
             }
         }
 
@@ -447,4 +454,35 @@ private fun sortFieldLabel(field: SortField): String = when (field) {
     SortField.NAME -> stringResource(R.string.sort_name)
     SortField.DURATION -> stringResource(R.string.sort_duration)
     SortField.SIZE -> stringResource(R.string.sort_size)
+}
+
+/** Pomodoro and Settings. Holding Settings opens Phone info. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun HeaderTools(onOpenSettings: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) { com.example.Pomodoro.load(context) }
+    val running = com.example.Pomodoro.endAt > 0L
+    IconButton(onClick = {
+        context.startActivity(android.content.Intent(context, com.example.PomodoroActivity::class.java))
+    }) {
+        Icon(
+            androidx.compose.material.icons.Icons.Outlined.Timer,
+            contentDescription = "Pomodoro",
+            tint = if (running) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+        )
+    }
+    androidx.compose.foundation.layout.Box(
+        Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape)
+            .combinedClickable(
+                onLongClick = {
+                    if (!com.example.ui.screens.openPhoneInfo(context)) onOpenSettings()
+                },
+                onClick = onOpenSettings,
+            )
+            .testTag("settings_button"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Ph.GearSix, contentDescription = "Settings", tint = MaterialTheme.colorScheme.onSurface)
+    }
 }
