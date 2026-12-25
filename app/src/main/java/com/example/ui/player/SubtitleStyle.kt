@@ -38,6 +38,7 @@ import kotlin.math.roundToInt
 fun SubtitleOverlayBox(
     cues: List<String>,
     modifier: Modifier = Modifier,
+    textAlign: TextAlign = TextAlign.Center,
 ) {
     val background = PlayerPrefs.subtitleBackground
     val scale = PlayerPrefs.subtitleScale
@@ -64,7 +65,7 @@ fun SubtitleOverlayBox(
                     null
                 },
             ),
-            textAlign = TextAlign.Center,
+            textAlign = textAlign,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
         )
     }

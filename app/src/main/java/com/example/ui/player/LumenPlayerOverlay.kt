@@ -113,6 +113,7 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
+import androidx.media3.common.text.Cue
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.ContentFrame
@@ -220,7 +221,7 @@ fun LumenPlayerOverlay(
     var externalSubtitles by remember(session.sessionId) {
         mutableStateOf<Map<Long, ExternalSubtitleConfig>>(emptyMap())
     }
-    var activeCues by remember { mutableStateOf<List<String>>(emptyList()) }
+    var activeCues by remember { mutableStateOf<List<Cue>>(emptyList()) }
 
     var syncMode by remember { mutableStateOf<SyncMode?>(null) }
     var syncDelayMs by remember { mutableLongStateOf(0L) }
@@ -456,9 +457,8 @@ fun LumenPlayerOverlay(
             }
 
             override fun onCues(cueGroup: CueGroup) {
-                activeCues = cueGroup.cues.mapNotNull { cue ->
-                    cue.text?.toString()?.takeIf { it.isNotBlank() }
-                }
+                // Keep the whole cue: it carries where on screen the line belongs.
+                activeCues = cueGroup.cues.filter { !it.text.isNullOrBlank() }
             }
 
             override fun onMediaItemTransition(mediaItem: ExoMediaItem?, reason: Int) {
@@ -969,11 +969,19 @@ fun LumenPlayerOverlay(
                             label = "subtitle_bottom",
                         )
                         if (activeCues.isNotEmpty() && !subtitlesDisabled) {
-                            SubtitleOverlayBox(
+                            val size = player?.videoSize
+                            PositionedSubtitles(
                                 cues = activeCues,
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .padding(start = 24.dp, end = 24.dp, bottom = subtitleBottom),
+                                videoAspect = if (aspectMode == VideoAspectMode.FIT && size != null &&
+                                    size.width > 0 && size.height > 0
+                                ) {
+                                    size.width * size.pixelWidthHeightRatio / size.height
+                                } else {
+                                    null
+                                },
+                                bottom = subtitleBottom,
+                                controlsShown = controlsVisible && !isControlsLocked,
+                                modifier = Modifier.padding(bottom = tabletopInset),
                             )
                         }
 
