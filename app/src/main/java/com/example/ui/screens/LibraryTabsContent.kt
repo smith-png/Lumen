@@ -891,7 +891,7 @@ private fun FolderMediaCard(
         modifier = Modifier
             .fillMaxWidth()
             .lumenPressScale(interactionSource)
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 4.dp, bottomEnd = 4.dp))
             .clickable(
                 interactionSource = interactionSource,
                 indication = ripple(color = MaterialTheme.colorScheme.primary),
@@ -901,7 +901,7 @@ private fun FolderMediaCard(
                 },
             )
             .testTag("folder_card_${folder.bucketId}"),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
         color = Color.Transparent,
     ) {
         Column(modifier = Modifier.padding(bottom = 4.dp)) {

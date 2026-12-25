@@ -157,7 +157,7 @@ fun PlaylistsTabContent(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(24.dp))
+                            .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 4.dp, bottomEnd = 4.dp))
                             .combinedClickable(
                                 onClick = {
                                     if (marked.isEmpty()) {
@@ -170,7 +170,7 @@ fun PlaylistsTabContent(
                                 },
                                 onLongClick = { toggle() },
                             ),
-                        shape = RoundedCornerShape(24.dp),
+                        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
                         color = Color.Transparent,
                     ) {
                     Column(Modifier.padding(bottom = 4.dp)) {
