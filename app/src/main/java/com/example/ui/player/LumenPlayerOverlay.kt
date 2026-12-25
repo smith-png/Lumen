@@ -178,10 +178,6 @@ fun LumenPlayerOverlay(
         mutableIntStateOf(session.currentIndex)
     }
     var isPlaying by remember(player) { mutableStateOf(player?.isPlaying == true) }
-    var hasRenderedFirstFrame by remember(session.sessionId, player) {
-        val current = session.queue.getOrElse(activeIndex) { session.currentItem }
-        mutableStateOf(current !is VideoItem || (player?.videoSize?.width ?: 0) > 0)
-    }
     var durationMs by remember(session.sessionId) {
         mutableLongStateOf(
             player?.duration?.takeIf { it > 0L } ?: session.currentItem.durationMs.coerceAtLeast(0L),
@@ -423,9 +419,6 @@ fun LumenPlayerOverlay(
         ) {
             activeIndex = initialIdx
         }
-        if ((player.videoSize.width) > 0) {
-            hasRenderedFirstFrame = true
-        }
 
         // Saves under whatever the player holds now. Once playback is cleared it holds
         // nothing, so closing cannot overwrite the saved position with zero.
@@ -445,10 +438,6 @@ fun LumenPlayerOverlay(
 
             override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
                 if (!isHoldingSpeed) playbackSpeed = playbackParameters.speed
-            }
-
-            override fun onRenderedFirstFrame() {
-                hasRenderedFirstFrame = true
             }
 
             override fun onTracksChanged(tracks: Tracks) {
@@ -472,7 +461,6 @@ fun LumenPlayerOverlay(
                     activeIndex = newIndex
                     onUpdateSessionIndex(newIndex)
                     val newItem = session.queue[newIndex]
-                    hasRenderedFirstFrame = newItem !is VideoItem
                     activeCues = emptyList()
                     errorInfo = null
                     durationMs = newItem.durationMs.coerceAtLeast(0L)
@@ -947,7 +935,6 @@ fun LumenPlayerOverlay(
                             player = player,
                             video = currentMediaItem,
                             aspectMode = aspectMode,
-                            hasRenderedFirstFrame = hasRenderedFirstFrame,
                             sharedKey = sharedKey,
                             zoom = zoom,
                             panX = panX,
@@ -1565,7 +1552,6 @@ private fun VideoStageWithAspect(
     player: Player?,
     video: VideoItem,
     aspectMode: VideoAspectMode,
-    hasRenderedFirstFrame: Boolean,
     sharedKey: MediaSharedElementKey,
     zoom: Float,
     panX: Float,
@@ -1639,16 +1625,6 @@ private fun VideoStageWithAspect(
                 )
             }
 
-            // Thumbnail shutter keeps shared element transition seamless until first decoded frame renders
-            if (!hasRenderedFirstFrame || player == null) {
-                MediaThumbnail(
-                    item = video,
-                    shape = RoundedCornerShape(0.dp),
-                    targetSizePx = 640,
-                    fallbackIconSize = 48.dp,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
         }
     }
 }
