@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="docs/icon.png" width="112" alt="Lumen icon">
-</p>
-
 <h1 align="center">Lumen</h1>
 
 <p align="center">
@@ -14,14 +10,6 @@
   <img src="https://img.shields.io/badge/Android-8.0%2B-c8713f" alt="Android 8.0 or newer">
   <img src="https://img.shields.io/badge/Kotlin-Compose-c8713f" alt="Kotlin and Compose">
 </p>
-
-## Screenshots
-
-| Library | Player |
-| :---: | :---: |
-| <img src="docs/screenshots/library.png" alt="Library"> | <img src="docs/screenshots/player.png" alt="Player"> |
-| **Side panel** | **Playlists** |
-| <img src="docs/screenshots/panel.png" alt="Side panel"> | <img src="docs/screenshots/playlists.png" alt="Playlists"> |
 
 ## Features
 
