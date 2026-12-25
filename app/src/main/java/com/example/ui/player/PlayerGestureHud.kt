@@ -107,9 +107,9 @@ class SystemMediaControllerHelper(
 fun VerticalGestureCapsuleHud(
     kind: PlayerGestureKind,
     fraction: Float,
+    visible: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val visible = kind != PlayerGestureKind.NONE
     val clamped = fraction.coerceIn(0f, 1f)
     val animatedFill by animateFloatAsState(
         targetValue = clamped,
@@ -191,10 +191,11 @@ fun VerticalGestureCapsuleHud(
 @Composable
 fun DoubleTapSeekFeedback(
     direction: DoubleTapSeekDirection,
+    visible: Boolean,
     modifier: Modifier = Modifier,
 ) {
     AnimatedVisibility(
-        visible = direction != DoubleTapSeekDirection.NONE,
+        visible = visible,
         enter = scaleIn(LumenMotion.SnappySpring, initialScale = 0.85f) + fadeIn(),
         exit = fadeOut(),
         modifier = modifier,

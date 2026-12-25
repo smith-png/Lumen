@@ -1001,12 +1001,19 @@ fun LumenPlayerOverlay(
                         }
 
                         // Gesture HUD capsules (Brightness on left, Volume on right)
+                        // Keep the last real state so the fade-out stays on its own side
+                        var lastHudKind by remember { mutableStateOf(PlayerGestureKind.BRIGHTNESS) }
+                        if (activeGestureKind != PlayerGestureKind.NONE) lastHudKind = activeGestureKind
+                        var lastSeekDirection by remember { mutableStateOf(DoubleTapSeekDirection.BACKWARD) }
+                        if (doubleTapDirection != DoubleTapSeekDirection.NONE) lastSeekDirection = doubleTapDirection
+
                         VerticalGestureCapsuleHud(
-                            kind = activeGestureKind,
+                            kind = lastHudKind,
+                            visible = activeGestureKind != PlayerGestureKind.NONE,
                             fraction = gestureFraction,
                             modifier = Modifier
                                 .align(
-                                    if (activeGestureKind == PlayerGestureKind.BRIGHTNESS) {
+                                    if (lastHudKind == PlayerGestureKind.BRIGHTNESS) {
                                         Alignment.CenterStart
                                     } else {
                                         Alignment.CenterEnd
@@ -1017,10 +1024,11 @@ fun LumenPlayerOverlay(
 
                         // Double-tap ±10s feedback pill
                         DoubleTapSeekFeedback(
-                            direction = doubleTapDirection,
+                            direction = lastSeekDirection,
+                            visible = doubleTapDirection != DoubleTapSeekDirection.NONE,
                             modifier = Modifier
                                 .align(
-                                    if (doubleTapDirection == DoubleTapSeekDirection.BACKWARD) {
+                                    if (lastSeekDirection == DoubleTapSeekDirection.BACKWARD) {
                                         Alignment.CenterStart
                                     } else {
                                         Alignment.CenterEnd
@@ -1251,8 +1259,7 @@ fun LumenPlayerOverlay(
                         val artwork: @Composable (Modifier) -> Unit = { artSize ->
                         Surface(
                             modifier = Modifier
-                                .then(artSize)
-                                .lumenSharedThumbnailBounds(sharedKey),
+                                .then(artSize),
                             shape = RoundedCornerShape(24.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
@@ -1614,7 +1621,7 @@ private fun VideoStageWithAspect(
         }
 
         Box(
-            modifier = zoomedModifier.lumenSharedThumbnailBounds(sharedKey),
+            modifier = zoomedModifier,
             contentAlignment = Alignment.Center,
         ) {
             if (player != null) {
