@@ -127,10 +127,14 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
     SceneTheme(shown) {
     CompositionLocalProvider(LocalImmersiveProgress provides { progress }) {
     if (shown != Scene.OFF) {
-        val sunAt = when (mode) {
-            0 -> 1f - remaining(Pomodoro.endAt, Pomodoro.left, now).toFloat() / Pomodoro.total()
-            1 -> 1f - remaining(CountdownTimer.endAt, CountdownTimer.left, now).toFloat() / CountdownTimer.total
-            else -> Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalTime().toSecondOfDay() / 86400f
+        val sunAt = {
+            val time = System.currentTimeMillis()
+            when (mode) {
+                0 -> 1f - remaining(Pomodoro.endAt, Pomodoro.left, time).toFloat() / Pomodoro.total()
+                1 -> 1f - remaining(CountdownTimer.endAt, CountdownTimer.left, time).toFloat() / CountdownTimer.total
+                else -> Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).toLocalTime()
+                    .toNanoOfDay() / 86_400e9f
+            }
         }
         SceneBackground(shown, sunAt, Modifier.fillMaxSize().graphicsLayer {
             alpha = if (scene == Scene.OFF) progress else 1f

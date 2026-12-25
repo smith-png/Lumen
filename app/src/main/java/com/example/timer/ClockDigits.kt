@@ -6,6 +6,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -40,15 +43,19 @@ internal fun clockEms(text: String): Float {
 /** The one clock face used by the dials and the immersive view. Digits never jiggle. */
 @Composable
 internal fun ClockDigits(text: String, fontSize: TextUnit, scene: Scene, modifier: Modifier = Modifier) {
+    // Without a scene the digits follow the accent, darker on light backgrounds.
+    val accent = MaterialTheme.colorScheme.primary
+    val light = MaterialTheme.colorScheme.background.luminance() > 0.5f
     val (top, bottom) = when (scene) {
-        Scene.OFF -> Color.White to Color(0xFFD0BCFF)
+        Scene.OFF -> if (light) accent to lerp(accent, Color.Black, 0.4f)
+            else lerp(accent, Color.White, 0.85f) to lerp(accent, Color.White, 0.3f)
         Scene.DAWN -> Color(0xFF2F5247) to Color(0xFF13201B)
-        Scene.DUSK -> Color(0xFFFFF4DC) to Color(0xFFFFD27A)
+        Scene.DUSK -> Color(0xFF452784) to Color(0xFF381E72)
     }
     val glow = when (scene) {
         Scene.OFF -> Color.Transparent
         Scene.DAWN -> Color(0x88FFFFFF)
-        Scene.DUSK -> Color(0x66FFC870)
+        Scene.DUSK -> Color(0xCCFFE3B0)
     }
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current

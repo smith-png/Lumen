@@ -1,5 +1,7 @@
 package com.example.ui.player
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -58,6 +60,7 @@ internal fun PlayerTopBar(
             ) {
             // Speed geometric button
             val speedSource = remember { MutableInteractionSource() }
+            val speedDescription = stringResource(R.string.player_cd_speed) + " " + formatSpeedLabel(playbackSpeed)
             val speedChanged = kotlin.math.abs(playbackSpeed - 1.0f) > 0.02f
             val speedColor = if (speedChanged) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
             Box(
@@ -76,15 +79,9 @@ internal fun PlayerTopBar(
                     modifier = Modifier.padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = Ph.Gauge,
-                        contentDescription = stringResource(R.string.player_cd_speed),
-                        tint = speedColor,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = formatSpeedLabel(playbackSpeed),
+                        modifier = Modifier.padding(horizontal = 4.dp).semantics { contentDescription = speedDescription },
                         style = MaterialTheme.typography.labelMedium,
                         color = speedColor,
                     )

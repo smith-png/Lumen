@@ -12,8 +12,8 @@ internal enum class Scene(
     val label: String, val top: Color, val low: Color, val orb: Color, val near: Color, val far: Color,
 ) {
     OFF("Off", Color.Black, Color.Black, Color.Black, Color.Black, Color.Black),
-    DAWN("Dawn hills", Color(0xFF7FA3A8), Color(0xFFEFE3C4), Color(0xFFFFF0D0), Color(0xFF3C5A50), Color(0xFF9DB6B4)),
-    DUSK("Desert dusk", Color(0xFF3A2352), Color(0xFFF08A5D), Color(0xFFFFD27A), Color(0xFF431D36), Color(0xFFB5607A)),
+    DAWN("Dawn hills", Color(0xFF4F8FA8), Color(0xFFF6DFA6), Color(0xFFFFF3C4), Color(0xFF1F4A38), Color(0xFF4F8A84)),
+    DUSK("Desert dusk", Color(0xFF241C62), Color(0xFFF59A66), Color(0xFFFFD27A), Color(0xFF26165A), Color(0xFF9A5C9E)),
 }
 
 /** Colours that stay readable over a scene. Layouts are untouched. */
@@ -28,7 +28,9 @@ internal fun SceneTheme(scene: Scene, content: @Composable () -> Unit) {
             outlineVariant = Color(0x5517231F),
         )
         Scene.DUSK -> darkColorScheme(
-            primary = Color(0xFFFFD27A), surfaceContainerLow = Color(0x80200F2A),
+            primary = Color(0xFFFFD27A), onPrimary = Color(0xFF381E72),
+            surfaceContainerLow = Color(0x8A1E1650), surfaceContainer = Color(0xFF261D5C),
+            surfaceContainerHigh = Color(0xFF2E2468), secondaryContainer = Color(0xFF3B2E80),
             onSurface = Color.White, outlineVariant = Color(0x55FFFFFF),
         )
     }
@@ -44,23 +46,44 @@ private fun noise(a: Int, b: Int): Float {
 
 /** Ridges glide towards the viewer; the sun crosses the sky as [progress] goes from 0 to 1. */
 @Composable
-internal fun SceneBackground(scene: Scene, progress: Float, modifier: Modifier = Modifier) {
+internal fun SceneBackground(scene: Scene, progress: () -> Float, modifier: Modifier = Modifier) {
     var time by remember { mutableFloatStateOf(0f) }
+    // The sun is read every frame, so it moves evenly and glides back after a reset.
+    val target by rememberUpdatedState(progress)
+    var shown by remember { mutableFloatStateOf(progress()) }
     LaunchedEffect(Unit) {
         val start = withFrameNanos { it }
-        while (true) withFrameNanos { time = (it - start) / 1e9f }
+        var last = start
+        while (true) withFrameNanos { frame ->
+            time = (frame - start) / 1e9f
+            val step = ((frame - last) / 1e9f).coerceIn(0f, 0.05f)
+            last = frame
+            val goal = target().coerceIn(0f, 1f)
+            val gap = goal - shown
+            shown = if (abs(gap) < 0.003f) goal else shown + gap * (1f - exp(-4f * step))
+        }
     }
     Canvas(modifier) {
         val w = size.width
         val h = size.height
         val horizon = h * 0.5f
-        drawRect(Brush.verticalGradient(listOf(scene.top, scene.low), endY = horizon))
+        val sky = if (scene == Scene.DUSK) {
+            Brush.verticalGradient(
+                0f to scene.top, 0.3f to Color(0xFF6C478F), 0.62f to Color(0xFFD5718A), 1f to scene.low,
+                endY = horizon,
+            )
+        } else {
+            Brush.verticalGradient(listOf(scene.top, scene.low), endY = horizon)
+        }
+        drawRect(sky)
+        // Dawn keeps less haze, so its hill layers stay distinct.
+        val haze = if (scene == Scene.DAWN) 0.5f else 0.75f
         drawRect(lerp(scene.far, scene.low, 0.7f), Offset(0f, horizon))
         if (scene == Scene.DUSK) repeat(70) { i ->
             val a = 0.3f + 0.4f * abs(sin(time * 0.6f + i))
             drawCircle(Color.White.copy(alpha = a), 1.5f, Offset(noise(i, 1) * w, noise(i, 2) * horizon * 0.8f))
         }
-        val p = progress.coerceIn(0f, 1f)
+        val p = shown
         val sun = Offset(w * (0.1f + 0.8f * p), horizon * (1f - 0.72f * sin(PI.toFloat() * (0.08f + 0.84f * p))))
         val r = minOf(w, h) * 0.055f
         drawCircle(Brush.radialGradient(listOf(scene.orb.copy(alpha = 0.6f), Color.Transparent), sun, r * 3f), r * 3f, sun)
@@ -79,7 +102,7 @@ internal fun SceneBackground(scene: Scene, progress: Float, modifier: Modifier =
             lineTo(w, horizon + 2f)
             close()
         }
-        drawPath(mountains, lerp(scene.far, scene.low, 0.45f))
+        drawPath(mountains, lerp(scene.far, scene.low, if (scene == Scene.DAWN) 0.25f else 0.45f))
 
         val cam = time * 0.9f
         val f = maxOf(w, h) * 0.55f
@@ -89,7 +112,7 @@ internal fun SceneBackground(scene: Scene, progress: Float, modifier: Modifier =
             val z = n - cam
             val k = f / z
             val fog = (z / 42f).coerceIn(0f, 1f).pow(0.8f)
-            val colour = lerp(lerp(scene.near, scene.far, fog), scene.low, fog * 0.75f)
+            val colour = lerp(lerp(scene.near, scene.far, fog), scene.low, fog * haze)
             val ridge = Path().apply {
                 moveTo(0f, h)
                 for (s in 0..90) {
