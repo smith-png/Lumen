@@ -770,6 +770,14 @@ fun LumenPlayerOverlay(
                                         if (isControlsLocked || errorInfo != null || player == null) {
                                             return@detectTapGestures
                                         }
+                                        // Middle third plays or pauses; the sides still seek.
+                                        val third = stageSize.width / 3f
+                                        if (offset.x >= third && offset.x <= third * 2f) {
+                                            haptics.click()
+                                            if (player.isPlaying) player.pause() else player.play()
+                                            interactionTick++
+                                            return@detectTapGestures
+                                        }
                                         val isLeft = offset.x < stageSize.width / 2f
                                         val targetPos = if (isLeft) {
                                             (player.currentPosition - (PlayerPrefs.seekStep * 1000L)).coerceAtLeast(0L)
