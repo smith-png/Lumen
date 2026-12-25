@@ -8,8 +8,14 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.util.Size
 import android.widget.RemoteViews
 import androidx.compose.ui.graphics.toArgb
@@ -27,6 +33,10 @@ internal fun widgetAccent(context: Context): AccentColor {
 /** Music only: videos never replace what is shown here. */
 class NowPlayingWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = draw(context)
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context, manager: AppWidgetManager, id: Int, newOptions: Bundle,
+    ) = draw(context)
 
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action
@@ -92,6 +102,29 @@ class NowPlayingWidget : AppWidgetProvider() {
             }
         }
 
+        /** "Quavo_Future_-_BA_(mp3.pm)" becomes "Quavo Future - BA". */
+        private fun cleanTitle(raw: String?): String? = raw
+            ?.replace(Regex("\\.(mp3|m4a|flac|wav|ogg|aac|opus)$", RegexOption.IGNORE_CASE), "")
+            ?.replace(Regex("[\\[(][^\\])]*\\.(com|net|org|pm|in|cc|me)[^\\])]*[\\])]", RegexOption.IGNORE_CASE), "")
+            ?.replace('_', ' ')
+            ?.replace(Regex("\\s+"), " ")
+            ?.trim(' ', '-')
+            ?.takeIf { it.isNotEmpty() }
+
+        /** Centre square with rounded corners. */
+        private fun rounded(source: Bitmap): Bitmap {
+            val side = minOf(source.width, source.height)
+            val out = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(out)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            canvas.drawRoundRect(0f, 0f, 256f, 256f, 36f, 36f, paint)
+            paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
+            val left = (source.width - side) / 2
+            val top = (source.height - side) / 2
+            canvas.drawBitmap(source, Rect(left, top, left + side, top + side), Rect(0, 0, 256, 256), paint)
+            return out
+        }
+
         fun draw(context: Context) {
             val manager = AppWidgetManager.getInstance(context) ?: return
             val ids = manager.getAppWidgetIds(ComponentName(context, NowPlayingWidget::class.java))
@@ -109,21 +142,36 @@ class NowPlayingWidget : AppWidgetProvider() {
                 context, code, Intent(context, NowPlayingWidget::class.java).setAction(action),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-            val views = RemoteViews(context.packageName, R.layout.widget_now_playing)
-            views.setTextViewText(R.id.np_title, saved.getString("song", null) ?: "Nothing playing")
-            views.setTextViewText(R.id.np_artist, saved.getString("artist", null) ?: "Lumen")
-            if (cover != null) views.setImageViewBitmap(R.id.np_art, cover)
-            else views.setImageViewResource(R.id.np_art, widgetAccent(context).emblem)
-            views.setImageViewResource(
-                R.id.np_toggle,
-                if (current?.isPlaying == true) R.drawable.widget_pause else R.drawable.widget_play,
-            )
-            views.setInt(R.id.np_toggle, "setColorFilter", widgetAccent(context).color.toArgb())
-            views.setOnClickPendingIntent(R.id.np_root, open)
-            views.setOnClickPendingIntent(R.id.np_previous, press(PREVIOUS, 10))
-            views.setOnClickPendingIntent(R.id.np_toggle, press(TOGGLE, 11))
-            views.setOnClickPendingIntent(R.id.np_next, press(NEXT, 12))
-            ids.forEach { manager.updateAppWidget(it, views) }
+            val title = cleanTitle(saved.getString("song", null)) ?: "Nothing playing"
+            val artist = saved.getString("artist", null)
+                ?.takeUnless { it.isBlank() || it.contains("unknown", ignoreCase = true) } ?: "Lumen"
+            val square = cover?.let(::rounded)
+            val accent = widgetAccent(context)
+            fun face(w: Float, h: Float): RemoteViews {
+                val compact = w < 220f || h < 90f
+                val views = RemoteViews(
+                    context.packageName,
+                    if (compact) R.layout.widget_now_playing_compact else R.layout.widget_now_playing,
+                )
+                views.setInt(R.id.np_bg, "setColorFilter", accent.containerDark.toArgb())
+                if (!compact) {
+                    views.setTextViewText(R.id.np_title, title)
+                    views.setTextViewText(R.id.np_artist, artist)
+                    if (square != null) views.setImageViewBitmap(R.id.np_art, square)
+                    else views.setImageViewResource(R.id.np_art, accent.emblem)
+                }
+                views.setImageViewResource(
+                    R.id.np_toggle,
+                    if (current?.isPlaying == true) R.drawable.widget_pause else R.drawable.widget_play,
+                )
+                views.setInt(R.id.np_toggle, "setColorFilter", accent.color.toArgb())
+                views.setOnClickPendingIntent(R.id.np_root, open)
+                views.setOnClickPendingIntent(R.id.np_previous, press(PREVIOUS, 10))
+                views.setOnClickPendingIntent(R.id.np_toggle, press(TOGGLE, 11))
+                views.setOnClickPendingIntent(R.id.np_next, press(NEXT, 12))
+                return views
+            }
+            ids.forEach { manager.updateAppWidget(it, responsive(manager, it, ::face)) }
         }
     }
 }

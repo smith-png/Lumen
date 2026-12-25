@@ -102,4 +102,7 @@
     <string name="player_background_audio_off">Background audio paused on exit</string>
     <string name="player_audio_delay_active">Audio delay %1$s ms</string>
     <string name="mini_player_cd_stop">Stop playback</string>
+    <string name="widget_clock_description">A clock over dawn or dusk scenery.</string>
+    <string name="widget_now_playing_description">Control the music playing in Lumen.</string>
+    <string name="widget_resume_description">Pick up your last video.</string>
 </resources>

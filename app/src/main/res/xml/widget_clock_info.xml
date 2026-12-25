@@ -7,4 +7,9 @@
     android:updatePeriodMillis="0"
     android:configure="com.example.timer.ClockWidgetSetup"
     android:widgetFeatures="reconfigurable"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="50dp"
+    android:description="@string/widget_clock_description"
+    android:previewImage="@drawable/preview_clock"
+    android:previewLayout="@layout/preview_clock"
     android:widgetCategory="home_screen" />

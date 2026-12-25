@@ -8,7 +8,9 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
@@ -25,6 +27,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /** Continue watching: thumbnail, progress and time left for the last video. */
 class ResumeWidget : AppWidgetProvider() {
@@ -69,7 +74,7 @@ class ResumeWidget : AppWidgetProvider() {
             val id = saved.getLong("id", 0L)
             val position = if (uri == null) 0L else PlaybackPositionStore(context).getSavedPosition(id)
             val duration = uri?.let { durationOf(context, it) } ?: 0L
-            val thumb = uri?.let { thumbnail(context, it) }
+            val thumb = uri?.let { thumbnail(context, it, position, duration) }
             val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (uri != null) intent.setAction(Intent.ACTION_VIEW).setData(uri).putExtra("media_id", id)
             val open = PendingIntent.getActivity(
@@ -78,7 +83,7 @@ class ResumeWidget : AppWidgetProvider() {
             val started = position > 0L && duration > position
             ids.forEach {
                 val views = RemoteViews(context.packageName, R.layout.widget_resume)
-                views.setTextViewText(R.id.widget_title, saved.getString("title", null) ?: "Open Lumen")
+                views.setTextViewText(R.id.widget_title, displayTitle(context, uri, saved.getString("title", null)))
                 views.setTextViewText(
                     R.id.widget_left,
                     if (started) "${((duration - position) / 60_000L).coerceAtLeast(1L)} min left" else "Continue watching",
@@ -97,9 +102,52 @@ class ResumeWidget : AppWidgetProvider() {
                 ?.use { if (it.moveToFirst()) it.getLong(0) else 0L }
         }.getOrNull() ?: 0L
 
-        private fun thumbnail(context: Context, uri: Uri): Bitmap? =
-            if (Build.VERSION.SDK_INT < 29) null
+        /** Camera and number-only file names say nothing, so show the date instead. */
+        private fun displayTitle(context: Context, uri: Uri?, title: String?): String {
+            if (uri == null) return "Open Lumen"
+            val generic = Regex(
+                "(\\d+|(VID|MOV|PXL|video|Screenrecorder|Screen_Recording)[-_ ]?\\d[\\w\\-. ()]*)(\\.\\w+)?",
+                RegexOption.IGNORE_CASE,
+            )
+            if (title != null && !generic.matches(title)) return title
+            val seconds = runCatching {
+                context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.DATE_MODIFIED), null, null, null)
+                    ?.use { if (it.moveToFirst()) it.getLong(0) else 0L }
+            }.getOrNull() ?: 0L
+            return if (seconds <= 0L) "Video"
+            else "Video · " + SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(seconds * 1000L))
+        }
+
+        /** The frame where playback stopped; if that is black, a few later ones are tried. */
+        private fun thumbnail(context: Context, uri: Uri, position: Long, duration: Long): Bitmap? {
+            if (Build.VERSION.SDK_INT >= 27) {
+                val retriever = MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(context, uri)
+                    val times = listOf(position, duration / 10, duration / 4, duration / 2).filter { it > 0L }
+                    for (time in times) {
+                        val frame = retriever.getScaledFrameAtTime(
+                            time * 1000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 480, 270,
+                        ) ?: continue
+                        if (!isDark(frame)) return frame
+                    }
+                } catch (_: Exception) {
+                    // Fall through to the system thumbnail.
+                } finally {
+                    runCatching { retriever.release() }
+                }
+            }
+            return if (Build.VERSION.SDK_INT < 29) null
             else runCatching { context.contentResolver.loadThumbnail(uri, Size(480, 270), null) }.getOrNull()
+        }
+
+        private fun isDark(frame: Bitmap): Boolean {
+            var total = 0f
+            for (x in 1..8) for (y in 1..8) {
+                total += Color.luminance(frame.getPixel(frame.width * x / 9, frame.height * y / 9))
+            }
+            return total / 64f < 0.02f
+        }
 
         private fun bar(context: Context, fraction: Float): Bitmap {
             val bitmap = Bitmap.createBitmap(400, 8, Bitmap.Config.ARGB_8888)
