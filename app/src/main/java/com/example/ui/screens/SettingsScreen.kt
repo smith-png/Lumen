@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.ui.graphics.Color
+import com.example.ui.components.rowDivider
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.runtime.LaunchedEffect
@@ -122,6 +124,13 @@ fun SettingsScreen(
                             .padding(start = 16.dp, end = 16.dp, top = 72.dp, bottom = 24.dp),
                     ) {
                         val section: @Composable (SettingsPage) -> Unit = { shown ->
+                        // One panel per page; the rows inside are divided by hairlines.
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(MaterialTheme.shapes.large)
+                                .background(MaterialTheme.colorScheme.surfaceContainerLow),
+                        ) {
                         when (shown) {
                             SettingsPage.ROOT -> FolderList(onOpen = {
                                 haptics.tick()
@@ -138,6 +147,7 @@ fun SettingsScreen(
                             SettingsPage.NETWORK -> NetworkSection()
                             SettingsPage.ABOUT -> AboutSection()
                             SettingsPage.ACCENT -> AccentPage()
+                        }
                         }
                         }
                         if (wide) {
@@ -209,9 +219,9 @@ private fun FolderList(onOpen: (SettingsPage) -> Unit) {
     val folders = SettingsPage.entries.filter { it != SettingsPage.ROOT && it != SettingsPage.ACCENT }
     BoxWithConstraints {
         val columns = if (maxWidth >= 520.dp) 2 else 1
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column {
             folders.chunked(columns).forEach { pair ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row {
                     pair.forEach { FolderPill(it, Modifier.weight(1f)) { onOpen(it) } }
                 }
             }
@@ -232,8 +242,7 @@ private fun FolderPill(folder: SettingsPage, modifier: Modifier, onClick: () -> 
     }
     Row(
         modifier = modifier
-            .clip(MaterialTheme.shapes.large)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .rowDivider(70.dp)
             .clickable(onClick = onClick)
             .testTag("settings_folder_${folder.name.lowercase()}")
             .padding(start = 10.dp, end = 18.dp, top = 10.dp, bottom = 10.dp),
@@ -272,8 +281,7 @@ private fun AppearanceSection(onOpenAccent: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.large)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .rowDivider(24.dp)
             .clickable(onClick = onOpenAccent)
             .testTag("settings_accent_row")
             .padding(horizontal = 24.dp, vertical = 14.dp),
@@ -292,14 +300,11 @@ private fun AppearanceSection(onOpenAccent: () -> Unit) {
         Icon(Ph.CaretRight, contentDescription = null)
     }
 
-    Spacer(Modifier.height(8.dp))
-
     val haptics = rememberLumenHaptics()
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.large)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .rowDivider(24.dp)
             .toggleable(
                 value = AccentStore.amoled,
                 role = Role.Switch,
@@ -330,8 +335,7 @@ private fun SwitchRow(title: String, detail: String, checked: Boolean, onChange:
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.large)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .rowDivider(24.dp)
             .toggleable(value = checked, role = Role.Switch, onValueChange = {
                 haptics.tick()
                 onChange(it)
@@ -350,7 +354,6 @@ private fun SwitchRow(title: String, detail: String, checked: Boolean, onChange:
         Spacer(Modifier.width(12.dp))
         Switch(checked = checked, onCheckedChange = null)
     }
-    Spacer(Modifier.height(8.dp))
 }
 
 @Composable
@@ -462,7 +465,7 @@ private fun LibrarySection(onRescan: () -> Unit) {
         onRescan()
         rescanStarted = true
     }
-    if (done.isNotEmpty()) Text(done, style = MaterialTheme.typography.labelMedium)
+    if (done.isNotEmpty()) Text(done, modifier = Modifier.padding(24.dp, 12.dp), style = MaterialTheme.typography.labelMedium)
 }
 
 @Composable
@@ -470,7 +473,7 @@ private fun NetworkSection() {
     val context = androidx.compose.ui.platform.LocalContext.current
     var failed by remember { mutableStateOf(false) }
     ActionRow("Open Phone info") { failed = !openPhoneInfo(context) }
-    if (failed) Text("This phone blocks the Phone info screen", style = MaterialTheme.typography.labelMedium)
+    if (failed) Text("This phone blocks the Phone info screen", modifier = Modifier.padding(24.dp, 12.dp), style = MaterialTheme.typography.labelMedium)
 }
 
 /** Android's hidden radio screen. Its class has moved between versions, so try each. */
@@ -525,16 +528,16 @@ private fun AboutSection() {
 private fun AccentPage() {
     val context = LocalContext.current
     val haptics = rememberLumenHaptics()
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column {
         AccentColor.entries.forEach { accent ->
             val selected = accent == AccentStore.current
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.large)
+                    .rowDivider(72.dp)
                     .background(
                         if (selected) MaterialTheme.colorScheme.primaryContainer
-                        else MaterialTheme.colorScheme.surfaceContainerLow,
+                        else Color.Transparent,
                     )
                     .selectable(
                         selected = selected,
@@ -564,7 +567,7 @@ private fun AccentPage() {
             "The app icon changes after you leave Lumen.",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
+            modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 12.dp),
         )
     }
 }
@@ -603,13 +606,11 @@ private fun SettingsCard(onClick: (() -> Unit)? = null, content: @Composable Col
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.large)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .rowDivider(24.dp)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 24.dp, vertical = 14.dp),
         content = content,
     )
-    Spacer(Modifier.height(8.dp))
 }
 
 @Composable

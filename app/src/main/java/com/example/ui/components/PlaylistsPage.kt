@@ -73,10 +73,9 @@ fun PlaylistsTabContent(
             val shown = keys.filter { ItemActions.known[it]?.title.orEmpty().contains(query, true) }
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                color = Color.Transparent,
             ) {
-                Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Action(Ph.ArrowLeft, "Back") { openName = null }
                     Column(Modifier.weight(1f).padding(start = 8.dp)) {
                         Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -98,7 +97,6 @@ fun PlaylistsTabContent(
             if (keys.isEmpty()) Empty("This playlist is empty.", "Add videos and songs") { picking = true }
             LazyColumn(
                 Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(bottom = bottom),
             ) {
                 items(shown, key = { it }) { k ->
@@ -173,13 +171,9 @@ fun PlaylistsTabContent(
                                 onLongClick = { toggle() },
                             ),
                         shape = RoundedCornerShape(24.dp),
-                        color = if (picked) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerLow
-                        },
+                        color = Color.Transparent,
                     ) {
-                    Column(Modifier.padding(10.dp)) {
+                    Column(Modifier.padding(bottom = 4.dp)) {
                         Cover(keys.firstNotNullOfOrNull { ItemActions.known[it] }, picked)
                         Text(
                             n,
@@ -243,14 +237,14 @@ private fun Cover(item: MediaItem?, picked: Boolean) {
             .fillMaxWidth()
             .aspectRatio(16f / 10f)
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .background(coverTint())
             .then(if (picked) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, shape) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         if (item != null) {
             MediaThumbnail(item, Modifier.fillMaxSize(), shape = shape)
         } else {
-            Icon(Ph.Playlist, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Ph.Playlist, null, Modifier.size(36.dp), tint = MaterialTheme.colorScheme.primary)
         }
         if (picked) {
             Icon(
@@ -309,7 +303,6 @@ private fun ColumnScope.Picker(name: String, onDone: () -> Unit) {
     }
     LazyColumn(
         Modifier.weight(1f),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(bottom = 96.dp + LocalBottomBarInset.current),
     ) {
         items(shown, key = { it.key() }) { item ->
@@ -330,12 +323,11 @@ private fun Action(icon: ImageVector, label: String, enabled: Boolean = true, on
 @Composable
 private fun Entry(item: MediaItem?, title: String, subtitle: String, onClick: () -> Unit, actions: @Composable RowScope.() -> Unit) {
     Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth(),
+        color = Color.Transparent,
+        modifier = Modifier.fillMaxWidth().rowDivider(if (item != null) 118.dp else 0.dp),
     ) {
         Row(
-            Modifier.clickable(onClick = onClick).padding(start = 10.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+            Modifier.clickable(onClick = onClick).padding(vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (item != null) {

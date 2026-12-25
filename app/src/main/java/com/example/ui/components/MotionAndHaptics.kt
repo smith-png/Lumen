@@ -165,7 +165,7 @@ fun MediaThumbnail(
     Box(
         modifier = modifier
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            .background(if (showFallback) coverTint() else MaterialTheme.colorScheme.surfaceContainerHigh),
         contentAlignment = Alignment.Center,
     ) {
         if (showFallback) {
@@ -175,7 +175,7 @@ fun MediaThumbnail(
                     is AudioItem -> Ph.MusicNote
                 },
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(fallbackIconSize),
             )
         } else {

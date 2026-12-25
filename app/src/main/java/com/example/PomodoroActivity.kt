@@ -1,5 +1,17 @@
 package com.example
 
+import com.example.ui.icons.Ph
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.saveable.rememberSaveable
+import kotlin.math.ceil
+import java.util.Date
+import android.text.format.DateFormat
 import android.Manifest
 import android.app.*
 import android.content.*
@@ -13,17 +25,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
@@ -134,6 +142,78 @@ class PomodoroReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         Pomodoro.load(context)
         Pomodoro.finishIfDue(context)
+        CountdownTimer.load(context)
+        CountdownTimer.finishIfDue(context)
+    }
+}
+
+/** The plain countdown timer, saved like the Pomodoro one. */
+object CountdownTimer {
+    var endAt by mutableStateOf(0L) // 0 while stopped
+    var left by mutableStateOf(5 * 60_000L)
+    var total by mutableStateOf(5 * 60_000L)
+
+    private fun prefs(c: Context) = c.getSharedPreferences("lumen_timer", Context.MODE_PRIVATE)
+
+    fun load(c: Context) {
+        val p = prefs(c)
+        total = p.getLong("total", 5 * 60_000L)
+        left = p.getLong("left", total)
+        endAt = p.getLong("end", 0L)
+    }
+
+    private fun save(c: Context) =
+        prefs(c).edit().putLong("total", total).putLong("left", left).putLong("end", endAt).apply()
+
+    private fun alarm(c: Context) = PendingIntent.getBroadcast(
+        c, 9, Intent(c, PomodoroReceiver::class.java),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    fun start(c: Context) {
+        endAt = System.currentTimeMillis() + left
+        val manager = c.getSystemService(AlarmManager::class.java)
+        if (Build.VERSION.SDK_INT < 31 || manager.canScheduleExactAlarms()) {
+            manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endAt, alarm(c))
+        } else {
+            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endAt, alarm(c))
+        }
+        save(c)
+    }
+
+    fun pause(c: Context) {
+        left = (endAt - System.currentTimeMillis()).coerceIn(0L, left)
+        c.getSystemService(AlarmManager::class.java).cancel(alarm(c))
+        endAt = 0L
+        save(c)
+    }
+
+    /** Stops the timer and sets a new length, between 1 and 180 minutes. */
+    fun set(c: Context, length: Long = total) {
+        c.getSystemService(AlarmManager::class.java).cancel(alarm(c))
+        endAt = 0L
+        total = length.coerceIn(60_000L, 180 * 60_000L)
+        left = total
+        save(c)
+    }
+
+    fun finishIfDue(c: Context) {
+        if (endAt == 0L || System.currentTimeMillis() < endAt - 500L) return
+        set(c)
+        val manager = c.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel("timer", "Timer", NotificationManager.IMPORTANCE_HIGH),
+        )
+        val open = PendingIntent.getActivity(
+            c, 10, Intent(c, PomodoroActivity::class.java).putExtra("mode", 1), PendingIntent.FLAG_IMMUTABLE,
+        )
+        manager.notify(
+            9,
+            Notification.Builder(c, "timer")
+                .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                .setContentTitle("Timer done")
+                .setContentIntent(open).setAutoCancel(true).build(),
+        )
     }
 }
 
@@ -142,32 +222,48 @@ class PomodoroActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         Pomodoro.load(this)
+        CountdownTimer.load(this)
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        val start = intent.getIntExtra("mode", 0)
         setContent {
             LumenTheme {
-                Surface(Modifier.fillMaxSize()) { PomodoroScreen(onBack = ::finish) }
+                Surface(Modifier.fillMaxSize()) { TimeScreen(start, onBack = ::finish) }
             }
         }
     }
 }
 
+private val TimeFont = FontFamily(Font(R.font.syne_regular, FontWeight.Normal))
+
+/** Time left, rounded up. Capped at the saved value, because [now] can be slightly old right after Start. */
+private fun remaining(endAt: Long, saved: Long, now: Long) =
+    if (endAt > 0L) (endAt - now).coerceIn(0L, saved) else saved
+
+private fun clockText(millis: Long): String {
+    val s = (millis + 999) / 1000
+    return "%02d:%02d".format(s / 60, s % 60)
+}
+
 @Composable
-private fun PomodoroScreen(onBack: () -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
+private fun TimeScreen(start: Int, onBack: () -> Unit) {
+    val context = LocalContext.current.applicationContext
+    var mode by rememberSaveable { mutableIntStateOf(start) } // 0 Pomodoro, 1 Timer, 2 Clock
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
             now = System.currentTimeMillis()
             Pomodoro.finishIfDue(context)
+            CountdownTimer.finishIfDue(context)
             delay(200L)
         }
     }
-    val running = Pomodoro.endAt > 0L
-    val left = if (running) (Pomodoro.endAt - now).coerceAtLeast(0L) else Pomodoro.left
-    val seconds = (left + 999) / 1000
-    val fraction = (left.toFloat() / Pomodoro.total()).coerceIn(0f, 1f)
-    val colors = MaterialTheme.colorScheme
-    val accent = if (Pomodoro.phase == Phase.FOCUS) colors.primary else colors.tertiary
+    // Timer stays awake while counting; Clock stays awake while open.
+    val view = LocalView.current
+    val awake = mode == 2 || (mode == 1 && CountdownTimer.endAt > 0L)
+    DisposableEffect(view, awake) {
+        view.keepScreenOn = awake
+        onDispose { view.keepScreenOn = false }
+    }
 
     Column(
         Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -175,54 +271,149 @@ private fun PomodoroScreen(onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onBack) { Icon(Icons.Filled.Close, "Close") }
-            Text("Pomodoro", style = MaterialTheme.typography.titleLarge)
+            IconButton(onBack) { Icon(Ph.X, "Close") }
+            Text(listOf("Pomodoro", "Timer", "Clock")[mode], style = MaterialTheme.typography.titleLarge)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Phase.values().forEach { p ->
-                LumenChip(p.label, Pomodoro.phase == p, { Pomodoro.set(context, p) })
+            listOf("Pomodoro", "Timer", "Clock").forEachIndexed { i, label ->
+                LumenChip(label, mode == i, { mode = i })
             }
         }
-        Box(Modifier.widthIn(max = 340.dp).fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
-            val track = colors.surfaceContainerHigh
-            Canvas(Modifier.fillMaxSize()) {
-                val width = 18.dp.toPx()
-                val inset = Offset(width / 2, width / 2)
-                val arc = Size(size.width - width, size.height - width)
-                drawArc(track, 0f, 360f, false, inset, arc, style = Stroke(width))
-                drawArc(accent, -90f, 360f * fraction, false, inset, arc, style = Stroke(width, cap = StrokeCap.Round))
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("%02d:%02d".format(seconds / 60, seconds % 60), fontSize = 68.sp,
-                    style = MaterialTheme.typography.displayLarge)
-                Text(Pomodoro.phase.label, color = accent, style = MaterialTheme.typography.titleMedium)
+        when (mode) {
+            0 -> PomodoroMode(context, now)
+            1 -> TimerMode(context, now)
+            else -> ClockMode(context, now)
+        }
+    }
+}
+
+/** Sixty ticks around the digits; the lit ones show how much is left. */
+@Composable
+private fun Dial(fraction: Float, accent: Color, content: @Composable ColumnScope.() -> Unit) {
+    val track = MaterialTheme.colorScheme.outlineVariant
+    Box(
+        Modifier.widthIn(max = 340.dp).fillMaxWidth().aspectRatio(1f),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val lit = ceil(60 * fraction.coerceIn(0f, 1f)).toInt()
+            repeat(60) { i ->
+                val length = (if (i % 5 == 0) 18 else 10).dp.toPx()
+                rotate(i * 6f) {
+                    drawLine(
+                        if (i < lit) accent else track,
+                        Offset(center.x, 2.dp.toPx()),
+                        Offset(center.x, 2.dp.toPx() + length),
+                        3.dp.toPx(),
+                        StrokeCap.Round,
+                    )
+                }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            repeat(4) { i ->
-                Box(Modifier.size(12.dp).clip(CircleShape)
-                    .background(if (i < Pomodoro.done % 4) colors.primary else colors.surfaceContainerHigh))
-            }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, content = content)
+    }
+}
+
+@Composable
+private fun Digits(text: String, size: Int = 64) {
+    Text(
+        text,
+        fontFamily = TimeFont,
+        fontSize = size.sp,
+        maxLines = 1,
+        softWrap = false,
+        style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
+    )
+}
+
+@Composable
+private fun Controls(running: Boolean, onToggle: () -> Unit, onReset: () -> Unit, onSkip: (() -> Unit)? = null) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+        FilledTonalIconButton(onReset, Modifier.size(56.dp)) { Icon(Ph.ArrowCounterClockwise, "Reset") }
+        FilledIconButton(onToggle, Modifier.size(88.dp)) {
+            Icon(if (running) Ph.PauseFill else Ph.PlayFill, if (running) "Pause" else "Start", Modifier.size(38.dp))
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-            FilledTonalIconButton({ Pomodoro.set(context, Pomodoro.phase) }, Modifier.size(56.dp)) {
-                Icon(Icons.Filled.Refresh, "Reset")
-            }
-            FilledIconButton(
-                { if (running) Pomodoro.pause(context) else Pomodoro.start(context) },
-                Modifier.size(88.dp),
-            ) {
-                Icon(if (running) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    if (running) "Pause" else "Start", Modifier.size(44.dp))
-            }
-            FilledTonalIconButton({ Pomodoro.advance(context) }, Modifier.size(56.dp)) {
-                Icon(Icons.Filled.SkipNext, "Skip")
-            }
+        if (onSkip != null) {
+            FilledTonalIconButton(onSkip, Modifier.size(56.dp)) { Icon(Ph.SkipForwardFill, "Skip") }
+        } else {
+            Spacer(Modifier.size(56.dp)) // keeps Play centred
+        }
+    }
+}
+
+@Composable
+private fun PomodoroMode(context: Context, now: Long) {
+    val colors = MaterialTheme.colorScheme
+    val running = Pomodoro.endAt > 0L
+    val left = remaining(Pomodoro.endAt, Pomodoro.left, now)
+    val accent = if (Pomodoro.phase == Phase.FOCUS) colors.primary else colors.tertiary
+
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Phase.values().forEach { p ->
+            LumenChip(p.label, Pomodoro.phase == p, { Pomodoro.set(context, p) })
+        }
+    }
+    Dial(left.toFloat() / Pomodoro.total(), accent) {
+        Digits(clockText(left))
+        Text(Pomodoro.phase.label, color = accent, style = MaterialTheme.typography.titleMedium)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        repeat(4) { i ->
+            Box(Modifier.size(12.dp).clip(CircleShape)
+                .background(if (i < Pomodoro.done % 4) colors.primary else colors.surfaceContainerHigh))
+        }
+    }
+    Controls(
+        running,
+        { if (running) Pomodoro.pause(context) else Pomodoro.start(context) },
+        { Pomodoro.set(context, Pomodoro.phase) },
+        { Pomodoro.advance(context) },
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LumenChip("25 / 5", !Pomodoro.long, { Pomodoro.set(context, Phase.FOCUS, false) })
+        LumenChip("50 / 10", Pomodoro.long, { Pomodoro.set(context, Phase.FOCUS, true) })
+    }
+    Text("Focus sessions completed: " + Pomodoro.done, color = colors.onSurfaceVariant)
+}
+
+@Composable
+private fun TimerMode(context: Context, now: Long) {
+    val running = CountdownTimer.endAt > 0L
+    val left = remaining(CountdownTimer.endAt, CountdownTimer.left, now)
+    val accent = MaterialTheme.colorScheme.primary
+
+    Dial(left.toFloat() / CountdownTimer.total, accent) {
+        Digits(clockText(left))
+        Text("${CountdownTimer.total / 60_000} min", color = accent, style = MaterialTheme.typography.titleMedium)
+    }
+    Controls(
+        running,
+        { if (running) CountdownTimer.pause(context) else CountdownTimer.start(context) },
+        { CountdownTimer.set(context) },
+    )
+    // Changing the length restarts a running timer, so these are off while it counts.
+    if (!running) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LumenChip("- 1 min", false, { CountdownTimer.set(context, CountdownTimer.total - 60_000L) })
+            LumenChip("+ 1 min", false, { CountdownTimer.set(context, CountdownTimer.total + 60_000L) })
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LumenChip("25 / 5", !Pomodoro.long, { Pomodoro.set(context, Phase.FOCUS, false) })
-            LumenChip("50 / 10", Pomodoro.long, { Pomodoro.set(context, Phase.FOCUS, true) })
+            listOf(5, 10, 15, 30, 60).forEach { m ->
+                LumenChip("$m", CountdownTimer.total == m * 60_000L, { CountdownTimer.set(context, m * 60_000L) })
+            }
         }
-        Text("Focus sessions completed: " + Pomodoro.done, color = colors.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun ClockMode(context: Context, now: Long) {
+    val accent = MaterialTheme.colorScheme.primary
+    val date = Date(now)
+    val is24 = DateFormat.is24HourFormat(context)
+    Dial((now / 1000 % 60 + 1) / 60f, accent) {
+        Digits(DateFormat.format(if (is24) "HH:mm" else "h:mm", date).toString(), 72)
+        if (!is24) Text(DateFormat.format("a", date).toString(), style = MaterialTheme.typography.titleMedium)
+        Text(DateFormat.format("EEEE, d MMMM", date).toString(), color = accent,
+            style = MaterialTheme.typography.titleMedium)
     }
 }

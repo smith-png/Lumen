@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.border
+import com.example.ui.components.coverTint
+import com.example.ui.components.rowDivider
 import androidx.compose.ui.platform.LocalConfiguration
 import com.example.ui.components.ItemActions
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -212,7 +215,7 @@ fun MusicTabContent(
                 columns = GridCells.Adaptive(minSize = 310.dp),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp + LocalBottomBarInset.current),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
                 modifier = Modifier
                     .fillMaxSize()
                     .lumenHazeSource()
@@ -250,7 +253,7 @@ fun MusicTabContent(
             LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 96.dp + LocalBottomBarInset.current),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
                 modifier = Modifier
                     .fillMaxSize()
                     .lumenHazeSource()
@@ -463,8 +466,7 @@ private fun FolderDetailSubheader(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = Color.Transparent,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -531,7 +533,7 @@ private fun FolderMediaItemsList(
                 top = 8.dp,
                 bottom = 96.dp + LocalBottomBarInset.current,
             ),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
             modifier = Modifier
                 .fillMaxSize()
                 .lumenHazeSource()
@@ -690,8 +692,9 @@ private fun CompactVideoRow(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .rowDivider(122.dp)
             .lumenPressScale(interactionSource, pressedScale = 0.98f)
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(16.dp))
             .combinedClickable(
                 onLongClick = { ItemActions.target = video },
                 interactionSource = interactionSource,
@@ -702,13 +705,13 @@ private fun CompactVideoRow(
                 },
             )
             .testTag("compact_video_row_${video.id}"),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(16.dp),
+        color = Color.Transparent,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(10.dp),
+                .padding(horizontal = 4.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -798,8 +801,9 @@ private fun AudioMediaRow(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .rowDivider(78.dp)
             .lumenPressScale(interactionSource, pressedScale = 0.98f)
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(16.dp))
             .combinedClickable(
                 onLongClick = { ItemActions.target = track },
                 interactionSource = interactionSource,
@@ -810,13 +814,13 @@ private fun AudioMediaRow(
                 },
             )
             .testTag("audio_row_${track.id}"),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(16.dp),
+        color = Color.Transparent,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(10.dp),
+                .padding(horizontal = 4.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             MediaThumbnail(
@@ -898,20 +902,22 @@ private fun FolderMediaCard(
             )
             .testTag("folder_card_${folder.bucketId}"),
         shape = RoundedCornerShape(24.dp),
-        color = if (isSelected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        },
-        border = if (isSelected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
+        color = Color.Transparent,
     ) {
-        Column(modifier = Modifier.padding(10.dp)) {
+        Column(modifier = Modifier.padding(bottom = 4.dp)) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(4f / 3f)
                     .clip(RoundedCornerShape(20.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainer),
+                    .background(coverTint())
+                    .then(
+                        if (isSelected) {
+                            Modifier.border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(20.dp))
+                        } else {
+                            Modifier
+                        },
+                    ),
             ) {
                 val previews = folder.previewItems
                 when {

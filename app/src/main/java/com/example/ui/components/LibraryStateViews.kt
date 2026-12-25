@@ -245,8 +245,7 @@ fun LibraryLoadingState(
             .padding(horizontal = 16.dp),
     ) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            color = MaterialTheme.colorScheme.background,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 8.dp),
@@ -377,8 +376,7 @@ fun LibraryEmptyState(
             Surface(
                 modifier = Modifier.size(68.dp),
                 shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                color = coverTint(),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(

@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.foundation.combinedClickable
@@ -22,7 +23,6 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.foundation.layout.Arrangement
 import com.example.ui.components.LocalBottomBarInset
 import com.example.ui.components.LocalHazeState
-import com.example.ui.components.lumenGlass
 import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.border
@@ -687,7 +687,7 @@ private fun BackgroundMiniPlayerBar(
             .then(swipe)
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
-            .lumenGlass()
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .clickable(onClick = onOpenFullScreen)
             .testTag("background_mini_player"),
         shape = RoundedCornerShape(24.dp),
@@ -801,19 +801,15 @@ private fun PhoneAdaptiveShell(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.statusBars,
         bottomBar = {
-            Column {
+            // Docked and opaque, so nothing shows through it.
+            Column(Modifier.background(MaterialTheme.colorScheme.background)) {
                 miniPlayerBar()
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Row(
                     modifier = Modifier
                         .windowInsetsPadding(WindowInsets.navigationBars)
-                        .padding(start = 20.dp, end = 20.dp, bottom = 8.dp)
                         .fillMaxWidth()
-                        .height(60.dp)
-                        .shadow(12.dp, CircleShape)
-                        .clip(CircleShape)
-                        .lumenGlass()
-                        .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
-                        .padding(horizontal = 6.dp)
+                        .height(64.dp)
                         .testTag("phone_bottom_nav"),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically,
