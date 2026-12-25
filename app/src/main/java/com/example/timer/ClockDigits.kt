@@ -1,0 +1,75 @@
+package com.example.timer
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
+import com.example.R
+
+private val ClockFont = FontFamily(Font(R.font.big_shoulders_extrabold, FontWeight.ExtraBold))
+private val ClockStyle = TextStyle(fontFamily = ClockFont, fontWeight = FontWeight.ExtraBold)
+
+/** Width of [text] in ems, with every digit in an equal slot. */
+@Composable
+internal fun clockEms(text: String): Float {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(text.length, density) {
+        val style = ClockStyle.copy(fontSize = 100.sp)
+        fun width(c: Char) = measurer.measure(c.toString(), style).size.width
+        val digit = ('0'..'9').maxOf { width(it) }
+        val total = text.sumOf { if (it.isDigit()) digit else width(it) }
+        total / with(density) { 100.sp.toPx() }
+    }
+}
+
+/** The one clock face used by the dials and the immersive view. Digits never jiggle. */
+@Composable
+internal fun ClockDigits(text: String, fontSize: TextUnit, scene: Scene, modifier: Modifier = Modifier) {
+    val (top, bottom) = when (scene) {
+        Scene.OFF -> Color.White to Color(0xFFD0BCFF)
+        Scene.DAWN -> Color(0xFF2F5247) to Color(0xFF13201B)
+        Scene.DUSK -> Color(0xFFFFF4DC) to Color(0xFFFFD27A)
+    }
+    val glow = when (scene) {
+        Scene.OFF -> Color.Transparent
+        Scene.DAWN -> Color(0x88FFFFFF)
+        Scene.DUSK -> Color(0x66FFC870)
+    }
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val style = ClockStyle.copy(fontSize = fontSize)
+    val slot = remember(fontSize, density) {
+        with(density) { ('0'..'9').maxOf { measurer.measure(it.toString(), style).size.width }.toDp() }
+    }
+    val painted = style.copy(
+        brush = Brush.verticalGradient(listOf(top, bottom)),
+        shadow = Shadow(glow, blurRadius = with(density) { fontSize.toPx() } * 0.07f),
+        textAlign = TextAlign.Center,
+    )
+    Row(modifier.clearAndSetSemantics { contentDescription = text }) {
+        text.forEach { c ->
+            Text(
+                c.toString(),
+                if (c.isDigit()) Modifier.width(slot) else Modifier,
+                style = painted,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+    }
+}

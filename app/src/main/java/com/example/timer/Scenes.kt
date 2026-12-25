@@ -83,8 +83,8 @@ internal fun SceneBackground(scene: Scene, progress: Float, modifier: Modifier =
 
         val cam = time * 0.9f
         val f = maxOf(w, h) * 0.55f
-        val spacing = 5
-        var n = ((cam.toInt() / spacing) + 9) * spacing
+        val spacing = 14 // larger means fewer hills
+        var n = ((cam.toInt() / spacing) + 3) * spacing
         while (n > cam) {
             val z = n - cam
             val k = f / z

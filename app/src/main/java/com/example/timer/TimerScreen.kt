@@ -2,9 +2,16 @@ package com.example.timer
 
 import android.content.*
 import android.text.format.DateFormat
+import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,7 +41,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.components.LumenChip
 import com.example.ui.components.LumenDialog
-import com.example.ui.theme.DmSansFontFamily
 import com.example.ui.icons.Ph
 import java.time.Instant
 import java.time.ZoneId
@@ -78,7 +84,6 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
     var scene by remember { mutableStateOf(Scene.entries.getOrElse(prefs.getInt("scene", 0)) { Scene.OFF }) }
     var immersive by rememberSaveable { mutableStateOf(false) }
     BackHandler(immersive) { immersive = false }
-    val shown = if (immersive && scene == Scene.OFF) Scene.DAWN else scene
     // Timer stays awake while counting; Clock and immersive view stay awake while open.
     val view = LocalView.current
     val awake = immersive || mode == 2 || (mode == 1 && CountdownTimer.endAt > 0L)
@@ -100,17 +105,39 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
         }
     }
 
+    // 0 is the normal screen, 1 is immersive. Reversing mid-way carries on from the current value.
+    val progress by animateFloatAsState(
+        if (immersive) 1f else 0f,
+        tween(if (immersive) 450 else 350, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)),
+        label = "immersive",
+    )
+    val dialBounds = remember { mutableStateOf<Rect?>(null) }
+    var rootAt by remember { mutableStateOf(Offset.Zero) }
+    val resting by remember { derivedStateOf { progress == 0f } }
+    val covered by remember { derivedStateOf { progress == 1f } }
+    val shown = if (scene == Scene.OFF && (immersive || !resting)) Scene.DAWN else scene
+    val slide: (Float, Float) -> Modifier = { x, y ->
+        Modifier.graphicsLayer {
+            alpha = 1f - progress
+            translationX = size.width * x * progress
+            translationY = size.height * y * progress
+        }
+    }
+
     SceneTheme(shown) {
+    CompositionLocalProvider(LocalImmersiveProgress provides { progress }) {
     if (shown != Scene.OFF) {
-        val progress = when (mode) {
+        val sunAt = when (mode) {
             0 -> 1f - remaining(Pomodoro.endAt, Pomodoro.left, now).toFloat() / Pomodoro.total()
             1 -> 1f - remaining(CountdownTimer.endAt, CountdownTimer.left, now).toFloat() / CountdownTimer.total
             else -> Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalTime().toSecondOfDay() / 86400f
         }
-        SceneBackground(shown, progress, Modifier.fillMaxSize())
+        SceneBackground(shown, sunAt, Modifier.fillMaxSize().graphicsLayer {
+            alpha = if (scene == Scene.OFF) progress else 1f
+        })
     }
-    if (immersive) ImmersiveView(context, mode, now) { immersive = false }
-    else BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding()) {
+    Box(Modifier.fillMaxSize().onGloballyPositioned { rootAt = it.positionInRoot() }) {
+    if (!covered) BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding()) {
         val wide = maxWidth >= 720.dp
         val tabs: @Composable () -> Unit = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -118,7 +145,7 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
             }
         }
         val header: @Composable () -> Unit = {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(slide(0f, -2f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onBack) { Icon(Ph.X, "Close") }
                 Text(titles[mode], style = MaterialTheme.typography.titleLarge)
                 if (wide) {
@@ -130,18 +157,20 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
         if (wide) {
             Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 header()
-                sceneRow()
+                Box(slide(0f, -3f)) { sceneRow() }
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                         val dial = minOf(maxWidth, maxHeight, 560.dp)
-                        when (mode) {
-                            0 -> PomodoroDial(now, dial)
-                            1 -> TimerDial(context, now, dial)
-                            else -> FlipClock(context, now)
+                        Box(Modifier.graphicsLayer { alpha = 1f - progress }) {
+                            when (mode) {
+                                0 -> PomodoroDial(now, dial, shown, resting, dialBounds)
+                                1 -> TimerDial(context, now, dial, shown, resting, dialBounds)
+                                else -> FlipClock(context, now)
+                            }
                         }
                     }
                     Surface(
-                        Modifier.width(380.dp).fillMaxHeight(),
+                        slide(1.15f, 0f).width(380.dp).fillMaxHeight(),
                         shape = RoundedCornerShape(32.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                     ) {
@@ -164,7 +193,7 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
             }
         } else {
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+                slide(0f, 0f).fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
@@ -172,19 +201,33 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
                 tabs()
                 sceneRow()
                 when (mode) {
-                    0 -> { PomodoroDial(now, 340.dp); PomodoroPanel(context, now) }
-                    1 -> { TimerDial(context, now, 340.dp); TimerPanel(context) }
+                    0 -> { PomodoroDial(now, 340.dp, shown, resting, dialBounds); PomodoroPanel(context, now) }
+                    1 -> { TimerDial(context, now, 340.dp, shown, resting, dialBounds); TimerPanel(context) }
                     else -> { FlipClock(context, now); CalendarCard(today(now), Modifier.widthIn(max = 420.dp)) }
                 }
             }
         }
     }
+    if (!resting) ImmersiveView(context, mode, now, shown, { progress }, dialBounds, rootAt) { immersive = false }
+    }
+    }
     }
 }
 
-/** Big plain digits over the scene. Tap to show or hide the buttons. */
+private val LocalImmersiveProgress = compositionLocalOf<() -> Float> { { 0f } }
+
+/** Big digits that grow out of the dial. Tap to show or hide the buttons. */
 @Composable
-private fun ImmersiveView(context: Context, mode: Int, now: Long, onExit: () -> Unit) {
+private fun ImmersiveView(
+    context: Context,
+    mode: Int,
+    now: Long,
+    scene: Scene,
+    progress: () -> Float,
+    dialBounds: State<Rect?>,
+    rootAt: Offset,
+    onExit: () -> Unit,
+) {
     var controls by rememberSaveable { mutableStateOf(true) }
     val running = if (mode == 0) Pomodoro.endAt > 0L else CountdownTimer.endAt > 0L
     val text = when (mode) {
@@ -192,15 +235,33 @@ private fun ImmersiveView(context: Context, mode: Int, now: Long, onExit: () -> 
         1 -> clockText(remaining(CountdownTimer.endAt, CountdownTimer.left, now))
         else -> DateFormat.format(if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm", Date(now)).toString()
     }
-    BoxWithConstraints(
-        Modifier.fillMaxSize().clickable { controls = !controls }.systemBarsPadding().padding(24.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        val size = with(LocalDensity.current) { (maxWidth * if (text.length > 5) 0.18f else 0.26f).coerceAtMost(220.dp).toSp() }
-        Text(text, fontFamily = FontFamily.Serif, fontSize = size, maxLines = 1, softWrap = false)
+    BoxWithConstraints(Modifier.fillMaxSize().clickable { controls = !controls }) {
+        val byWidth = maxWidth * 0.9f / clockEms(text)
+        val size = with(LocalDensity.current) { minOf(byWidth, maxHeight * 0.6f).toSp() }
+        ClockDigits(
+            text,
+            size,
+            scene,
+            Modifier.align(Alignment.Center).wrapContentSize(unbounded = true).graphicsLayer {
+                val p = progress()
+                // The flip clock has no matching face, so its digits only fade in.
+                val from = dialBounds.value.takeIf { mode != 2 }
+                if (from == null) {
+                    alpha = p
+                } else {
+                    val full = constraints
+                    val start = from.width / this.size.width
+                    scaleX = start + (1f - start) * p
+                    scaleY = scaleX
+                    translationX = (from.center.x - rootAt.x - full.maxWidth / 2f) * (1f - p)
+                    translationY = (from.center.y - rootAt.y - full.maxHeight / 2f) * (1f - p)
+                }
+            },
+        )
         if (controls) {
             Row(
-                Modifier.align(Alignment.BottomCenter),
+                Modifier.align(Alignment.BottomCenter).systemBarsPadding().padding(24.dp)
+                    .graphicsLayer { alpha = ((progress() - 0.5f) * 2f).coerceIn(0f, 1f) },
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (mode != 2) LumenChip(if (running) "Pause" else "Start", false, {
@@ -223,7 +284,11 @@ private fun Dial(fraction: Float, accent: Color, size: Dp, content: @Composable 
         Modifier.sizeIn(maxWidth = size, maxHeight = size).fillMaxWidth().aspectRatio(1f),
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.fillMaxSize()) {
+        val expand = LocalImmersiveProgress.current
+        Canvas(Modifier.fillMaxSize().graphicsLayer {
+            scaleX = 1f + 0.12f * expand()
+            scaleY = scaleX
+        }) {
             val lit = ceil(60 * fraction.coerceIn(0f, 1f)).toInt()
             repeat(60) { i ->
                 val length = this.size.width * if (i % 5 == 0) 0.055f else 0.03f
@@ -242,17 +307,20 @@ private fun Dial(fraction: Float, accent: Color, size: Dp, content: @Composable 
     }
 }
 
+/** The dial's digits. Hidden while the immersive copy is moving, and remembers where they sit. */
 @Composable
-private fun Digits(text: String, dial: Dp) {
+private fun Digits(text: String, dial: Dp, scene: Scene, resting: Boolean, bounds: MutableState<Rect?>) {
     // Sized from the dial, so tablets get big digits; hours need a smaller size to fit.
-    val size = with(LocalDensity.current) { (dial * if (text.length > 5) 0.15f else 0.21f).toSp() }
-    Text(
+    val size = with(LocalDensity.current) { (dial * if (text.length > 5) 0.22f else 0.285f).toSp() }
+    ClockDigits(
         text,
-        fontFamily = DmSansFontFamily,
-        fontSize = size,
-        maxLines = 1,
-        softWrap = false,
-        style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
+        size,
+        scene,
+        Modifier
+            .onGloballyPositioned {
+                bounds.value = Rect(it.positionInRoot(), it.size.toSize())
+            }
+            .graphicsLayer { alpha = if (resting) 1f else 0f },
     )
 }
 
@@ -276,11 +344,11 @@ private fun phaseAccent() =
     if (Pomodoro.phase == Phase.FOCUS) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary
 
 @Composable
-private fun PomodoroDial(now: Long, size: Dp) {
+private fun PomodoroDial(now: Long, size: Dp, scene: Scene, resting: Boolean, bounds: MutableState<Rect?>) {
     val left = remaining(Pomodoro.endAt, Pomodoro.left, now)
     val accent = phaseAccent()
     Dial(left.toFloat() / Pomodoro.total(), accent, size) {
-        Digits(clockText(left), size)
+        Digits(clockText(left), size, scene, resting, bounds)
         Text(Pomodoro.phase.label, color = accent, style = MaterialTheme.typography.titleMedium)
     }
 }
@@ -318,7 +386,14 @@ private fun PomodoroPanel(context: Context, now: Long) {
 }
 
 @Composable
-private fun TimerDial(context: Context, now: Long, size: Dp) {
+private fun TimerDial(
+    context: Context,
+    now: Long,
+    size: Dp,
+    scene: Scene,
+    resting: Boolean,
+    bounds: MutableState<Rect?>,
+) {
     val running = CountdownTimer.endAt > 0L
     val left = remaining(CountdownTimer.endAt, CountdownTimer.left, now)
     val accent = MaterialTheme.colorScheme.primary
@@ -326,7 +401,7 @@ private fun TimerDial(context: Context, now: Long, size: Dp) {
 
     Dial(left.toFloat() / CountdownTimer.total, accent, size) {
         Box(Modifier.clickable(enabled = !running, onClickLabel = "Set time") { editing = true }) {
-            Digits(clockText(left), size)
+            Digits(clockText(left), size, scene, resting, bounds)
         }
         Text(lengthLabel(CountdownTimer.total), color = accent, style = MaterialTheme.typography.titleMedium)
     }
