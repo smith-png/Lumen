@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Row
@@ -40,11 +41,12 @@ fun PillAction(
     val colors = MaterialTheme.colorScheme
     Box(
         modifier
-            .height(44.dp)
+            .minimumInteractiveComponentSize()
+            .height(36.dp)
             .alpha(if (enabled) 1f else 0.45f)
             .raised(source, if (primary) colors.primary else colors.surfaceContainerHigh, RoundedCornerShape(20.dp))
             .clickable(source, LocalIndication.current, enabled = enabled, onClick = onClick)
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
         val content = if (primary) colors.onPrimary else colors.onSurface

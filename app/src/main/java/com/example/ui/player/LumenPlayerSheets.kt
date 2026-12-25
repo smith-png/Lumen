@@ -379,6 +379,7 @@ fun SubtitleSelectorSheet(
     onDisableSubtitles: () -> Unit,
     onSelectSubtitle: (SelectableTrackInfo) -> Unit,
     onPickExternalSrt: () -> Unit,
+    onSearchOnline: () -> Unit,
     onOpenDelay: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -407,6 +408,7 @@ fun SubtitleSelectorSheet(
 
             Spacer(modifier = Modifier.height(14.dp))
 
+            PillAction("Search online", onSearchOnline, Modifier.fillMaxWidth())
             PillAction("Subtitle delay", { onOpenDelay() }, Modifier.fillMaxWidth().testTag("subtitle_delay_button"))
 
             Spacer(modifier = Modifier.height(14.dp))

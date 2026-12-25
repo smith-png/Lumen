@@ -597,6 +597,43 @@ fun LumenPlayerOverlay(
         }
     }
 
+    fun applySubtitle(uri: android.net.Uri, name: String, mime: String) {
+        val activePlayer = player ?: return
+        val updatedMap = externalSubtitles + (currentMediaItem.id to ExternalSubtitleConfig(uri = uri, label = name, mimeType = mime))
+        externalSubtitles = updatedMap
+        val resumePos = activePlayer.currentPosition.coerceAtLeast(0L)
+        val wasPlaying = activePlayer.playWhenReady
+        activePlayer.trackSelectionParameters = activePlayer.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+            .build()
+        subtitlesDisabled = false
+        activePlayer.setMediaItems(session.queue.map { buildExoMediaItem(it, updatedMap[it.id]) }, activeIndex, resumePos)
+        activePlayer.prepare()
+        activePlayer.playWhenReady = wasPlaying
+    }
+
+    // Reapply a subtitle downloaded earlier for this video
+    LaunchedEffect(player, currentMediaItem.id) {
+        val saved = savedSubtitle(context, currentMediaItem.id)
+        if (saved != null && currentMediaItem.id !in externalSubtitles) {
+            applySubtitle(android.net.Uri.fromFile(saved), saved.name, subtitleMime(saved.name))
+        }
+    }
+
+    var searchingSubtitles by remember { mutableStateOf(false) }
+    if (searchingSubtitles) {
+        SubtitleWebSearch(
+            title = currentMediaItem.title,
+            mediaId = currentMediaItem.id,
+            onDownloaded = { file ->
+                searchingSubtitles = false
+                applySubtitle(android.net.Uri.fromFile(file), file.name, subtitleMime(file.name))
+            },
+            onDismiss = { searchingSubtitles = false },
+        )
+    }
+
     // System file picker for external .srt subtitles
     val srtPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -624,28 +661,7 @@ fun LumenPlayerOverlay(
             return@rememberLauncherForActivityResult
         }
 
-        val subtitleConfig = ExternalSubtitleConfig(
-            uri = uri,
-            label = fileName,
-            mimeType = mime,
-        )
-        val updatedMap = externalSubtitles + (currentMediaItem.id to subtitleConfig)
-        externalSubtitles = updatedMap
-
-        val resumePos = activePlayer.currentPosition.coerceAtLeast(0L)
-        val wasPlaying = activePlayer.playWhenReady
-        val updatedQueue = session.queue.map { buildExoMediaItem(it, updatedMap[it.id]) }
-
-        activePlayer.trackSelectionParameters = activePlayer.trackSelectionParameters
-            .buildUpon()
-            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
-            .build()
-        subtitlesDisabled = false
-
-        activePlayer.setMediaItems(updatedQueue, activeIndex, resumePos)
-        activePlayer.prepare()
-        activePlayer.playWhenReady = wasPlaying
+        applySubtitle(uri, fileName, mime)
         activeSheet = ActivePlayerSheet.NONE
         statusBannerText = context.getString(R.string.player_srt_loaded, fileName)
     }
@@ -1537,6 +1553,10 @@ fun LumenPlayerOverlay(
                                 TrackSelectionOverride(track.mediaTrackGroup, track.trackIndex),
                             )
                             .build()
+                    },
+                    onSearchOnline = {
+                        activeSheet = ActivePlayerSheet.NONE
+                        searchingSubtitles = true
                     },
                     onPickExternalSrt = {
                         srtPickerLauncher.launch(

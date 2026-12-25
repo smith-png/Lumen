@@ -16,6 +16,8 @@
         <provider android:authorities="androidx.car.app.connection" />
     </queries>
 
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:name=".LumenApplication"
         android:allowBackup="true"

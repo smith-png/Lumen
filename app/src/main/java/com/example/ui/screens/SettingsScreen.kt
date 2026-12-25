@@ -519,7 +519,10 @@ private fun <T> ChoiceRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             options.forEach { option ->
                 LumenChip(option.toString(), selected == option, { onSelect(option) })
             }
