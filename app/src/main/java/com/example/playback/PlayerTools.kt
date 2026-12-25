@@ -21,6 +21,12 @@ object PlayerTools {
     var repeatMode by mutableStateOf(Player.REPEAT_MODE_OFF)
     var shuffle by mutableStateOf(false)
     var positionMs = 0L
+    var currentKey by mutableStateOf<String?>(null)
+    var currentTitle = ""
+    var currentUri: android.net.Uri? = null
+    var frameMs = 33L
+    var seekRequest: Long? = null
+    var pauseRequest = false
     var isPlaying = false
     var videoSize: Pair<Int, Int>? = null // set while a video is full screen
     private var mediaId: String? = null
@@ -47,6 +53,17 @@ object PlayerTools {
         if (id != mediaId) {
             mediaId = id
             clearRepeat()
+        }
+        currentKey = id
+        currentTitle = player.currentMediaItem?.mediaMetadata?.title?.toString().orEmpty()
+        currentUri = player.currentMediaItem?.localConfiguration?.uri
+        if (pauseRequest) {
+            player.pause()
+            pauseRequest = false
+        }
+        seekRequest?.let {
+            player.seekTo(it.coerceAtLeast(0L))
+            seekRequest = null
         }
         positionMs = player.currentPosition
         isPlaying = player.isPlaying

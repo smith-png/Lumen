@@ -156,6 +156,11 @@ fun PlayerOptionsPanel(screen: ScreenOptions?, onDismiss: () -> Unit) {
                     }
                 }
 
+                if (screen != null) {
+                    Heading("Study")
+                    StudySection()
+                }
+
                 SleepSection()
             }
         }

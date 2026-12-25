@@ -101,6 +101,8 @@ class LumenPlaybackService : MediaSessionService() {
         toolsHandler.post(object : Runnable {
             override fun run() {
                 PlayerTools.tick(player)
+                val rate = player.videoFormat?.frameRate ?: 0f
+                PlayerTools.frameMs = if (rate > 0f) (1000f / rate).toLong().coerceAtLeast(1L) else 33L
                 if (player.repeatMode != PlayerTools.repeatMode) player.repeatMode = PlayerTools.repeatMode
                 if (player.shuffleModeEnabled != PlayerTools.shuffle) player.shuffleModeEnabled = PlayerTools.shuffle
                 if (player.skipSilenceEnabled != PlayerPrefs.skipSilence) {
