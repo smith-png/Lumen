@@ -2,6 +2,9 @@ package com.example.timer
 
 import android.content.*
 import android.text.format.DateFormat
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -71,16 +74,43 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
             delay(200L)
         }
     }
-    // Timer stays awake while counting; Clock stays awake while open.
+    val prefs = remember { context.getSharedPreferences("lumen_timer", Context.MODE_PRIVATE) }
+    var scene by remember { mutableStateOf(Scene.entries.getOrElse(prefs.getInt("scene", 0)) { Scene.OFF }) }
+    var immersive by rememberSaveable { mutableStateOf(false) }
+    BackHandler(immersive) { immersive = false }
+    val shown = if (immersive && scene == Scene.OFF) Scene.DAWN else scene
+    // Timer stays awake while counting; Clock and immersive view stay awake while open.
     val view = LocalView.current
-    val awake = mode == 2 || (mode == 1 && CountdownTimer.endAt > 0L)
+    val awake = immersive || mode == 2 || (mode == 1 && CountdownTimer.endAt > 0L)
     DisposableEffect(view, awake) {
         view.keepScreenOn = awake
         onDispose { view.keepScreenOn = false }
     }
 
     val titles = listOf("Pomodoro", "Timer", "Clock")
-    BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding()) {
+    val sceneRow: @Composable () -> Unit = {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LumenChip("Immersive", false, { immersive = true })
+            Scene.entries.forEach { s ->
+                LumenChip(s.label, scene == s, {
+                    scene = s
+                    prefs.edit().putInt("scene", s.ordinal).apply()
+                })
+            }
+        }
+    }
+
+    SceneTheme(shown) {
+    if (shown != Scene.OFF) {
+        val progress = when (mode) {
+            0 -> 1f - remaining(Pomodoro.endAt, Pomodoro.left, now).toFloat() / Pomodoro.total()
+            1 -> 1f - remaining(CountdownTimer.endAt, CountdownTimer.left, now).toFloat() / CountdownTimer.total
+            else -> Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalTime().toSecondOfDay() / 86400f
+        }
+        SceneBackground(shown, progress, Modifier.fillMaxSize())
+    }
+    if (immersive) ImmersiveView(context, mode, now) { immersive = false }
+    else BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding()) {
         val wide = maxWidth >= 720.dp
         val tabs: @Composable () -> Unit = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -100,6 +130,7 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
         if (wide) {
             Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 header()
+                sceneRow()
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                         val dial = minOf(maxWidth, maxHeight, 560.dp)
@@ -139,11 +170,44 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
             ) {
                 header()
                 tabs()
+                sceneRow()
                 when (mode) {
                     0 -> { PomodoroDial(now, 340.dp); PomodoroPanel(context, now) }
                     1 -> { TimerDial(context, now, 340.dp); TimerPanel(context) }
                     else -> { FlipClock(context, now); CalendarCard(today(now), Modifier.widthIn(max = 420.dp)) }
                 }
+            }
+        }
+    }
+    }
+}
+
+/** Big plain digits over the scene. Tap to show or hide the buttons. */
+@Composable
+private fun ImmersiveView(context: Context, mode: Int, now: Long, onExit: () -> Unit) {
+    var controls by rememberSaveable { mutableStateOf(true) }
+    val running = if (mode == 0) Pomodoro.endAt > 0L else CountdownTimer.endAt > 0L
+    val text = when (mode) {
+        0 -> clockText(remaining(Pomodoro.endAt, Pomodoro.left, now))
+        1 -> clockText(remaining(CountdownTimer.endAt, CountdownTimer.left, now))
+        else -> DateFormat.format(if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm", Date(now)).toString()
+    }
+    BoxWithConstraints(
+        Modifier.fillMaxSize().clickable { controls = !controls }.systemBarsPadding().padding(24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        val size = with(LocalDensity.current) { (maxWidth * if (text.length > 5) 0.18f else 0.26f).coerceAtMost(220.dp).toSp() }
+        Text(text, fontFamily = FontFamily.Serif, fontSize = size, maxLines = 1, softWrap = false)
+        if (controls) {
+            Row(
+                Modifier.align(Alignment.BottomCenter),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (mode != 2) LumenChip(if (running) "Pause" else "Start", false, {
+                    if (mode == 0) { if (running) Pomodoro.pause(context) else Pomodoro.start(context) }
+                    else { if (running) CountdownTimer.pause(context) else CountdownTimer.start(context) }
+                })
+                LumenChip("Exit immersive", false, onExit)
             }
         }
     }
