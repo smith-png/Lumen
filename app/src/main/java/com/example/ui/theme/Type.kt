@@ -10,6 +10,7 @@ import com.example.R
 
 // Branding only: the wordmark and splash.
 val SyneFontFamily = FontFamily(
+    Font(R.font.syne_medium, FontWeight.Medium),
     Font(R.font.syne_extrabold, FontWeight.ExtraBold),
 )
 

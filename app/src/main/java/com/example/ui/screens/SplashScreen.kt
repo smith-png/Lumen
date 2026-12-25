@@ -90,11 +90,11 @@ internal fun LumenSplashOverlay(animationsEnabled: Boolean, onPlayed: () -> Unit
         val word = InOut.transform(((t - WORD_START_MS) / WORD_MS).coerceIn(0f, 1f))
 
         val text = measurer.measure(
-            text = "LUMEN",
+            text = "lumen",
             style = TextStyle(
                 color = LumenCream,
                 fontFamily = SyneFontFamily,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.Medium,
                 // From dp, so the system font scale can't break the lockup.
                 fontSize = 34.dp.toSp(),
                 letterSpacing = 2.dp.toSp(),
