@@ -92,6 +92,20 @@ class LumenPlaybackService : MediaSessionService() {
             },
         )
 
+        NowPlayingWidget.player = player
+        player.addListener(object : Player.Listener {
+            override fun onEvents(player: Player, events: Player.Events) {
+                if (events.containsAny(
+                        Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_IS_PLAYING_CHANGED,
+                        Player.EVENT_MEDIA_METADATA_CHANGED,
+                    )
+                ) NowPlayingWidget.update(this@LumenPlaybackService)
+                if (events.contains(Player.EVENT_IS_PLAYING_CHANGED) && !player.isPlaying) {
+                    ResumeWidget.refresh(this@LumenPlaybackService)
+                }
+            }
+        })
+
         AudioEffects.attach(this, player.audioSessionId)
         player.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
@@ -153,6 +167,8 @@ class LumenPlaybackService : MediaSessionService() {
         toolsHandler.removeCallbacksAndMessages(null)
         PlayerTools.cancelSleep()
         AudioEffects.release()
+        NowPlayingWidget.player = null
+        NowPlayingWidget.draw(this)
         mediaSession?.run {
             player.release()
             release()

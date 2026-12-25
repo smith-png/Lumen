@@ -153,7 +153,7 @@ class ExampleRobolectricTest {
         composeRule.onNodeWithContentDescription("Lumen 32dp emblem").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Lumen 48dp emblem").assertIsDisplayed()
         composeRule.onNodeWithTag("lumen_logo_lockup").assertIsDisplayed()
-        composeRule.onNodeWithText("LUMEN").assertIsDisplayed()
+        composeRule.onNodeWithText("lumen").assertIsDisplayed()
     }
 
     @OptIn(UnstableApi::class)

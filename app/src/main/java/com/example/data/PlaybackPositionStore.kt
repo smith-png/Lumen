@@ -74,6 +74,7 @@ class PlaybackPositionStore(private val context: Context) {
 
     suspend fun clearAll() {
         runCatching { context.lumenPlaybackDataStore.edit { it.clear() } }
+        com.example.playback.ResumeWidget.refresh(context)
     }
 
     suspend fun clearPosition(mediaId: Long) {
@@ -84,6 +85,7 @@ class PlaybackPositionStore(private val context: Context) {
                 prefs.remove(longPreferencesKey("at_$mediaId"))
             }
         }
+        com.example.playback.ResumeWidget.refresh(context)
     }
 
     companion object {

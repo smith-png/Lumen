@@ -6,6 +6,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.clipRect
 import kotlin.math.*
 
 internal enum class Scene(
@@ -48,10 +49,12 @@ private fun noise(a: Int, b: Int): Float {
 @Composable
 internal fun SceneBackground(scene: Scene, progress: () -> Float, modifier: Modifier = Modifier) {
     var time by remember { mutableFloatStateOf(0f) }
-    // The sun is read every frame, so it moves evenly and glides back after a reset.
+    // The sun is read every frame, so it moves evenly. After a reset it sets, then rises from the start.
     val target by rememberUpdatedState(progress)
     var shown by remember { mutableFloatStateOf(progress()) }
+    var dip by remember { mutableFloatStateOf(0f) } // 0 is in the sky, 1 is below the hills
     LaunchedEffect(Unit) {
+        var setting = false
         val start = withFrameNanos { it }
         var last = start
         while (true) withFrameNanos { frame ->
@@ -60,7 +63,17 @@ internal fun SceneBackground(scene: Scene, progress: () -> Float, modifier: Modi
             last = frame
             val goal = target().coerceIn(0f, 1f)
             val gap = goal - shown
-            shown = if (abs(gap) < 0.003f) goal else shown + gap * (1f - exp(-4f * step))
+            if (gap < -0.02f) setting = true
+            if (setting) {
+                dip = (dip + step / 0.8f).coerceAtMost(1f)
+                if (dip == 1f) {
+                    shown = goal // moved while out of sight
+                    setting = false
+                }
+            } else {
+                dip = (dip - step / 1.1f).coerceAtLeast(0f)
+                shown = if (abs(gap) < 0.003f) goal else shown + gap * (1f - exp(-4f * step))
+            }
         }
     }
     Canvas(modifier) {
@@ -84,10 +97,15 @@ internal fun SceneBackground(scene: Scene, progress: () -> Float, modifier: Modi
             drawCircle(Color.White.copy(alpha = a), 1.5f, Offset(noise(i, 1) * w, noise(i, 2) * horizon * 0.8f))
         }
         val p = shown
-        val sun = Offset(w * (0.1f + 0.8f * p), horizon * (1f - 0.72f * sin(PI.toFloat() * (0.08f + 0.84f * p))))
         val r = minOf(w, h) * 0.055f
-        drawCircle(Brush.radialGradient(listOf(scene.orb.copy(alpha = 0.6f), Color.Transparent), sun, r * 3f), r * 3f, sun)
-        drawCircle(scene.orb, r, sun)
+        val arc = horizon * (1f - 0.72f * sin(PI.toFloat() * (0.08f + 0.84f * p)))
+        val eased = dip * dip * (3f - 2f * dip)
+        val sun = Offset(w * (0.1f + 0.8f * p), arc + (horizon + r * 3.2f - arc) * eased)
+        // Clipped at the horizon, so it disappears behind the land.
+        clipRect(bottom = horizon) {
+            drawCircle(Brush.radialGradient(listOf(scene.orb.copy(alpha = 0.6f), Color.Transparent), sun, r * 3f), r * 3f, sun)
+            drawCircle(scene.orb, r, sun)
+        }
 
         // Still mountains far away, with rounded peaks.
         val mountains = Path().apply {

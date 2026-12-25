@@ -146,7 +146,7 @@ fun LumenMark(
 
 /**
  * Primary horizontal LUMEN brand lockup: geometric L emblem on the left, deliberate gap,
- * and uppercase LUMEN wordmark set in Syne ExtraBold (800).
+ * and lowercase wordmark set in Syne Medium, matching the splash.
  *
  * Clear space around the lockup defaults to the height of the emblem's inner triangle
  * (22 / 40 = 0.55x of emblem height) when [applyMinimumClearSpace] is enabled.
@@ -165,7 +165,7 @@ fun LumenLogoLockup(
     applyMinimumClearSpace: Boolean = false,
     contentDescription: String? = null,
     showEmblem: Boolean = true,
-    wordmarkWeight: FontWeight = FontWeight.ExtraBold,
+    wordmarkWeight: FontWeight = FontWeight.Medium,
 ) {
     val colors = resolveLockupColors(variant, AccentStore.current.color)
     val clearSpace = if (applyMinimumClearSpace) emblemHeight * 0.55f else 0.dp
@@ -202,7 +202,7 @@ fun LumenLogoLockup(
         if (showWordmark) {
             if (showEmblem) Spacer(modifier = Modifier.width(gap))
             Text(
-                text = "LUMEN",
+                text = "lumen",
                 fontFamily = SyneFontFamily,
                 fontWeight = wordmarkWeight,
                 fontSize = wordmarkSizeSp,

@@ -12,6 +12,11 @@ import androidx.compose.ui.Modifier
 import com.example.ui.theme.LumenTheme
 
 class PomodoroActivity : ComponentActivity() {
+    override fun onStop() {
+        super.onStop()
+        ClockWidget.refresh(this)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

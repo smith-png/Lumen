@@ -112,8 +112,42 @@
             android:theme="@style/Theme.Lumen" />
         <receiver android:name=".timer.PomodoroReceiver" android:exported="false" />
 
+        <activity
+            android:name=".timer.ClockWidgetSetup"
+            android:exported="true"
+            android:theme="@style/Theme.Lumen">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name=".playback.NowPlayingWidget"
+            android:exported="false"
+            android:label="Now playing">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_now_playing_info" />
+        </receiver>
+
+        <receiver
+            android:name=".timer.ClockWidget"
+            android:exported="false"
+            android:label="Clock">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_clock_info" />
+        </receiver>
+
         <receiver
             android:name=".playback.ResumeWidget"
+            android:label="Continue watching"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
