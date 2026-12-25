@@ -76,6 +76,7 @@ enum class SettingsPage(val title: String, val summary: String = "") {
     SUBTITLES("Captions", "Language and style"),
     AUDIO("Audio", "Background audio, saved delays"),
     LIBRARY("Library", "Rescan"),
+    NETWORK("Network", "5G only mode"),
     ABOUT("About", "Version and licences"),
     ACCENT("Accent colour"),
 }
@@ -130,6 +131,7 @@ fun SettingsScreen(
                             SettingsPage.SUBTITLES -> CaptionSection()
                             SettingsPage.AUDIO -> AudioSection()
                             SettingsPage.LIBRARY -> LibrarySection(onRescan)
+                            SettingsPage.NETWORK -> NetworkSection()
                             SettingsPage.ABOUT -> AboutSection()
                             SettingsPage.ACCENT -> AccentPage()
                         }
@@ -221,6 +223,7 @@ private fun FolderPill(folder: SettingsPage, modifier: Modifier, onClick: () -> 
         SettingsPage.SUBTITLES -> Ph.ClosedCaptioning
         SettingsPage.AUDIO -> Ph.Headphones
         SettingsPage.LIBRARY -> Ph.FolderOpen
+        SettingsPage.NETWORK -> Ph.CellSignal
         else -> Ph.ShieldCheck
     }
     Row(
@@ -414,6 +417,29 @@ private fun LibrarySection(onRescan: () -> Unit) {
         rescanStarted = true
     }
     if (done.isNotEmpty()) Text(done, style = MaterialTheme.typography.labelMedium)
+}
+
+@Composable
+private fun NetworkSection() {
+    val context = LocalContext.current
+    var failed by remember { mutableStateOf(false) }
+    ActionRow("Open Phone info") { failed = !openPhoneInfo(context) }
+    Text(
+        if (failed) "This phone blocks the Phone info screen"
+        else "Choose \"NR only\" for 5G only, and switch back if calls or data drop",
+        style = MaterialTheme.typography.labelMedium,
+        modifier = Modifier.padding(horizontal = 12.dp),
+    )
+}
+
+/** Android's hidden radio screen. Its class has moved between versions, so try each. */
+private fun openPhoneInfo(context: android.content.Context): Boolean = listOf(
+    "com.android.phone" to "com.android.phone.settings.RadioInfo",
+    "com.android.settings" to "com.android.settings.RadioInfo",
+).any { (pkg, cls) ->
+    runCatching {
+        context.startActivity(android.content.Intent().setClassName(pkg, cls))
+    }.isSuccess
 }
 
 @Composable
