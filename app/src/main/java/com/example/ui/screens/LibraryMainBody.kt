@@ -11,6 +11,9 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import com.example.ui.components.ItemActions
+import com.example.ui.components.SelectionHeader
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.model.LibraryTab
@@ -36,25 +39,30 @@ internal fun LibraryMainBody(
     onHeaderSettings: (() -> Unit)? = null,
 ) {
     Column(modifier = modifier) {
-        LibraryTopHeader(
-            onOpenSettings = onHeaderSettings,
-            activeTab = uiState.activeTab,
-            selectedFolder = uiState.selectedFolder,
-            isTwoPaneTablet = isExpandedTwoPane,
-            searchQuery = uiState.searchQuery,
-            isSearchExpanded = uiState.isSearchExpanded,
-            sortField = uiState.sortField,
-            sortOrder = uiState.sortOrder,
-            isRefreshing = uiState.isRefreshing,
-            onBackFromFolder = { viewModel.closeFolder() },
-            onToggleSearch = { viewModel.setSearchExpanded(!uiState.isSearchExpanded) },
-            onSearchQueryChange = { viewModel.updateSearchQuery(it) },
-            onClearSearch = { viewModel.clearSearch() },
-            onOpenSortSheet = onOpenSortSheet,
-            onToggleSortOrder = { viewModel.toggleSortOrder() },
-            onRefresh = { viewModel.rescanLibrary() },
-            onNewPlaylist = { PlaylistTab.creating = true },
-        )
+        LaunchedEffect(uiState.activeTab, uiState.selectedFolder?.bucketId) { ItemActions.clear() }
+        if (ItemActions.selecting) {
+            SelectionHeader(viewModel, playing = uiState.playbackSession != null)
+        } else {
+            LibraryTopHeader(
+                onOpenSettings = onHeaderSettings,
+                activeTab = uiState.activeTab,
+                selectedFolder = uiState.selectedFolder,
+                isTwoPaneTablet = isExpandedTwoPane,
+                searchQuery = uiState.searchQuery,
+                isSearchExpanded = uiState.isSearchExpanded,
+                sortField = uiState.sortField,
+                sortOrder = uiState.sortOrder,
+                isRefreshing = uiState.isRefreshing,
+                onBackFromFolder = { viewModel.closeFolder() },
+                onToggleSearch = { viewModel.setSearchExpanded(!uiState.isSearchExpanded) },
+                onSearchQueryChange = { viewModel.updateSearchQuery(it) },
+                onClearSearch = { viewModel.clearSearch() },
+                onOpenSortSheet = onOpenSortSheet,
+                onToggleSortOrder = { viewModel.toggleSortOrder() },
+                onRefresh = { viewModel.rescanLibrary() },
+                onNewPlaylist = { PlaylistTab.creating = true },
+            )
+        }
 
         if (uiState.permissionStatus == PermissionStatus.PARTIAL) {
             PartialAccessBanner(onAllowAllClick = onRequestFullPermissions)

@@ -1,5 +1,13 @@
 package com.example.ui.components
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
+import android.os.Environment
+import android.os.Build
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -54,130 +62,57 @@ fun PermissionGateScreen(
     permissionStatus: PermissionStatus,
     onRequestPermission: () -> Unit,
     onOpenSettings: () -> Unit,
+    onContinue: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val haptics = rememberLumenHaptics()
-    val isPermanentlyDenied = permissionStatus == PermissionStatus.DENIED_PERMANENTLY
+    val context = LocalContext.current
+    val media = permissionStatus == PermissionStatus.GRANTED || permissionStatus == PermissionStatus.PARTIAL
+    val denied = permissionStatus == PermissionStatus.DENIED_PERMANENTLY
+    fun manages() = Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager()
+    var files by remember { mutableStateOf(manages()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { files = manages() }
 
-    val frame = RoundedCornerShape(24.dp)
     Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .systemBarsPadding()
-            .padding(10.dp)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, frame)
-            .clip(frame)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 32.dp),
+        modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+            .systemBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Surface(
-            modifier = Modifier.widthIn(max = 460.dp),
-            color = MaterialTheme.colorScheme.background,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 28.dp, vertical = 32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+        Column(Modifier.widthIn(max = 420.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            LumenLogoLockup(emblemHeight = 32.dp, contentDescription = stringResource(R.string.cd_lumen_logo))
+            Spacer(Modifier.height(32.dp))
+            AccessRow(
+                "Media", if (denied) "Turn on in Settings" else "Required", media,
+                if (denied) "Settings" else "Allow", "grant_media_access_button",
             ) {
-                if (isPermanentlyDenied) {
-                    Surface(
-                        modifier = Modifier.size(64.dp),
-                        shape = RoundedCornerShape(24.dp),
-                        color = LumenCharcoal,
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Ph.LockOpen,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(30.dp),
-                            )
-                        }
-                    }
-                } else {
-                    LumenLogoLockup(
-                        emblemHeight = 28.dp,
-                        contentDescription = stringResource(R.string.cd_lumen_logo),
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(26.dp))
-
-                Text(
-                    text = stringResource(
-                        if (isPermanentlyDenied) R.string.permission_denied_title else R.string.permission_title,
-                    ),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Text(
-                    text = stringResource(
-                        if (isPermanentlyDenied) R.string.permission_denied_subtitle else R.string.permission_subtitle,
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-
-                Spacer(modifier = Modifier.height(22.dp))
-
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(
-                            imageVector = Ph.ShieldCheck,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "100% offline • No ads • No account",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(28.dp))
-
-                PillAction(
-                    label = stringResource(R.string.action_grant_access),
-                    onClick = {
-                        haptics.click()
-                        onRequestPermission()
-                    },
-                    modifier = Modifier.fillMaxWidth().testTag("grant_media_access_button"),
-                    primary = true,
-                )
-
-                if (isPermanentlyDenied) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    PillAction(
-                        label = stringResource(R.string.action_open_settings),
-                        onClick = {
-                            haptics.tick()
-                            onOpenSettings()
-                        },
-                        modifier = Modifier.fillMaxWidth().testTag("open_app_settings_button"),
-                    )
+                haptics.click()
+                if (denied) onOpenSettings() else onRequestPermission()
+            }
+            if (Build.VERSION.SDK_INT >= 30) {
+                Spacer(Modifier.height(10.dp))
+                AccessRow("Manage files", "Optional: delete and rename", files, "Allow", "manage_files_button") {
+                    haptics.click()
+                    openManageFiles(context)
                 }
             }
+            Spacer(Modifier.height(28.dp))
+            PillAction(
+                "Continue", onContinue, Modifier.fillMaxWidth(), primary = true, enabled = media,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AccessRow(title: String, detail: String, done: Boolean, action: String, tag: String, onClick: () -> Unit) {
+    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (done) Icon(Ph.CheckCircleFill, "Allowed", tint = MaterialTheme.colorScheme.primary)
+            else PillAction(action, onClick, Modifier.testTag(tag), primary = true)
         }
     }
 }

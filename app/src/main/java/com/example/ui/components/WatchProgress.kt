@@ -9,12 +9,10 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import com.example.ui.icons.Ph
 import com.example.ui.theme.LumenCharcoal
 import com.example.ui.theme.LumenCream
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -95,7 +93,6 @@ fun WatchBar(video: VideoItem, modifier: Modifier = Modifier, compact: Boolean =
 @Composable
 fun ContinueWatchingRow(videos: List<VideoItem>, onPlay: (VideoItem) -> Unit) {
     val context = LocalContext.current.applicationContext
-    val scope = rememberCoroutineScope()
     val progress = rememberWatchProgress()
     val large = LocalConfiguration.current.screenWidthDp >= 840
     val cardWidth = if (large) 340.dp else 196.dp
@@ -114,11 +111,14 @@ fun ContinueWatchingRow(videos: List<VideoItem>, onPlay: (VideoItem) -> Unit) {
         LaunchedEffect(videos.firstOrNull()?.id) { rowState.scrollToItem(0) }
         LazyRow(state = rowState, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(videos, key = { it.id }) { video ->
-                var menu by remember { mutableStateOf(false) }
                 val minutes = (video.durationMs - (progress[video.id]?.positionMs ?: 0L)) / 60_000L
                 Column(
                     Modifier.width(cardWidth)
-                        .combinedClickable(onClick = { onPlay(video) }, onLongClick = { menu = true }),
+                        .combinedClickable(
+                            onClick = { if (ItemActions.selecting) ItemActions.toggle(video) else onPlay(video) },
+                            onLongClick = { ItemActions.toggle(video) },
+                        )
+                        .selectionMark(video),
                 ) {
                     Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
                         MediaThumbnail(
@@ -138,15 +138,6 @@ fun ContinueWatchingRow(videos: List<VideoItem>, onPlay: (VideoItem) -> Unit) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 2.dp))
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(
-                            text = { Text("Remove") },
-                            onClick = {
-                                menu = false
-                                scope.launch { PlaybackPositionStore(context).clearPosition(video.id) }
-                            },
-                        )
-                    }
                 }
             }
         }

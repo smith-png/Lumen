@@ -55,6 +55,7 @@ import com.example.ui.components.lumenPressScale
 import com.example.ui.components.lumenSharedThumbnailBounds
 import com.example.ui.components.rememberLumenHaptics
 import com.example.ui.components.rowDivider
+import com.example.ui.components.selectionMark
 import com.example.ui.icons.Ph
 import com.example.ui.theme.LumenCharcoal
 import com.example.ui.theme.LumenCream
@@ -76,14 +77,15 @@ internal fun VideoMediaCard(
             // Small bottom corners, so they don't cut into the file name and details.
             .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 8.dp, bottomEnd = 8.dp))
             .combinedClickable(
-                onLongClick = { ItemActions.target = video },
+                onLongClick = { ItemActions.toggle(video) },
                 interactionSource = interactionSource,
                 indication = ripple(color = MaterialTheme.colorScheme.primary),
                 onClick = {
                     haptics.click()
-                    onClick()
+                    if (ItemActions.selecting) ItemActions.toggle(video) else onClick()
                 },
             )
+            .selectionMark(video)
             .padding(bottom = 4.dp)
             .testTag("video_card_${video.id}"),
     ) {
@@ -184,14 +186,15 @@ internal fun CompactVideoRow(
             .lumenPressScale(interactionSource, pressedScale = 0.98f)
             .clip(RoundedCornerShape(16.dp))
             .combinedClickable(
-                onLongClick = { ItemActions.target = video },
+                onLongClick = { ItemActions.toggle(video) },
                 interactionSource = interactionSource,
                 indication = ripple(color = MaterialTheme.colorScheme.primary),
                 onClick = {
                     haptics.click()
-                    onClick()
+                    if (ItemActions.selecting) ItemActions.toggle(video) else onClick()
                 },
             )
+            .selectionMark(video)
             .testTag("compact_video_row_${video.id}"),
         shape = RoundedCornerShape(16.dp),
         color = Color.Transparent,
@@ -293,14 +296,15 @@ internal fun AudioMediaRow(
             .lumenPressScale(interactionSource, pressedScale = 0.98f)
             .clip(RoundedCornerShape(16.dp))
             .combinedClickable(
-                onLongClick = { ItemActions.target = track },
+                onLongClick = { ItemActions.toggle(track) },
                 interactionSource = interactionSource,
                 indication = ripple(color = MaterialTheme.colorScheme.primary),
                 onClick = {
                     haptics.click()
-                    onClick()
+                    if (ItemActions.selecting) ItemActions.toggle(track) else onClick()
                 },
             )
+            .selectionMark(track)
             .testTag("audio_row_${track.id}"),
         shape = RoundedCornerShape(16.dp),
         color = Color.Transparent,
@@ -391,14 +395,15 @@ private fun AudioMediaCard(track: AudioItem, sharedSource: String, onClick: () -
             .lumenPressScale(interactionSource)
             .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 8.dp, bottomEnd = 8.dp))
             .combinedClickable(
-                onLongClick = { ItemActions.target = track },
+                onLongClick = { ItemActions.toggle(track) },
                 interactionSource = interactionSource,
                 indication = ripple(color = MaterialTheme.colorScheme.primary),
                 onClick = {
                     haptics.click()
-                    onClick()
+                    if (ItemActions.selecting) ItemActions.toggle(track) else onClick()
                 },
             )
+            .selectionMark(track)
             .padding(bottom = 4.dp)
             .testTag("audio_card_${track.id}"),
     ) {

@@ -117,6 +117,17 @@ fun LumenAppScreen(
     val isExpandedTwoPane = windowSizeClass.heightSizeClass != WindowHeightSizeClass.Compact &&
         (windowSizeClass.widthSizeClass == WindowWidthSizeClass.Expanded || (isTablet && fold.splitsColumns))
 
+    val onboarding = remember { context.getSharedPreferences("lumen_onboarding", android.content.Context.MODE_PRIVATE) }
+    var onboarded by remember {
+        mutableStateOf(
+            onboarding.getBoolean("done", false) || Build.VERSION.SDK_INT < 30 ||
+                android.os.Environment.isExternalStorageManager(),
+        )
+    }
+    val finishOnboarding = {
+        onboarding.edit().putBoolean("done", true).apply()
+        onboarded = true
+    }
     var showSortSheet by remember { mutableStateOf(false) }
     var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     // Saveable, so the splash plays on a fresh launch and not when the activity is recreated.
@@ -390,6 +401,7 @@ fun LumenAppScreen(
                                     permissionStatus = uiState.permissionStatus,
                                     onRequestPermission = { permissionLauncher.launch(requiredPermissions) },
                                     onOpenSettings = openAppSettings,
+                                    onContinue = { finishOnboarding() },
                                     modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars),
                                 )
                             }
@@ -397,6 +409,15 @@ fun LumenAppScreen(
                             PermissionStatus.GRANTED,
                             PermissionStatus.PARTIAL,
                             -> {
+                                if (!onboarded) {
+                                    PermissionGateScreen(
+                                        permissionStatus = uiState.permissionStatus,
+                                        onRequestPermission = { permissionLauncher.launch(requiredPermissions) },
+                                        onOpenSettings = openAppSettings,
+                                        onContinue = { finishOnboarding() },
+                                        modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars),
+                                    )
+                                } else {
                                 val miniBarContent: @Composable () -> Unit = {
                                     AnimatedVisibility(
                                         // Wide screens show video in the floating card instead.
@@ -473,6 +494,7 @@ fun LumenAppScreen(
                                     )
                                 }
                             }
+                                }
                         }
                     }
                 }

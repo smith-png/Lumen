@@ -3,6 +3,7 @@ package com.example.data
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
+import android.provider.MediaStore
 import com.example.model.MediaItem
 import com.example.model.VideoItem
 import java.io.File
@@ -17,8 +18,26 @@ object Companions {
 
     fun hidden(context: Context): Set<String> = prefs(context).getStringSet("hidden", emptySet()).orEmpty()
 
-    fun hide(context: Context, bucketId: Long) =
-        prefs(context).edit().putStringSet("hidden", hidden(context) + bucketId.toString()).apply()
+    fun hide(context: Context, bucketId: Long, name: String) =
+        prefs(context).edit()
+            .putStringSet("hidden", hidden(context) + bucketId.toString())
+            .putString("hidden_name_$bucketId", name)
+            .apply()
+
+    fun unhide(context: Context, id: String) =
+        prefs(context).edit()
+            .putStringSet("hidden", hidden(context) - id)
+            .remove("hidden_name_$id")
+            .apply()
+
+    /** The folder's saved name. Folders hidden by older versions are looked up in the media index. */
+    fun hiddenName(context: Context, id: String): String =
+        prefs(context).getString("hidden_name_$id", null) ?: runCatching {
+            context.contentResolver.query(
+                MediaStore.Files.getContentUri("external"),
+                arrayOf("bucket_display_name"), "bucket_id = ?", arrayOf(id), null,
+            )?.use { if (it.moveToFirst()) it.getString(0) else null }
+        }.getOrNull() ?: "Folder $id"
 
     fun showAll(context: Context) = prefs(context).edit().remove("hidden").apply()
 

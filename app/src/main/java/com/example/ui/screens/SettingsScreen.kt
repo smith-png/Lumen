@@ -370,9 +370,23 @@ private fun PlayerSection() {
         }
     }
     ActionRow("Choose subtitle and lyrics folder") { folderPicker.launch(null) }
-    ActionRow("Show hidden folders again") {
-        com.example.data.Companions.showAll(appContext)
-        library.rescanLibrary()
+    var hidden by remember { mutableStateOf(com.example.data.Companions.hidden(appContext)) }
+    hidden.forEach { id ->
+        val name = remember(id) { com.example.data.Companions.hiddenName(appContext, id) }
+        ActionRow("Hidden: $name (tap to show)") {
+            com.example.data.Companions.unhide(appContext, id)
+            hidden = com.example.data.Companions.hidden(appContext)
+            library.rescanLibrary()
+        }
+    }
+    if (android.os.Build.VERSION.SDK_INT >= 30) {
+        var manager by remember { mutableStateOf(android.os.Environment.isExternalStorageManager()) }
+        androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+            manager = android.os.Environment.isExternalStorageManager()
+        }
+        ActionRow(if (manager) "Manage files: allowed (tap to change)" else "Allow Lumen to manage files") {
+            com.example.ui.components.openManageFiles(appContext)
+        }
     }
     ChoiceRow("Decoder", listOf("Auto", "Hardware", "Software"), PlayerPrefs.decoder,
         PlayerPrefs::updateDecoder, detail = "Applies after you close and reopen Lumen")

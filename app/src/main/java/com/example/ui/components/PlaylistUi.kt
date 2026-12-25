@@ -23,7 +23,22 @@ import com.example.viewmodel.LumenViewModel
 import com.example.viewmodel.PlaybackSession
 
 object ItemActions {
-    var target by mutableStateOf<MediaItem?>(null)
+    var selected by mutableStateOf(mapOf<String, MediaItem>())
+        private set
+    val selecting get() = selected.isNotEmpty()
+    var pickingPlaylist by mutableStateOf(false)
+    var files: FileActions? = null
+
+    fun toggle(item: MediaItem) {
+        val k = item.key()
+        selected = if (k in selected) selected - k else selected + (k to item)
+    }
+
+    fun clear() {
+        selected = emptyMap()
+        pickingPlaylist = false
+    }
+
     var showQueue by mutableStateOf(false)
     val known = mutableMapOf<String, MediaItem>() // survives search filtering
 }
@@ -55,6 +70,31 @@ private fun NameField(label: String, onSave: (String) -> Unit) {
     }
 }
 
+/** Favourites first, then the user's lists. Lists that already hold everything picked are left out. */
+@Composable
+private fun PlaylistPicker(keys: List<String>) {
+    val context = LocalContext.current
+    val names = (listOf("Favourites") + Playlists.all.keys).distinct()
+        .filter { name -> !Playlists.all[name].orEmpty().containsAll(keys) }
+    fun addTo(name: String) {
+        Playlists.add(context, name, keys)
+        ItemActions.clear()
+    }
+    AlertDialog(
+        onDismissRequest = { ItemActions.pickingPlaylist = false },
+        title = { Text("Add to playlist") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                names.forEach { name -> Line(name, { addTo(name) }) }
+                Spacer(Modifier.height(8.dp))
+                NameField("New playlist") { addTo(it) }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton({ ItemActions.pickingPlaylist = false }) { Text("Cancel") } },
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Sheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
@@ -80,30 +120,10 @@ fun PlaylistUi(items: List<MediaItem>, session: PlaybackSession?, viewModel: Lum
 
     val fileActions = rememberFileActions(session, viewModel)
 
-    ItemActions.target?.let { item ->
-        val close = { ItemActions.target = null }
-        Sheet(item.title, close) {
-            Line("Play next", { viewModel.enqueue(item, next = true); close() })
-            Line("Add to queue", { viewModel.enqueue(item, next = false); close() })
-            if ("Favourites" !in Playlists.all.keys) {
-                Line("Add to Favourites", { Playlists.add(context, "Favourites", listOf(item.key())); close() })
-            }
-            Line("Hide this folder", {
-                com.example.data.Companions.hide(context, item.bucketId)
-                viewModel.rescanLibrary()
-                close()
-            })
-            Playlists.all.keys.forEach { name ->
-                Line("Add to $name", { Playlists.add(context, name, listOf(item.key())); close() })
-            }
-            Line("Share", { fileActions.share(item); close() })
-            Line("File info", { fileActions.info(item); close() })
-            if (fileActions.canEdit) {
-                Line("Rename", { fileActions.rename(item); close() })
-                Line("Delete", { fileActions.delete(item); close() })
-            }
-            NameField("New playlist") { Playlists.add(context, it, listOf(item.key())); close() }
-        }
+    SideEffect { ItemActions.files = fileActions }
+
+    if (ItemActions.pickingPlaylist && ItemActions.selecting) {
+        PlaylistPicker(ItemActions.selected.keys.toList())
     }
 
     if (ItemActions.showQueue && session != null) {
