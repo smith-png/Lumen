@@ -221,7 +221,7 @@ internal fun CompactVideoRow(
                     fallbackIconSize = 24.dp,
                     modifier = Modifier.fillMaxSize(),
                 )
-                WatchBar(video, Modifier.align(Alignment.BottomCenter))
+                WatchBar(video, Modifier.align(Alignment.BottomCenter), compact = true)
                 Surface(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)

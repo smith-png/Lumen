@@ -10,6 +10,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.Icon
+import com.example.ui.icons.Ph
+import com.example.ui.theme.LumenCharcoal
+import com.example.ui.theme.LumenCream
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -59,16 +63,25 @@ fun continueWatching(videos: List<VideoItem>, progress: Map<Long, WatchState>): 
         .take(10)
 
 @Composable
-fun WatchBar(video: VideoItem, modifier: Modifier = Modifier) {
+fun WatchBar(video: VideoItem, modifier: Modifier = Modifier, compact: Boolean = false) {
     val done = fraction(video, rememberWatchProgress()[video.id])
     if (video.id in rememberWatched() && (done == 0f || done > 0.95f)) {
-        Surface(
-            modifier = modifier.padding(6.dp),
-            shape = RoundedCornerShape(8.dp),
-            color = MaterialTheme.colorScheme.primary,
-        ) {
-            Text("\u2713 Watched", Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                style = MaterialTheme.typography.labelSmall)
+        Box(modifier.fillMaxWidth()) {
+            Surface(
+                modifier = Modifier.align(Alignment.BottomStart).padding(if (compact) 4.dp else 8.dp),
+                shape = RoundedCornerShape(50),
+                color = LumenCharcoal.copy(alpha = 0.90f),
+            ) {
+                Row(
+                    Modifier.padding(horizontal = if (compact) 5.dp else 7.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Ph.Check, if (compact) "Watched" else null, Modifier.size(12.dp), tint = MaterialTheme.colorScheme.primary)
+                    if (!compact) {
+                        Text("Watched", Modifier.padding(start = 4.dp), style = MaterialTheme.typography.labelMedium, color = LumenCream)
+                    }
+                }
+            }
         }
     } else if (done > 0f) {
         val colors = lineBarColors()
