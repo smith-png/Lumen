@@ -36,11 +36,11 @@ object CountdownTimer {
         save(c)
     }
 
-    /** Stops the timer and sets a new length, between 1 and 180 minutes. */
+    /** Stops the timer and sets a new length, between 1 second and 99:59:59. */
     fun set(c: Context, length: Long = total) {
         TimerAlarms.cancel(c, ALARM_ID)
         endAt = 0L
-        total = length.coerceIn(60_000L, 180 * 60_000L)
+        total = length.coerceIn(1_000L, 359_999_000L)
         left = total
         save(c)
     }
