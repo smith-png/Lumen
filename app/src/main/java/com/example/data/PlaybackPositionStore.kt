@@ -1,6 +1,7 @@
 package com.example.data
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -22,6 +23,11 @@ class PlaybackPositionStore(private val context: Context) {
         }.toMap()
     }
 
+    /** Videos played at least 90% of the way, kept after the resume point is cleared. */
+    val watched = context.lumenPlaybackDataStore.data.map { prefs ->
+        prefs.asMap().keys.mapNotNull { it.name.removePrefix("done_").takeIf { _ -> it.name.startsWith("done_") }?.toLongOrNull() }.toSet()
+    }
+
     suspend fun getSavedPosition(mediaId: Long): Long {
         val key = longPreferencesKey("pos_$mediaId")
         return runCatching {
@@ -35,6 +41,9 @@ class PlaybackPositionStore(private val context: Context) {
         val key = longPreferencesKey("pos_$mediaId")
         runCatching {
             context.lumenPlaybackDataStore.edit { prefs ->
+                if (durationMs > 0L && positionMs >= durationMs * 9 / 10) {
+                    prefs[booleanPreferencesKey("done_$mediaId")] = true
+                }
                 val nearStart = positionMs < RESUME_MIN_THRESHOLD_MS
                 val nearEnd = durationMs > 0L && positionMs >= (durationMs - RESUME_END_CLEAR_MS)
                 if (nearStart || nearEnd) {

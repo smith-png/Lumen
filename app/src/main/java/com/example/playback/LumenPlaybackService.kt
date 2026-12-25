@@ -83,7 +83,8 @@ class LumenPlaybackService : MediaSessionService() {
                 override fun onEvents(player: Player, events: Player.Events) {
                     val isVideo = player.currentMediaItem?.mediaMetadata?.mediaType ==
                         MediaMetadata.MEDIA_TYPE_VIDEO
-                    val stopAtEnd = (isVideo && !PlayerPrefs.autoPlayNext) || PlayerTools.sleepAtEnd
+                    val stopAtEnd = PlayerTools.sleepAtEnd || (isVideo && !PlayerPrefs.autoPlayNext &&
+                        player.repeatMode != Player.REPEAT_MODE_ONE)
                     val exo = player as? ExoPlayer ?: return
                     if (exo.pauseAtEndOfMediaItems != stopAtEnd) exo.pauseAtEndOfMediaItems = stopAtEnd
                 }
@@ -100,7 +101,13 @@ class LumenPlaybackService : MediaSessionService() {
         toolsHandler.post(object : Runnable {
             override fun run() {
                 PlayerTools.tick(player)
+                if (player.repeatMode != PlayerTools.repeatMode) player.repeatMode = PlayerTools.repeatMode
+                if (player.shuffleModeEnabled != PlayerTools.shuffle) player.shuffleModeEnabled = PlayerTools.shuffle
+                if (player.skipSilenceEnabled != PlayerPrefs.skipSilence) {
+                    player.skipSilenceEnabled = PlayerPrefs.skipSilence
+                }
                 val stop = PlayerTools.sleepAtEnd || (!PlayerPrefs.autoPlayNext &&
+                    player.repeatMode != Player.REPEAT_MODE_ONE &&
                     player.currentMediaItem?.mediaMetadata?.mediaType == MediaMetadata.MEDIA_TYPE_VIDEO)
                 if (player.pauseAtEndOfMediaItems != stop) player.pauseAtEndOfMediaItems = stop
                 toolsHandler.postDelayed(this, 250)

@@ -1088,8 +1088,12 @@ private fun ScrollToTopFab(
     }
 }
 
+@Composable
 private fun folderCountSummary(folder: MediaFolder): String {
+    val watched = com.example.ui.components.rememberWatched()
+    val done = folder.items.count { it is VideoItem && it.id in watched }
     val parts = buildList {
+        if (done > 0) add("$done of ${folder.videoCount} watched")
         if (folder.videoCount > 0) {
             add("${folder.videoCount} ${if (folder.videoCount == 1) "video" else "videos"}")
         }

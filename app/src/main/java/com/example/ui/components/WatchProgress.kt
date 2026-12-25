@@ -37,6 +37,17 @@ fun rememberWatchProgress(): Map<Long, WatchState> {
     return progress
 }
 
+private var lastWatched = emptySet<Long>()
+
+@Composable
+fun rememberWatched(): Set<Long> {
+    val context = LocalContext.current.applicationContext
+    val flow = remember(context) { PlaybackPositionStore(context).watched }
+    val watched by flow.collectAsState(initial = lastWatched)
+    SideEffect { lastWatched = watched }
+    return watched
+}
+
 private fun fraction(video: VideoItem, state: WatchState?): Float =
     if (state == null || video.durationMs <= 0L) 0f
     else (state.positionMs.toFloat() / video.durationMs).coerceIn(0f, 1f)
@@ -50,7 +61,16 @@ fun continueWatching(videos: List<VideoItem>, progress: Map<Long, WatchState>): 
 @Composable
 fun WatchBar(video: VideoItem, modifier: Modifier = Modifier) {
     val done = fraction(video, rememberWatchProgress()[video.id])
-    if (done > 0f) {
+    if (video.id in rememberWatched() && (done == 0f || done > 0.95f)) {
+        Surface(
+            modifier = modifier.padding(6.dp),
+            shape = RoundedCornerShape(8.dp),
+            color = MaterialTheme.colorScheme.primary,
+        ) {
+            Text("\u2713 Watched", Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                style = MaterialTheme.typography.labelSmall)
+        }
+    } else if (done > 0f) {
         val colors = lineBarColors()
         Canvas(modifier.padding(horizontal = 10.dp, vertical = 5.dp).fillMaxWidth().height(4.dp)) {
             drawLineBar(done, colors)

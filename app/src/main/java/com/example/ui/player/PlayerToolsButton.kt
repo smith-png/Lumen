@@ -34,6 +34,9 @@ import com.example.playback.PlayerTools
 import com.example.ui.components.ItemActions
 import com.example.ui.icons.Ph
 import kotlinx.coroutines.delay
+import androidx.compose.foundation.horizontalScroll
+import androidx.media3.common.Player
+import com.example.data.PlayerPrefs
 
 @Composable
 fun PlayerToolsButton(onClick: () -> Unit) {
@@ -119,6 +122,29 @@ fun PlayerOptionsPanel(screen: ScreenOptions?, onDismiss: () -> Unit) {
                 }
                 if (PlayerTools.pointA != null && PlayerTools.pointB == null) {
                     Row { LumenChip("Clear A", false, { PlayerTools.clearRepeat() }) }
+                }
+
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val mode = PlayerTools.repeatMode
+                    val repeatLabel = when (mode) {
+                        Player.REPEAT_MODE_ONE -> "Repeat one"
+                        Player.REPEAT_MODE_ALL -> "Repeat all"
+                        else -> "Repeat off"
+                    }
+                    LumenChip(repeatLabel, mode != Player.REPEAT_MODE_OFF, {
+                        PlayerTools.repeatMode = when (mode) {
+                            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                            else -> Player.REPEAT_MODE_OFF
+                        }
+                    })
+                    LumenChip("Shuffle", PlayerTools.shuffle, { PlayerTools.shuffle = !PlayerTools.shuffle })
+                    LumenChip("Skip silence", PlayerPrefs.skipSilence, {
+                        PlayerPrefs.updateSkipSilence(!PlayerPrefs.skipSilence)
+                    })
                 }
 
                 if (screen != null) {

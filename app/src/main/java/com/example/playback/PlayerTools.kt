@@ -18,6 +18,8 @@ object PlayerTools {
     var sleepMinutes by mutableStateOf(0) // the chip picked for the running timer
     var pointA by mutableStateOf<Long?>(null)
     var pointB by mutableStateOf<Long?>(null)
+    var repeatMode by mutableStateOf(Player.REPEAT_MODE_OFF)
+    var shuffle by mutableStateOf(false)
     var positionMs = 0L
     var isPlaying = false
     var videoSize: Pair<Int, Int>? = null // set while a video is full screen
