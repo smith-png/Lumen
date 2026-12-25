@@ -37,6 +37,13 @@ jobs:
           ZIP="${zips[0]}"
           unzip -o "$ZIP" -x '.git/*' '.github/*'
           rm -- "$ZIP"
+          if [ -f delete-list.txt ]; then
+            while IFS= read -r path; do
+              case "$path" in ''|/*|*..*|.git|.git/*|.github/*) continue ;; esac
+              rm -f -- "$path"
+            done < delete-list.txt
+            rm -- delete-list.txt
+          fi
           chmod +x gradlew
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
