@@ -1281,13 +1281,16 @@ fun LumenPlayerOverlay(
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                             shadowElevation = 0.dp,
                         ) {
-                            MediaThumbnail(
-                                item = currentMediaItem,
-                                shape = RoundedCornerShape(24.dp),
-                                targetSizePx = 640,
-                                fallbackIconSize = 64.dp,
-                                modifier = Modifier.fillMaxSize(),
-                            )
+                            Box {
+                                MediaThumbnail(
+                                    item = currentMediaItem,
+                                    shape = RoundedCornerShape(24.dp),
+                                    targetSizePx = 640,
+                                    fallbackIconSize = 64.dp,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                                LyricsOverlay(currentMediaItem.displayName, Modifier.align(Alignment.BottomCenter))
+                            }
                         }
                         }
                         val trackInfo: @Composable () -> Unit = {

@@ -355,6 +355,25 @@ private fun SwitchRow(title: String, detail: String, checked: Boolean, onChange:
 
 @Composable
 private fun PlayerSection() {
+    val appContext = androidx.compose.ui.platform.LocalContext.current
+    val library: com.example.viewmodel.LumenViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+    val folderPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                appContext.contentResolver.takePersistableUriPermission(
+                    uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+                com.example.data.Companions.setFolder(appContext, uri)
+            }
+        }
+    }
+    ActionRow("Choose subtitle and lyrics folder") { folderPicker.launch(null) }
+    ActionRow("Show hidden folders again") {
+        com.example.data.Companions.showAll(appContext)
+        library.rescanLibrary()
+    }
     ChoiceRow("Decoder", listOf("Auto", "Hardware", "Software"), PlayerPrefs.decoder,
         PlayerPrefs::updateDecoder, detail = "Applies after you close and reopen Lumen")
     ChoiceRow("Double-tap skip (seconds)", listOf(5, 10, 15, 30), PlayerPrefs.seekStep, PlayerPrefs::updateSeekStep)

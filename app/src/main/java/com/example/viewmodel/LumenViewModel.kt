@@ -394,6 +394,9 @@ class LumenViewModel(application: Application) : AndroidViewModel(application) {
         val index = found.coerceAtLeast(0)
         viewModelScope.launch {
             val savedPosition = if (PlayerPrefs.resumePlayback) positionStore.getSavedPosition(item.id) else 0L
+            kotlinx.coroutines.withContext(Dispatchers.IO) {
+                com.example.data.Companions.attachSubtitles(getApplication(), safeQueue)
+            }
             playbackSession.value = PlaybackSession(
                 currentItem = item,
                 queue = safeQueue,
@@ -440,9 +443,14 @@ class LumenViewModel(application: Application) : AndroidViewModel(application) {
 
     fun playQueue(items: List<MediaItem>, index: Int) {
         val item = items.getOrNull(index) ?: return
-        playbackSession.value = PlaybackSession(item, items, index, "playlist")
-        isPlayerFullScreen.value = true
-        backgroundAudioEnabled.value = item is AudioItem || PlayerPrefs.backgroundAudio
+        viewModelScope.launch {
+            kotlinx.coroutines.withContext(Dispatchers.IO) {
+                com.example.data.Companions.attachSubtitles(getApplication(), items)
+            }
+            playbackSession.value = PlaybackSession(item, items, index, "playlist")
+            isPlayerFullScreen.value = true
+            backgroundAudioEnabled.value = item is AudioItem || PlayerPrefs.backgroundAudio
+        }
     }
 
     fun enqueue(item: MediaItem, next: Boolean) {

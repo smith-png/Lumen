@@ -76,8 +76,10 @@ class MediaStoreScanner(private val context: Context) {
                     if (capability.canReadAudio) queryAudio(context.contentResolver) else emptyList()
                 }
 
-                val videos = videosDeferred.await().map { repairIfNeeded(it) }
-                val audios = audiosDeferred.await()
+                val hidden = Companions.hidden(context)
+                val videos = videosDeferred.await().filter { it.bucketId.toString() !in hidden }
+                    .map { repairIfNeeded(it) }
+                val audios = audiosDeferred.await().filter { it.bucketId.toString() !in hidden }
                 val folders = buildFolders(videos, audios)
 
                 MediaLibrarySnapshot(

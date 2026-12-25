@@ -85,6 +85,14 @@ fun PlaylistUi(items: List<MediaItem>, session: PlaybackSession?, viewModel: Lum
         Sheet(item.title, close) {
             Line("Play next", { viewModel.enqueue(item, next = true); close() })
             Line("Add to queue", { viewModel.enqueue(item, next = false); close() })
+            if ("Favourites" !in Playlists.all.keys) {
+                Line("Add to Favourites", { Playlists.add(context, "Favourites", listOf(item.key())); close() })
+            }
+            Line("Hide this folder", {
+                com.example.data.Companions.hide(context, item.bucketId)
+                viewModel.rescanLibrary()
+                close()
+            })
             Playlists.all.keys.forEach { name ->
                 Line("Add to $name", { Playlists.add(context, name, listOf(item.key())); close() })
             }
