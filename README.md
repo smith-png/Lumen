@@ -49,23 +49,6 @@ Android 8.0 (API 26) or newer.
 
 Kotlin, Jetpack Compose, Material 3 and Media3. Icons are from [Phosphor](https://phosphoricons.com).
 
-## Build a release
-
-Releases are built by GitHub Actions, so no computer is needed.
-
-1. Open **Actions**, then **Lumen Android Release**.
-2. Choose **Run workflow** and enter a new tag, such as `v1.0.1`.
-3. Download the APK from **Releases** when the run turns green.
-
-The workflow needs these repository secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_PASSWORD`. Never commit the keystore or its passwords.
-
-## Apply an update
-
-1. Upload one update zip to the repository root on `main`.
-2. **Apply Update Zip** unpacks it, commits the changes and removes the zip.
-
-The zip mirrors the repository paths. It can add or replace files, but not delete them, and it skips `.github`.
-
 ## Project layout
 
 All code is under `app/src/main/java/com/example/`.
