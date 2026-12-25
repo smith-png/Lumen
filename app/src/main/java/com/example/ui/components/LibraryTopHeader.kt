@@ -219,6 +219,12 @@ fun LibraryTopHeader(
         if (activeTab != LibraryTab.PLAYLISTS) {
             // Sort sits just above the list it sorts.
             SortRow(
+                layoutPage = when {
+                    activeTab == LibraryTab.VIDEOS -> "videos"
+                    activeTab == LibraryTab.MUSIC -> "music"
+                    showFolderBack -> "folder"
+                    else -> "folders"
+                },
                 sortField = sortField,
                 sortOrder = sortOrder,
                 onOpenSortSheet = {
@@ -308,6 +314,7 @@ private fun LibrarySearchBar(
 
 @Composable
 private fun SortRow(
+    layoutPage: String,
     sortField: SortField,
     sortOrder: SortOrder,
     onOpenSortSheet: () -> Unit,
@@ -335,6 +342,7 @@ private fun SortRow(
                 modifier = Modifier.size(16.dp),
             )
         }
+        LayoutButton(layoutPage)
     }
 }
 

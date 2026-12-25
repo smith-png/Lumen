@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.ui.components.LibraryLayout
+import com.example.ui.components.cells
+import com.example.ui.components.rememberLayout
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -67,15 +70,15 @@ fun VideosTabContent(
         if (gridState.firstVisibleItemIndex <= 1) gridState.scrollToItem(0)
     }
 
-    val large = LocalConfiguration.current.screenWidthDp >= 840
+    val layout = rememberLayout("videos")
 
     Box(modifier = modifier.fillMaxSize()) {
         LazyVerticalGrid(
             state = gridState,
-            columns = GridCells.Adaptive(minSize = if (large) 260.dp else if (isTablet) 216.dp else 164.dp),
+            columns = layout.cells(isTablet),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp + LocalBottomBarInset.current),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(if (layout == LibraryLayout.LIST) 0.dp else 20.dp),
             modifier = Modifier
                 .fillMaxSize()
                 .lumenHazeSource()
@@ -92,14 +95,10 @@ fun VideosTabContent(
             items(
                 items = videos,
                 key = { it.id },
-                contentType = { "video_card" },
+                contentType = { layout },
             ) { video ->
                 Box(Modifier.animateItem(), propagateMinConstraints = true) {
-                    VideoMediaCard(
-                        video = video,
-                        sharedSource = "videos",
-                        onClick = { onPlayVideo(video, videos) },
-                    )
+                    MediaTile(video, layout, "videos") { onPlayVideo(video, videos) }
                 }
             }
         }

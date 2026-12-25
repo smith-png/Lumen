@@ -103,7 +103,6 @@ internal fun LibraryMainBody(
                             isTablet = isTablet,
                             isSearchActive = isSearchActive,
                             gridState = scrollStates.musicGridState,
-                            listState = scrollStates.musicListState,
                             onPlayAudio = { track, queue -> viewModel.playMedia(track, queue, "music") },
                             onEmptyAction = emptyAction,
                         )

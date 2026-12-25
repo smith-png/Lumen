@@ -37,10 +37,8 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.windowsizeclass.WindowHeightSizeClass
@@ -98,9 +96,8 @@ import kotlinx.coroutines.delay
 internal class LibraryScrollStates(
     val videosGridState: LazyGridState,
     val musicGridState: LazyGridState,
-    val musicListState: LazyListState,
     val foldersGridState: LazyGridState,
-    val folderDetailListState: LazyListState,
+    val folderDetailListState: LazyGridState,
 )
 
 @OptIn(ExperimentalSharedTransitionApi::class, UnstableApi::class)
@@ -288,20 +285,17 @@ fun LumenAppScreen(
 
     val videosGridState = rememberLazyGridState()
     val musicGridState = rememberLazyGridState()
-    val musicListState = rememberLazyListState()
     val foldersGridState = rememberLazyGridState()
-    val folderDetailListState = rememberLazyListState()
+    val folderDetailListState = rememberLazyGridState()
     val scrollStates = remember(
         videosGridState,
         musicGridState,
-        musicListState,
         foldersGridState,
         folderDetailListState,
     ) {
         LibraryScrollStates(
             videosGridState = videosGridState,
             musicGridState = musicGridState,
-            musicListState = musicListState,
             foldersGridState = foldersGridState,
             folderDetailListState = folderDetailListState,
         )

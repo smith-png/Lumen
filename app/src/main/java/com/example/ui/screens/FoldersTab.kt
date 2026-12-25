@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import com.example.ui.components.LibraryLayout
+import com.example.ui.components.LayoutButton
+import com.example.ui.components.cells
+import com.example.ui.components.rememberLayout
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -23,15 +27,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -91,7 +91,7 @@ fun FoldersTabContent(
     onEmptyAction: () -> Unit,
     modifier: Modifier = Modifier,
     foldersGridState: LazyGridState = rememberLazyGridState(),
-    folderDetailListState: LazyListState = rememberLazyListState(),
+    folderDetailListState: LazyGridState = rememberLazyGridState(),
 ) {
     if (folders.isEmpty()) {
         LibraryEmptyState(
@@ -227,9 +227,10 @@ private fun FoldersGrid(
     onFolderClick: (MediaFolder) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val layout = rememberLayout("folders")
     LazyVerticalGrid(
         state = gridState,
-        columns = GridCells.Adaptive(minSize = if (isTablet) 196.dp else 160.dp),
+        columns = layout.cells(isTablet),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp + LocalBottomBarInset.current),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -238,11 +239,12 @@ private fun FoldersGrid(
         items(
             items = folders,
             key = { it.bucketId },
-            contentType = { "folder_card" },
+            contentType = { layout },
         ) { folder ->
             Box(Modifier.animateItem(), propagateMinConstraints = true) {
                 FolderMediaCard(
                     folder = folder,
+                    layout = layout,
                     isSelected = selectedFolderId == folder.bucketId,
                     onClick = { onFolderClick(folder) },
                 )
@@ -285,6 +287,7 @@ private fun FolderDetailSubheader(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            LayoutButton("folder")
         }
     }
 }
@@ -298,7 +301,7 @@ private fun FolderMediaItemsList(
     onPlayItem: (MediaItem) -> Unit,
     onEmptyAction: () -> Unit,
     modifier: Modifier = Modifier,
-    listState: LazyListState = rememberLazyListState(),
+    listState: LazyGridState = rememberLazyGridState(),
 ) {
     if (items.isEmpty()) {
         LibraryEmptyState(
@@ -315,17 +318,20 @@ private fun FolderMediaItemsList(
     val showScrollToTop by remember {
         derivedStateOf { listState.firstVisibleItemIndex > 12 }
     }
+    val layout = rememberLayout("folder")
 
     Box(modifier = modifier.fillMaxSize()) {
-        LazyColumn(
+        LazyVerticalGrid(
             state = listState,
+            columns = layout.cells(isTablet),
             contentPadding = PaddingValues(
                 start = if (isTablet) 20.dp else 16.dp,
                 end = if (isTablet) 20.dp else 16.dp,
                 top = 8.dp,
                 bottom = 96.dp + LocalBottomBarInset.current,
             ),
-            verticalArrangement = Arrangement.spacedBy(0.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(if (layout == LibraryLayout.LIST) 0.dp else 20.dp),
             modifier = Modifier
                 .fillMaxSize()
                 .lumenHazeSource()
@@ -334,21 +340,10 @@ private fun FolderMediaItemsList(
             items(
                 items = items,
                 key = { "${it::class.simpleName}_${it.id}" },
-                contentType = { if (it is VideoItem) "folder_video" else "folder_audio" },
+                contentType = { "${layout}_${it is VideoItem}" },
             ) { item ->
                 Box(Modifier.animateItem(), propagateMinConstraints = true) {
-                    when (item) {
-                        is VideoItem -> CompactVideoRow(
-                            video = item,
-                            sharedSource = sharedSource,
-                            onClick = { onPlayItem(item) },
-                        )
-                        is AudioItem -> AudioMediaRow(
-                            track = item,
-                            sharedSource = sharedSource,
-                            onClick = { onPlayItem(item) },
-                        )
-                    }
+                    MediaTile(item, layout, sharedSource) { onPlayItem(item) }
                 }
             }
         }
@@ -366,6 +361,7 @@ private fun FolderMediaItemsList(
 @Composable
 private fun FolderMediaCard(
     folder: MediaFolder,
+    layout: LibraryLayout,
     isSelected: Boolean,
     onClick: () -> Unit,
 ) {
@@ -389,11 +385,46 @@ private fun FolderMediaCard(
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
         color = Color.Transparent,
     ) {
-        Column(modifier = Modifier.padding(bottom = 4.dp)) {
+        if (layout == LibraryLayout.LIST) {
+            Row(
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 84.dp, height = 60.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(coverTint()),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val first = folder.previewItems.firstOrNull()
+                    if (first != null) {
+                        MediaThumbnail(item = first, shape = RoundedCornerShape(14.dp), targetSizePx = 200, modifier = Modifier.fillMaxSize())
+                    } else {
+                        Icon(Ph.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        folder.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        folderCountSummary(folder),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        } else Column(modifier = Modifier.padding(bottom = 4.dp)) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(4f / 3f)
+                    .aspectRatio(if (layout == LibraryLayout.CARD) 16f / 9f else 4f / 3f)
                     .clip(RoundedCornerShape(20.dp))
                     .background(coverTint())
                     .then(

@@ -8,6 +8,9 @@ import androidx.compose.ui.unit.dp
 
 /** Phosphor icons (MIT licence, phosphoricons.com), only the ones Lumen uses. */
 object Ph {
+    val SquaresFour by lazy { icon("SquaresFour", "M40,40H112V112H40ZM144,40H216V112H144ZM40,144H112V216H40ZM144,144H216V216H144Z") }
+    val Rows by lazy { icon("Rows", "M40,56H216V80H40ZM40,116H216V140H40ZM40,176H216V200H40Z") }
+    val Card by lazy { icon("Card", "M40,32H216V152H40ZM40,176H216V192H40ZM40,208H152V224H40Z") }
     val ArrowClockwise by lazy { icon("ArrowClockwise", "M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z") }
     val ArrowCounterClockwise by lazy { icon("ArrowCounterClockwise", "M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z") }
     val ArrowDown by lazy { icon("ArrowDown", "M205.66,149.66l-72,72a8,8,0,0,1-11.32,0l-72-72a8,8,0,0,1,11.32-11.32L120,196.69V40a8,8,0,0,1,16,0V196.69l58.34-58.35a8,8,0,0,1,11.32,11.32Z") }

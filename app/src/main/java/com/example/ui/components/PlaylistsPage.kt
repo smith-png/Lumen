@@ -1,5 +1,8 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.graphics.Color
 import com.example.ui.icons.Ph
 import androidx.compose.foundation.lazy.grid.items as gridItems
@@ -85,6 +88,7 @@ fun PlaylistsTabContent(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    LayoutButton("playlist")
                     Action(Ph.PencilSimple, "Rename") { renaming = name }
                     Action(Ph.Trash, "Delete") { deleting = setOf(name) }
                 }
@@ -95,17 +99,22 @@ fun PlaylistsTabContent(
                 PillAction("Add", { picking = true })
             }
             if (keys.isEmpty()) Empty("This playlist is empty.", "Add videos and songs") { picking = true }
-            LazyColumn(
-                Modifier.weight(1f),
+            val layout = rememberLayout("playlist")
+            LazyVerticalGrid(
+                columns = layout.cells(isTablet),
+                modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(bottom = bottom),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(if (layout == LibraryLayout.LIST) 0.dp else 16.dp),
             ) {
-                items(shown, key = { it }) { k ->
+                gridItems(shown, key = { it }) { k ->
                     val i = keys.indexOf(k)
                     val item = ItemActions.known[k]
-                    Entry(item, item?.title ?: "Missing file", item?.let { detail(it) }.orEmpty(), {
-                        if (item != null) viewModel.playQueue(found, found.indexOf(item))
-                    }) {
-                        // Moving is off while searching, because hidden rows would be skipped over.
+                    val title = item?.title ?: "Missing file"
+                    val info = item?.let { detail(it) }.orEmpty()
+                    val play = { if (item != null) viewModel.playQueue(found, found.indexOf(item)) }
+                    // Moving is off while searching, because hidden rows would be skipped over.
+                    val controls: @Composable () -> Unit = {
                         Action(Ph.CaretUp, "Move up", query.isEmpty() && i > 0) {
                             Playlists.set(context, name, keys.moved(i, i - 1))
                         }
@@ -113,6 +122,29 @@ fun PlaylistsTabContent(
                             Playlists.set(context, name, keys.moved(i, i + 1))
                         }
                         Action(Ph.X, "Remove") { Playlists.set(context, name, keys - k) }
+                    }
+                    if (layout == LibraryLayout.LIST) {
+                        Entry(item, title, info, play) { controls() }
+                    } else {
+                        Column {
+                            Box(Modifier.clip(RoundedCornerShape(20.dp)).clickable { play() }) { Cover(item, false) }
+                            Text(
+                                title,
+                                Modifier.padding(start = 2.dp, top = 8.dp),
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                info,
+                                Modifier.padding(horizontal = 2.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Row { controls() }
+                        }
                     }
                 }
             }
@@ -143,8 +175,12 @@ fun PlaylistsTabContent(
             } else if (shown.isEmpty()) {
                 Text("No playlist matches.", Modifier.padding(top = 24.dp))
             }
+            val layout = rememberLayout("playlists")
+            if (names.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { LayoutButton("playlists") }
+            }
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = if (isTablet) 216.dp else 164.dp),
+                columns = layout.cells(isTablet),
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(top = 8.dp, bottom = bottom),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -173,7 +209,19 @@ fun PlaylistsTabContent(
                         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
                         color = Color.Transparent,
                     ) {
-                    Column(Modifier.padding(bottom = 4.dp)) {
+                    if (layout == LibraryLayout.LIST) {
+                        Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.width(96.dp)) { Cover(keys.firstNotNullOfOrNull { ItemActions.known[it] }, picked) }
+                            Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                                Text(n, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    if (keys.size == 1) "1 item" else "${keys.size} items",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    } else Column(Modifier.padding(bottom = 4.dp)) {
                         Cover(keys.firstNotNullOfOrNull { ItemActions.known[it] }, picked)
                         Text(
                             n,

@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.components.LibraryLayout
+import com.example.model.MediaItem
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -361,6 +363,73 @@ internal fun AudioMediaRow(
                 )
             }
         }
+    }
+}
+
+/** One video or song in whichever layout the page uses. */
+@Composable
+internal fun MediaTile(item: MediaItem, layout: LibraryLayout, sharedSource: String, onClick: () -> Unit) {
+    when (item) {
+        is VideoItem ->
+            if (layout == LibraryLayout.LIST) CompactVideoRow(item, sharedSource, onClick)
+            else VideoMediaCard(item, sharedSource, onClick)
+        is AudioItem ->
+            if (layout == LibraryLayout.LIST) AudioMediaRow(item, sharedSource, onClick)
+            else AudioMediaCard(item, sharedSource, onClick)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun AudioMediaCard(track: AudioItem, sharedSource: String, onClick: () -> Unit) {
+    val haptics = rememberLumenHaptics()
+    val interactionSource = remember { MutableInteractionSource() }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .lumenPressScale(interactionSource)
+            .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 8.dp, bottomEnd = 8.dp))
+            .combinedClickable(
+                onLongClick = { ItemActions.target = track },
+                interactionSource = interactionSource,
+                indication = ripple(color = MaterialTheme.colorScheme.primary),
+                onClick = {
+                    haptics.click()
+                    onClick()
+                },
+            )
+            .padding(bottom = 4.dp)
+            .testTag("audio_card_${track.id}"),
+    ) {
+        MediaThumbnail(
+            item = track,
+            shape = RoundedCornerShape(20.dp),
+            targetSizePx = 480,
+            fallbackIconSize = 34.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .lumenSharedThumbnailBounds(MediaSharedElementKey(mediaId = track.id, isVideo = false, source = sharedSource))
+                .clip(RoundedCornerShape(20.dp)),
+        )
+        Spacer(Modifier.height(9.dp))
+        Text(
+            track.title,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 2.dp),
+        )
+        Text(
+            "${track.artist} • ${track.formattedDuration}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 2.dp),
+        )
     }
 }
 
