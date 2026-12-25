@@ -1,5 +1,11 @@
 package com.example.ui.screens
 
+import rikka.shizuku.Shizuku
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import com.example.data.NetworkSwitch
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import com.example.ui.components.LumenChip
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -76,7 +82,7 @@ enum class SettingsPage(val title: String, val summary: String = "") {
     SUBTITLES("Captions", "Language and style"),
     AUDIO("Audio", "Background audio, saved delays"),
     LIBRARY("Library", "Rescan"),
-    NETWORK("Network", "5G only mode"),
+    NETWORK("Network", "NR only or auto"),
     ABOUT("About", "Version and licences"),
     ACCENT("Accent colour"),
 }
@@ -422,14 +428,68 @@ private fun LibrarySection(onRescan: () -> Unit) {
 @Composable
 private fun NetworkSection() {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var running by remember { mutableStateOf(NetworkSwitch.running()) }
+    var allowed by remember { mutableStateOf(NetworkSwitch.allowed()) }
+    var reply by remember { mutableStateOf<String?>(null) }
+    var message by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+
+    DisposableEffect(Unit) {
+        val arrived = Shizuku.OnBinderReceivedListener {
+            running = true
+            allowed = NetworkSwitch.allowed()
+        }
+        val died = Shizuku.OnBinderDeadListener { running = false }
+        val answered = Shizuku.OnRequestPermissionResultListener { _, result ->
+            allowed = result == android.content.pm.PackageManager.PERMISSION_GRANTED
+        }
+        Shizuku.addBinderReceivedListenerSticky(arrived)
+        Shizuku.addBinderDeadListener(died)
+        Shizuku.addRequestPermissionResultListener(answered)
+        onDispose {
+            Shizuku.removeBinderReceivedListener(arrived)
+            Shizuku.removeBinderDeadListener(died)
+            Shizuku.removeRequestPermissionResultListener(answered)
+        }
+    }
+    LaunchedEffect(running, allowed) {
+        if (running && allowed) reply = withContext(Dispatchers.IO) { NetworkSwitch.read() }
+    }
+
+    when {
+        !running -> ActionRow("Start Shizuku, then come back") {
+            running = NetworkSwitch.running()
+            allowed = NetworkSwitch.allowed()
+        }
+        !allowed -> ActionRow("Allow Lumen in Shizuku") { runCatching { Shizuku.requestPermission(1) } }
+        else -> {
+            val current = reply?.let(NetworkSwitch::modeOf)
+            NetworkSwitch.Mode.entries.forEach { mode ->
+                ActionRow(if (mode == current) "\u2713 ${mode.label}" else mode.label) {
+                    if (!busy) {
+                        busy = true
+                        scope.launch {
+                            val ok = withContext(Dispatchers.IO) { NetworkSwitch.set(mode) }
+                            reply = withContext(Dispatchers.IO) { NetworkSwitch.read() }
+                            message = if (ok) "" else "The phone refused the change"
+                            busy = false
+                        }
+                    }
+                }
+            }
+            val status = message.ifEmpty {
+                if (current == null) "Current: ${reply ?: "could not read"}" else ""
+            }
+            if (status.isNotEmpty()) {
+                Text(status, style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(horizontal = 12.dp))
+            }
+        }
+    }
     ActionRow("Open Phone info") { failed = !openPhoneInfo(context) }
-    Text(
-        if (failed) "This phone blocks the Phone info screen"
-        else "Choose \"NR only\" for 5G only, and switch back if calls or data drop",
-        style = MaterialTheme.typography.labelMedium,
-        modifier = Modifier.padding(horizontal = 12.dp),
-    )
+    if (failed) Text("This phone blocks the Phone info screen", style = MaterialTheme.typography.labelMedium)
 }
 
 /** Android's hidden radio screen. Its class has moved between versions, so try each. */

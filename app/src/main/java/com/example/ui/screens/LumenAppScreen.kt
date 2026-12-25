@@ -512,9 +512,9 @@ fun LumenAppScreen(
                                         onRequestFullPermissions = { permissionLauncher.launch(requiredPermissions) },
                                         onOpenSortSheet = { showSortSheet = true },
                                         miniPlayerBar = miniBarContent,
-                                        onOpenSettings = {
+                                        onOpenSettings = { page ->
                                             haptics.tick()
-                                            settingsPage = SettingsPage.ROOT
+                                            settingsPage = page
                                         },
                                         viewModel = viewModel,
                                     )
@@ -529,9 +529,9 @@ fun LumenAppScreen(
                                         onRequestFullPermissions = { permissionLauncher.launch(requiredPermissions) },
                                         onOpenSortSheet = { showSortSheet = true },
                                         miniPlayerBar = miniBarContent,
-                                        onOpenSettings = {
+                                        onOpenSettings = { page ->
                                             haptics.tick()
-                                            settingsPage = SettingsPage.ROOT
+                                            settingsPage = page
                                         },
                                         viewModel = viewModel,
                                     )
@@ -790,7 +790,7 @@ private fun PhoneAdaptiveShell(
     onRequestFullPermissions: () -> Unit,
     onOpenSortSheet: () -> Unit,
     miniPlayerBar: @Composable () -> Unit,
-    onOpenSettings: () -> Unit,
+    onOpenSettings: (SettingsPage) -> Unit,
     viewModel: LumenViewModel,
 ) {
     val hazeState = rememberHazeState()
@@ -853,7 +853,7 @@ private fun TabletAdaptiveShell(
     onRequestFullPermissions: () -> Unit,
     onOpenSortSheet: () -> Unit,
     miniPlayerBar: @Composable () -> Unit,
-    onOpenSettings: () -> Unit,
+    onOpenSettings: (SettingsPage) -> Unit,
     viewModel: LumenViewModel,
 ) {
     val hazeState = rememberHazeState()
@@ -970,7 +970,7 @@ private fun RailPill(
                 } else {
                     Modifier.combinedClickable(
                         role = Role.Button,
-                        onLongClickLabel = "Open Phone info",
+                        onLongClickLabel = "Network switch",
                         onLongClick = onLongClick,
                         onClick = onClick,
                     )
@@ -987,19 +987,18 @@ private fun RailPill(
     }
 }
 
-/** Settings button. Press and hold jumps straight to Phone info. */
+/** Settings button. Press and hold opens the network switch, or Phone info without Shizuku. */
 @Composable
-private fun SettingsPill(onOpenSettings: () -> Unit) {
+private fun SettingsPill(onOpenSettings: (SettingsPage) -> Unit) {
     val context = LocalContext.current
     RailPill(
         Ph.GearSix, "Settings", false, "settings_button",
         onLongClick = {
-            if (!openPhoneInfo(context)) {
-                android.widget.Toast.makeText(context, "This phone blocks the Phone info screen",
-                    android.widget.Toast.LENGTH_SHORT).show()
-            }
+            val ready = com.example.data.NetworkSwitch.running() &&
+                com.example.data.NetworkSwitch.allowed()
+            if (ready || !openPhoneInfo(context)) onOpenSettings(SettingsPage.NETWORK)
         },
-        onClick = onOpenSettings,
+        onClick = { onOpenSettings(SettingsPage.ROOT) },
     )
 }
 
