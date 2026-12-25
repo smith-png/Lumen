@@ -25,7 +25,6 @@ import com.example.ui.components.LumenMark
 import com.example.ui.components.areSystemAnimationsEnabled
 import com.example.ui.theme.LumenCharcoal
 import com.example.ui.theme.LumenCream
-import com.example.ui.theme.LumenMatteOrange
 import com.example.ui.theme.LumenTheme
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -55,7 +54,7 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun `syne and inter weight font resources load cleanly`() {
+    fun `font resources load cleanly`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val fontIds = listOf(
             R.font.syne_regular,
@@ -63,9 +62,6 @@ class ExampleRobolectricTest {
             R.font.syne_semibold,
             R.font.syne_bold,
             R.font.syne_extrabold,
-            R.font.inter_regular,
-            R.font.inter_medium,
-            R.font.inter_semibold,
             R.font.manrope_regular,
             R.font.manrope_medium,
             R.font.manrope_semibold,
@@ -116,7 +112,7 @@ class ExampleRobolectricTest {
             }
         }
 
-        assertEquals(LumenCream, lightBg)
+        assertEquals(com.example.ui.theme.LumenPaper, lightBg)
         assertEquals(com.example.ui.theme.AccentColor.TEAL.color, lightPrimary)
         assertEquals(LumenCharcoal, lightOnBg)
         assertEquals(LumenCharcoal, darkBg)

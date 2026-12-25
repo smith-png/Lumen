@@ -4,8 +4,6 @@ import androidx.compose.ui.graphics.Color
 import com.example.ui.components.rowDivider
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.DisposableEffect
 import com.example.ui.components.LumenChip
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -18,7 +16,6 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import com.example.data.PlaybackPositionStore
 import com.example.ui.player.AudioEffectsControls
-import androidx.compose.material3.FilterChip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.CompositionLocalProvider
@@ -402,7 +399,7 @@ private fun AudioSection() {
     val context = LocalContext.current
     var delaysCleared by remember { mutableStateOf(false) }
 
-    AudioEffectsControls(Modifier.padding(horizontal = 12.dp))
+    AudioEffectsControls(Modifier.rowDivider(24.dp).padding(horizontal = 24.dp, vertical = 14.dp))
 
     SwitchRow("Background audio", "Keep a video's sound playing after leaving Lumen",
         PlayerPrefs.backgroundAudio, PlayerPrefs::updateBackgroundAudio)
@@ -622,10 +619,10 @@ private fun ActionRow(label: String, onClick: () -> Unit) {
 private fun CaptionSection() {
     SwitchRow("Show captions", "Turn on when a video has them",
         PlayerPrefs.captionsOn, PlayerPrefs::updateCaptionsOn)
-    ChoiceRow("Preferred language", listOf("Auto", "English", "Hindi", "Marathi"),
+    ChoiceRow("Preferred language", listOf("Auto", "English", "Hindi"),
         PlayerPrefs.captionLanguage, PlayerPrefs::updateCaptionLanguage)
     SwitchRow("Bold text", "Heavier letters", PlayerPrefs.captionBold, PlayerPrefs::updateCaptionBold)
     SwitchRow("Text shadow", "Adds contrast over bright scenes",
         PlayerPrefs.captionShadow, PlayerPrefs::updateCaptionShadow)
-    SubtitleStyleControls(Modifier.padding(horizontal = 12.dp))
+    SubtitleStyleControls(Modifier.padding(horizontal = 24.dp, vertical = 14.dp))
 }

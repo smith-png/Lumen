@@ -92,7 +92,7 @@ object PlayerPrefs {
         captionsOn = p.getBoolean("cap_on", true)
         captionBold = p.getBoolean("cap_bold", false)
         captionShadow = p.getBoolean("cap_shadow", false)
-        captionLanguage = p.getString("cap_lang", "Auto") ?: "Auto"
+        captionLanguage = p.getString("cap_lang", "Auto")?.takeIf { it == "English" || it == "Hindi" } ?: "Auto"
         seekStep = p.getInt("seek_step", 10)
         holdSpeed = p.getFloat("hold_rate", 2f)
         decoder = p.getString("decoder", "Auto") ?: "Auto"

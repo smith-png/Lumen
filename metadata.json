@@ -1,6 +1,0 @@
-{
-  "name": "Lumen",
-  "description": "Personal offline AMOLED media player for Android phones and tablets built with Jetpack Compose, Material 3, and Media3 ExoPlayer.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

@@ -7,7 +7,6 @@ import android.graphics.drawable.BitmapDrawable
 import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.os.CancellationSignal
-import android.provider.MediaStore
 import android.util.Size
 import coil.ImageLoader
 import coil.decode.DataSource

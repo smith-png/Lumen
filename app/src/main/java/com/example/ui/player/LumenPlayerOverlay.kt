@@ -62,7 +62,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -126,7 +125,6 @@ import com.example.model.VideoItem
 import com.example.playback.SyncDelays
 import com.example.ui.components.MediaSharedElementKey
 import com.example.ui.components.MediaThumbnail
-import com.example.ui.components.lumenSharedThumbnailBounds
 import com.example.ui.components.rememberLumenHaptics
 import com.example.ui.theme.LumenCharcoal
 import com.example.ui.theme.LumenCream
