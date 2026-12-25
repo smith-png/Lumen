@@ -61,6 +61,8 @@ fun SyncPanel(
         onDelayChange(delayMs + change)
     }
 
+    val outline = LumenCream.copy(alpha = 0.35f)
+
     Surface(
         modifier = modifier.widthIn(max = 360.dp).testTag("sync_panel"),
         shape = RoundedCornerShape(24.dp),
@@ -95,7 +97,7 @@ fun SyncPanel(
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf(-500L to "−500", -50L to "−50", 50L to "+50", 500L to "+500")
                     .forEach { (step, label) ->
-                        PillAction(label, { onDelayChange(delayMs + step) })
+                        PillAction(label, { onDelayChange(delayMs + step) }, border = outline)
                     }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -105,6 +107,7 @@ fun SyncPanel(
                         heardAt = currentPositionMs()
                         applyMarks()
                     },
+                    border = outline,
                 )
                 PillAction(
                     (if (seenAt != null) "✓ " else "") + mode.seen,
@@ -112,6 +115,7 @@ fun SyncPanel(
                         seenAt = currentPositionMs()
                         applyMarks()
                     },
+                    border = outline,
                 )
             }
             PillAction(
@@ -121,6 +125,7 @@ fun SyncPanel(
                     seenAt = null
                     onDelayChange(0L)
                 },
+                border = outline,
             )
         }
     }

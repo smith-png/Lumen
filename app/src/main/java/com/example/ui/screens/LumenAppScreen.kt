@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.draw.shadow
 import com.example.ui.components.PlaylistsTabContent
 import com.example.ui.components.PlaylistTab
@@ -808,7 +809,7 @@ private fun PhoneAdaptiveShell(
                         .height(60.dp)
                         .shadow(12.dp, CircleShape)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                        .lumenGlass()
                         .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
                         .padding(horizontal = 6.dp)
                         .testTag("phone_bottom_nav"),
@@ -820,7 +821,7 @@ private fun PhoneAdaptiveShell(
                         RailPill(tabIcon(tab, selected), stringResource(tabLabelRes(tab)), selected,
                             "nav_tab_${tab.name.lowercase()}") { onSelectTab(tab) }
                     }
-                    RailPill(Ph.GearSix, "Settings", false, "settings_button", onOpenSettings)
+                    SettingsPill(onOpenSettings)
                 }
             }
         },
@@ -910,7 +911,7 @@ private fun TabletAdaptiveShell(
                         "rail_tab_${tab.name.lowercase()}") { onSelectTab(tab) }
                 }
             }
-            RailPill(Ph.GearSix, "Settings", false, "settings_button", onOpenSettings)
+            SettingsPill(onOpenSettings)
         }
 
         Box(
@@ -950,13 +951,31 @@ private fun TabletAdaptiveShell(
 
 /** One icon-only rail destination; the pill marks the selected one. */
 @Composable
-private fun RailPill(icon: ImageVector, label: String, selected: Boolean, tag: String, onClick: () -> Unit) {
+private fun RailPill(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean,
+    tag: String,
+    onLongClick: (() -> Unit)? = null,
+    onClick: () -> Unit,
+) {
     Box(
         modifier = Modifier
             .size(width = 56.dp, height = 46.dp)
             .clip(RoundedCornerShape(50))
             .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else Color.Transparent)
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .then(
+                if (onLongClick == null) {
+                    Modifier.selectable(selected = selected, role = Role.Tab, onClick = onClick)
+                } else {
+                    Modifier.combinedClickable(
+                        role = Role.Button,
+                        onLongClickLabel = "Open Phone info",
+                        onLongClick = onLongClick,
+                        onClick = onClick,
+                    )
+                },
+            )
             .testTag(tag),
         contentAlignment = Alignment.Center,
     ) {
@@ -966,6 +985,22 @@ private fun RailPill(icon: ImageVector, label: String, selected: Boolean, tag: S
             tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
         )
     }
+}
+
+/** Settings button. Press and hold jumps straight to Phone info. */
+@Composable
+private fun SettingsPill(onOpenSettings: () -> Unit) {
+    val context = LocalContext.current
+    RailPill(
+        Ph.GearSix, "Settings", false, "settings_button",
+        onLongClick = {
+            if (!openPhoneInfo(context)) {
+                android.widget.Toast.makeText(context, "This phone blocks the Phone info screen",
+                    android.widget.Toast.LENGTH_SHORT).show()
+            }
+        },
+        onClick = onOpenSettings,
+    )
 }
 
 @Composable

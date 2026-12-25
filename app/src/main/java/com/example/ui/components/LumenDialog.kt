@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.border
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -36,6 +38,7 @@ fun PillAction(
     primary: Boolean = false,
     enabled: Boolean = true,
     icon: ImageVector? = null,
+    border: Color? = null,
 ) {
     val source = remember { MutableInteractionSource() }
     val colors = MaterialTheme.colorScheme
@@ -45,6 +48,7 @@ fun PillAction(
             .height(36.dp)
             .alpha(if (enabled) 1f else 0.45f)
             .raised(source, if (primary) colors.primary else colors.surfaceContainerHigh, RoundedCornerShape(20.dp))
+            .then(if (border != null) Modifier.border(1.dp, border, RoundedCornerShape(20.dp)) else Modifier)
             .clickable(source, LocalIndication.current, enabled = enabled, onClick = onClick)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,

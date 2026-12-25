@@ -433,7 +433,7 @@ private fun NetworkSection() {
 }
 
 /** Android's hidden radio screen. Its class has moved between versions, so try each. */
-private fun openPhoneInfo(context: android.content.Context): Boolean = listOf(
+internal fun openPhoneInfo(context: android.content.Context): Boolean = listOf(
     "com.android.phone" to "com.android.phone.settings.RadioInfo",
     "com.android.settings" to "com.android.settings.RadioInfo",
 ).any { (pkg, cls) ->
