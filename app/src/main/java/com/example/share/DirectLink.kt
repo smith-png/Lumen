@@ -113,7 +113,7 @@ internal class DirectLink(private val context: Context) {
             if (joined != null) return joined
             action { manager.cancelConnect(channel, it) }
         }
-        throw ShareException("Couldn't connect. Keep both devices close and check Wi-Fi is on")
+        throw ShareException("Couldn't connect. On the receiver, tap Use hotspot, then scan the new code")
     }
 
     private fun band(group: WifiP2pGroup) = when {

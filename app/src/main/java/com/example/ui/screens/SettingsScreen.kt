@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -114,6 +115,7 @@ fun SettingsScreen(
     val haptics = rememberLumenHaptics()
     val haze = rememberHazeState()
     val scroll = key(page) { rememberScrollState() }
+    val listScroll = rememberScrollState() // the folder list keeps its place beside any page
     val canGoBack = page == SettingsPage.ACCENT || (!wide && page != SettingsPage.ROOT)
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -124,8 +126,10 @@ fun SettingsScreen(
                         modifier = Modifier
                             .widthIn(max = if (wide) 1040.dp else 720.dp)
                             .fillMaxWidth()
-                            .verticalScroll(scroll)
-                            .padding(start = 16.dp, end = 16.dp, top = 72.dp, bottom = 24.dp),
+                            // Two panes scroll on their own; a single page scrolls as a whole.
+                            .then(if (wide) Modifier.fillMaxHeight() else Modifier.verticalScroll(scroll))
+                            .padding(start = 16.dp, end = 16.dp, top = 72.dp)
+                            .then(if (wide) Modifier else Modifier.padding(bottom = 24.dp)),
                     ) {
                         val section: @Composable (SettingsPage) -> Unit = { shown ->
                         // One panel per page; the rows inside are divided by hairlines.
@@ -162,8 +166,14 @@ fun SettingsScreen(
                         }
                         if (wide) {
                             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                Column(Modifier.weight(0.4f)) { section(SettingsPage.ROOT) }
-                                Column(Modifier.weight(0.6f)) {
+                                Column(
+                                    Modifier.weight(0.4f).fillMaxHeight().verticalScroll(listScroll)
+                                        .padding(bottom = 24.dp),
+                                ) { section(SettingsPage.ROOT) }
+                                Column(
+                                    Modifier.weight(0.6f).fillMaxHeight().verticalScroll(scroll)
+                                        .padding(bottom = 24.dp),
+                                ) {
                                     AnimatedContent(
                                         targetState = if (page == SettingsPage.ROOT) SettingsPage.APPEARANCE else page,
                                         transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(90)) },

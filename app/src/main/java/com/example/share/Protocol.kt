@@ -5,7 +5,7 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
 
-internal const val PROTOCOL_VERSION = 1
+internal const val PROTOCOL_VERSION = 2
 internal const val SHARE_PORT = 48622
 internal const val BUFFER_SIZE = 512 * 1024
 private const val MAX_MESSAGE = 4 * 1024 * 1024
@@ -44,11 +44,12 @@ internal data class Invite(
     val certificate: String,
     val token: String,
     val name: String,
+    val hotspot: Boolean = false,
 ) {
     fun encode(): String = JSONObject()
         .put("lumen", PROTOCOL_VERSION)
         .put("n", network).put("p", passphrase).put("o", port)
-        .put("c", certificate).put("t", token).put("d", name)
+        .put("c", certificate).put("t", token).put("d", name).put("h", hotspot)
         .toString()
 
     companion object {
@@ -57,7 +58,7 @@ internal data class Invite(
             if (json.getInt("lumen") != PROTOCOL_VERSION) return null
             Invite(
                 json.getString("n"), json.getString("p"), json.getInt("o"),
-                json.getString("c"), json.getString("t"), json.getString("d"),
+                json.getString("c"), json.getString("t"), json.getString("d"), json.getBoolean("h"),
             )
         }.getOrNull()
     }

@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.text.format.DateUtils
 import android.text.format.Formatter
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -58,9 +59,12 @@ internal fun ShareScreen(onBack: () -> Unit) {
     var scanning by remember { mutableStateOf(false) }
     var want by remember { mutableStateOf(Want.RECEIVE) }
     var refused by remember { mutableStateOf(false) }
+    var hotspot by remember { mutableStateOf(false) }
+    var history by remember { mutableStateOf(ShareHistory.list(context)) }
+    LaunchedEffect(session.phase) { history = ShareHistory.list(context) }
 
     fun go(chosen: Want) {
-        if (chosen == Want.RECEIVE) ShareService.receive(context) else scanning = true
+        if (chosen == Want.RECEIVE) ShareService.receive(context, hotspot) else scanning = true
     }
 
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -123,6 +127,9 @@ internal fun ShareScreen(onBack: () -> Unit) {
                             if (invite != null) {
                                 scanning = false
                                 ShareService.send(context, text)
+                            } else if (text.startsWith("{\"lumen\"") || text.contains("\"lumen\":")) {
+                                scanning = false
+                                Toast.makeText(context, "Update Lumen on both devices", Toast.LENGTH_LONG).show()
                             }
                             invite != null
                         },
@@ -143,7 +150,10 @@ internal fun ShareScreen(onBack: () -> Unit) {
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Button({ start(Want.RECEIVE) }, Modifier.fillMaxWidth()) { Text("Receive") }
+                    Button({
+                        hotspot = false
+                        start(Want.RECEIVE)
+                    }, Modifier.fillMaxWidth()) { Text("Receive") }
                     HorizontalDivider()
                     OutlinedButton({ pick.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth()) { Text("Choose files") }
                     ShareState.picked.forEach { file ->
@@ -175,6 +185,35 @@ internal fun ShareScreen(onBack: () -> Unit) {
                             )
                         }) { Text("Open app settings") }
                     }
+                    if (history.isNotEmpty()) {
+                        HorizontalDivider()
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("History", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                            TextButton({
+                                ShareHistory.clear(context)
+                                history = emptyList()
+                            }) { Text("Clear") }
+                        }
+                        history.forEach { entry ->
+                            Column(Modifier.fillMaxWidth()) {
+                                Text(
+                                    (if (entry.sending) "Sent to " else "Received from ") + entry.peer +
+                                        if (entry.complete) "" else " (stopped)",
+                                )
+                                Text(
+                                    "${files(entry.count)}, ${size(context, entry.total)}, " +
+                                        DateUtils.getRelativeTimeSpanString(entry.time),
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                                entry.files.forEach { file ->
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(file.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        TextButton({ openFile(context, file) }) { Text("Open") }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
 
                 session.phase == Phase.SHOWING_CODE -> {
@@ -183,6 +222,9 @@ internal fun ShareScreen(onBack: () -> Unit) {
                     Image(code, "Pairing code", Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)))
                     Text("Receiving as ${ShareName.get(context)}")
                     if (session.band.isNotEmpty()) Text(session.band, style = MaterialTheme.typography.labelMedium)
+                    if (session.band != "Hotspot") {
+                        TextButton({ ShareService.receive(context, true) }) { Text("Can't connect? Use hotspot") }
+                    }
                     TextButton({ ShareService.cancel(context) }) { Text("Cancel") }
                 }
 

@@ -31,6 +31,7 @@ private const val RECEIVE = "receive"
 private const val SEND = "send"
 private const val CANCEL = "cancel"
 private const val INVITE = "invite"
+private const val HOTSPOT = "hotspot"
 
 /** Keeps a transfer alive with the screen off or the app in the background. */
 @RequiresApi(29)
@@ -45,7 +46,11 @@ class ShareService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            RECEIVE, SEND -> start(intent.action == SEND, intent.getStringExtra(INVITE))
+            RECEIVE, SEND -> start(
+                intent.action == SEND,
+                intent.getStringExtra(INVITE),
+                intent.getBooleanExtra(HOTSPOT, false),
+            )
             else -> {
                 stop()
                 ShareState.session = Session()
@@ -55,7 +60,7 @@ class ShareService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun start(sending: Boolean, code: String?) {
+    private fun start(sending: Boolean, code: String?, hotspot: Boolean) {
         stop()
         ShareState.session = Session(phase = if (sending) Phase.CONNECTING else Phase.STARTING, sending = sending)
         getSystemService(NotificationManager::class.java).createNotificationChannel(
@@ -92,21 +97,34 @@ class ShareService : Service() {
             }
             try {
                 kotlinx.coroutines.withContext(Dispatchers.IO) {
-                    if (invite != null) current.send(invite, files) else current.receive()
+                    if (invite != null) {
+                        current.send(invite, files)
+                    } else {
+                        // Give a replaced direct link a moment to shut before the hotspot starts.
+                        if (hotspot) delay(1_500)
+                        current.receive(hotspot)
+                    }
                 }
                 if (sending) {
                     ShareState.release(applicationContext, files)
                     ShareState.picked = emptyList()
                 }
+                ShareHistory.record(applicationContext, ShareState.session, true)
             } catch (e: Exception) {
                 // A cancelled or replaced session must not overwrite what the page shows now.
                 if (isActive && transfer === current && ShareState.session.phase != Phase.DONE) {
                     android.util.Log.w("LumenShare", "Transfer failed", e)
+                    if (ShareState.session.phase == Phase.TRANSFER) {
+                        ShareHistory.record(applicationContext, ShareState.session, false)
+                    }
                     fail(
                         when {
                             e is ShareException -> e.message.orEmpty()
                             freeBytes() < 50L * 1024 * 1024 -> "Storage is full"
-                            else -> "The transfer stopped. The other device may have cancelled or moved away"
+                            e is SecurityException -> "A permission is off, or a file can no longer be read"
+                            e is javax.net.ssl.SSLHandshakeException -> "Couldn't verify the receiver. Scan the code again"
+                            e is java.net.SocketTimeoutException -> "The other device stopped responding"
+                            else -> "Connection lost. Send the same files again to resume"
                         },
                     )
                 }
@@ -123,6 +141,9 @@ class ShareService : Service() {
 
     private fun stop() {
         val old = transfer
+        if (old != null && ShareState.session.phase == Phase.TRANSFER) {
+            ShareHistory.record(applicationContext, ShareState.session, false)
+        }
         transfer = null
         job?.cancel()
         job = null
@@ -188,7 +209,8 @@ class ShareService : Service() {
     }
 
     companion object {
-        fun receive(context: Context) = run(context, Intent().setAction(RECEIVE))
+        fun receive(context: Context, hotspot: Boolean = false) =
+            run(context, Intent().setAction(RECEIVE).putExtra(HOTSPOT, hotspot))
 
         fun send(context: Context, code: String) = run(context, Intent().setAction(SEND).putExtra(INVITE, code))
 
