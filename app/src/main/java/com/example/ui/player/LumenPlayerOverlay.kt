@@ -1,25 +1,11 @@
 package com.example.ui.player
 
-import com.example.ui.components.PillAction
-import androidx.compose.ui.zIndex
-import androidx.core.util.Consumer
-import androidx.core.app.PictureInPictureModeChangedInfo
-import androidx.activity.ComponentActivity
-import com.example.playback.PlayerTools
-import com.example.ui.components.isTabletop
-import com.example.ui.components.rememberFold
-import android.content.res.Configuration
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.fillMaxHeight
-import com.example.ui.icons.Ph
 import android.app.Activity
-import android.content.ContentUris
-import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.net.Uri
-import android.provider.OpenableColumns
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -34,30 +20,30 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -71,25 +57,17 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.LocalIndication
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
-import androidx.compose.foundation.gestures.drag
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.geometry.Offset
-import kotlin.math.abs
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -99,13 +77,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import androidx.core.app.PictureInPictureModeChangedInfo
+import androidx.core.util.Consumer
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem as ExoMediaItem
-import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
@@ -115,21 +94,25 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.text.Cue
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.ui.compose.ContentFrame
 import com.example.R
 import com.example.data.MediaStoreScanner
 import com.example.data.PlayerPrefs
 import com.example.model.AudioItem
-import com.example.model.MediaItem
 import com.example.model.VideoItem
+import com.example.playback.PlayerTools
 import com.example.playback.SyncDelays
 import com.example.ui.components.MediaSharedElementKey
 import com.example.ui.components.MediaThumbnail
+import com.example.ui.components.PillAction
+import com.example.ui.components.isTabletop
+import com.example.ui.components.rememberFold
 import com.example.ui.components.rememberLumenHaptics
+import com.example.ui.icons.Ph
 import com.example.ui.theme.LumenCharcoal
 import com.example.ui.theme.LumenCream
 import com.example.ui.theme.LumenTheme
 import com.example.viewmodel.PlaybackSession
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -140,12 +123,6 @@ private enum class ActivePlayerSheet {
     AUDIO_TRACKS,
     SUBTITLES,
 }
-
-data class ExternalSubtitleConfig(
-    val uri: Uri,
-    val label: String,
-    val mimeType: String,
-)
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -1580,450 +1557,4 @@ fun LumenPlayerOverlay(
             ActivePlayerSheet.NONE -> Unit
         }
     }
-}
-
-@OptIn(UnstableApi::class)
-@Composable
-private fun VideoStageWithAspect(
-    player: Player?,
-    video: VideoItem,
-    aspectMode: VideoAspectMode,
-    sharedKey: MediaSharedElementKey,
-    zoom: Float,
-    panX: Float,
-    panY: Float,
-    modifier: Modifier = Modifier,
-) {
-    BoxWithConstraints(
-        modifier = modifier.background(Color.Black),
-        contentAlignment = Alignment.Center,
-    ) {
-        val targetRatio = when (aspectMode) {
-            VideoAspectMode.RATIO_16_9 -> 16f / 9f
-            VideoAspectMode.RATIO_4_3 -> 4f / 3f
-            else -> null
-        }
-
-        val frameModifier = if (targetRatio != null && maxWidth > 0.dp && maxHeight > 0.dp) {
-            val containerRatio = maxWidth.value / maxHeight.value
-            if (containerRatio > targetRatio) {
-                Modifier
-                    .height(maxHeight)
-                    .width(maxHeight * targetRatio)
-            } else {
-                Modifier
-                    .width(maxWidth)
-                    .height(maxWidth / targetRatio)
-            }
-        } else {
-            Modifier.fillMaxSize()
-        }
-
-        val contentScale = when (aspectMode) {
-            VideoAspectMode.FIT -> ContentScale.Fit
-            VideoAspectMode.FILL -> ContentScale.Crop
-            VideoAspectMode.STRETCH,
-            VideoAspectMode.RATIO_16_9,
-            VideoAspectMode.RATIO_4_3,
-            -> ContentScale.FillBounds
-        }
-
-        // Zoom makes the video itself larger; scaling a layer does not work reliably
-        // with a video surface.
-        val zoomedModifier = if (zoom > 1f) {
-            val baseWidth = if (targetRatio == null) {
-                maxWidth
-            } else {
-                minOf(maxWidth, maxHeight * targetRatio)
-            }
-            val baseHeight = if (targetRatio == null) {
-                maxHeight
-            } else {
-                minOf(maxHeight, maxWidth / targetRatio)
-            }
-            val density = LocalDensity.current
-            Modifier
-                .offset(x = with(density) { panX.toDp() }, y = with(density) { panY.toDp() })
-                .requiredSize(baseWidth * zoom, baseHeight * zoom)
-        } else {
-            frameModifier
-        }
-
-        Box(
-            modifier = zoomedModifier,
-            contentAlignment = Alignment.Center,
-        ) {
-            if (player != null) {
-                ContentFrame(
-                    player = player,
-                    contentScale = contentScale,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-
-        }
-    }
-}
-
-@Composable
-private fun PlayerTopBar(
-    title: String,
-    subtitle: String,
-    isVideo: Boolean,
-    playbackSpeed: Float,
-    subtitlesActive: Boolean,
-    onMinimize: () -> Unit,
-    onLockControls: () -> Unit,
-    onOpenSpeed: () -> Unit,
-    onOpenOptions: () -> Unit,
-    onOpenAudioTracks: () -> Unit,
-    onOpenSubtitles: () -> Unit,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val narrow = LocalConfiguration.current.screenWidthDp < 600
-    val actions: @Composable () -> Unit = {
-        PillGroup {
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-            // Speed geometric button
-            val speedSource = remember { MutableInteractionSource() }
-            val speedChanged = kotlin.math.abs(playbackSpeed - 1.0f) > 0.02f
-            val speedColor = if (speedChanged) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-            Box(
-                modifier = Modifier
-                    .height(44.dp)
-                    .raised(
-                        speedSource,
-                        if (speedChanged) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
-                        RoundedCornerShape(20.dp),
-                    )
-                    .clickable(speedSource, LocalIndication.current, onClick = onOpenSpeed)
-                    .testTag("player_speed_button"),
-                contentAlignment = Alignment.Center,
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Ph.Gauge,
-                        contentDescription = stringResource(R.string.player_cd_speed),
-                        tint = speedColor,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = formatSpeedLabel(playbackSpeed),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = speedColor,
-                    )
-                }
-            }
-
-            if (isVideo) {
-                PillButton(
-                    onClick = onOpenSubtitles,
-                    modifier = Modifier.testTag("player_subtitles_button"),
-                    active = subtitlesActive,
-                ) {
-                    Icon(
-                        imageVector = Ph.ClosedCaptioning,
-                        contentDescription = stringResource(R.string.player_cd_subtitles),
-                    )
-                }
-
-                PillButton(
-                    onClick = onOpenAudioTracks,
-                    modifier = Modifier.testTag("player_audio_tracks_button"),
-                ) {
-                    Icon(
-                        imageVector = Ph.FileAudio,
-                        contentDescription = stringResource(R.string.player_cd_audio_tracks),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-
-                PillButton(
-                    onClick = onLockControls,
-                    modifier = Modifier.testTag("player_lock_controls_button"),
-                ) {
-                    Icon(
-                        imageVector = Ph.Lock,
-                        contentDescription = stringResource(R.string.player_cd_lock_controls),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-            }
-
-            PlayerToolsButton(onClick = onOpenOptions)
-            }
-        }
-    }
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.End,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PillGroup {
-                PillButton(onClick = onMinimize, modifier = Modifier.testTag("player_minimize_button")) {
-                    Icon(Ph.CaretDown, stringResource(R.string.player_cd_minimize))
-                }
-                PillButton(onClick = onClose, modifier = Modifier.testTag("player_close_button")) {
-                    Icon(Ph.X, stringResource(R.string.player_cd_close))
-                }
-            }
-            Spacer(modifier = Modifier.width(10.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium.overVideo(),
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (subtitle.isNotEmpty()) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelMedium.overVideo(),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-            if (!narrow) {
-                Spacer(modifier = Modifier.width(10.dp))
-                actions()
-            }
-        }
-        if (narrow) actions()
-    }
-}
-
-@Composable
-private fun PlayerControlsFooter(
-    isPlaying: Boolean,
-    isScrubbing: Boolean,
-    positionMs: Long,
-    durationMs: Long,
-    hasPrevious: Boolean,
-    hasNext: Boolean,
-    onSeekChanged: (Float) -> Unit,
-    onSeekFinished: () -> Unit,
-    onPlayPause: () -> Unit,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit,
-    onReplay10: () -> Unit,
-    onForward10: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 18.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        if (isScrubbing) SeekThumbnail(positionMs)
-
-        // Floating scrubbed timestamp preview badge
-        AnimatedVisibility(
-            visible = isScrubbing,
-            enter = fadeIn() + slideInVertically { it / 2 },
-            exit = fadeOut(),
-        ) {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
-                modifier = Modifier.padding(bottom = 8.dp),
-            ) {
-                Text(
-                    text = MediaStoreScanner.formatDuration(positionMs),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                )
-            }
-        }
-
-        LumenSeekBar(
-            positionMs = positionMs,
-            durationMs = durationMs,
-            onValueChange = onSeekChanged,
-            onValueChangeFinished = onSeekFinished,
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = MediaStoreScanner.formatDuration(positionMs),
-                style = MaterialTheme.typography.labelMedium.overVideo(),
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = MediaStoreScanner.formatDuration(durationMs),
-                style = MaterialTheme.typography.labelMedium.overVideo(),
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        PillGroup(
-            modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth(),
-            arrangement = Arrangement.SpaceEvenly,
-        ) {
-            PillButton(
-                onClick = onPrevious,
-                enabled = hasPrevious,
-                modifier = Modifier.testTag("player_previous_button"),
-            ) {
-                Icon(
-                    imageVector = Ph.SkipBackFill,
-                    contentDescription = stringResource(R.string.player_cd_previous),
-                    tint = if (hasPrevious) {
-                        MaterialTheme.colorScheme.onSurface
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
-                    },
-                    modifier = Modifier.size(30.dp),
-                )
-            }
-
-            PillButton(
-                onClick = onReplay10,
-                modifier = Modifier.testTag("player_replay_10_button"),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Ph.ArrowCounterClockwise,
-                        contentDescription = stringResource(R.string.player_cd_replay_10),
-                        modifier = Modifier.size(30.dp),
-                    )
-                    Text(text = "10", fontSize = 8.sp, lineHeight = 8.sp)
-                }
-            }
-
-            PillButton(
-                onClick = onPlayPause,
-                active = true,
-                size = 76.dp,
-                shape = RoundedCornerShape(24.dp),
-                modifier = Modifier.testTag("player_play_pause_button"),
-            ) {
-                Icon(
-                        imageVector = if (isPlaying) Ph.PauseFill else Ph.PlayFill,
-                        contentDescription = stringResource(
-                            if (isPlaying) R.string.player_cd_pause else R.string.player_cd_play,
-                        ),
-                        modifier = Modifier.size(38.dp),
-                )
-            }
-
-            PillButton(
-                onClick = onForward10,
-                modifier = Modifier.testTag("player_forward_10_button"),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Ph.ArrowClockwise,
-                        contentDescription = stringResource(R.string.player_cd_forward_10),
-                        modifier = Modifier.size(30.dp),
-                    )
-                    Text(text = "10", fontSize = 8.sp, lineHeight = 8.sp)
-                }
-            }
-
-            PillButton(
-                onClick = onNext,
-                enabled = hasNext,
-                modifier = Modifier.testTag("player_next_button"),
-            ) {
-                Icon(
-                    imageVector = Ph.SkipForwardFill,
-                    contentDescription = stringResource(R.string.player_cd_next),
-                    tint = if (hasNext) {
-                        MaterialTheme.colorScheme.onSurface
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
-                    },
-                    modifier = Modifier.size(30.dp),
-                )
-            }
-        }
-    }
-}
-
-/** A soft dark edge so light text stays readable on bright frames. */
-@Composable
-private fun TextStyle.overVideo(): TextStyle =
-    if (MaterialTheme.colorScheme.onSurface.luminance() < 0.5f) this
-    else copy(shadow = Shadow(Color.Black.copy(alpha = 0.85f), Offset(0f, 2f), 6f))
-
-fun buildExoMediaItem(
-    item: MediaItem,
-    externalSubtitle: ExternalSubtitleConfig? = null,
-): ExoMediaItem {
-    val metadataBuilder = MediaMetadata.Builder()
-        .setTitle(item.title)
-
-    when (item) {
-        is AudioItem -> {
-            metadataBuilder
-                .setArtist(item.artist)
-                .setAlbumTitle(item.album)
-            if (item.albumId > 0L) {
-                val artworkUri = ContentUris.withAppendedId(
-                    Uri.parse("content://media/external/audio/albumart"),
-                    item.albumId,
-                )
-                metadataBuilder.setArtworkUri(artworkUri)
-            }
-        }
-        is VideoItem -> {
-            metadataBuilder.setSubtitle(item.bucketName)
-            metadataBuilder.setMediaType(MediaMetadata.MEDIA_TYPE_VIDEO)
-        }
-    }
-
-    val builder = ExoMediaItem.Builder()
-        .setMediaId(item.id.toString())
-        .setUri(item.contentUri)
-        .setMediaMetadata(metadataBuilder.build())
-
-    if (externalSubtitle != null) {
-        val subtitleConfig = ExoMediaItem.SubtitleConfiguration.Builder(externalSubtitle.uri)
-            .setMimeType(externalSubtitle.mimeType)
-            .setLabel(externalSubtitle.label)
-            .setLanguage("und")
-            .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
-            .build()
-        builder.setSubtitleConfigurations(listOf(subtitleConfig))
-    }
-    return builder.build()
-}
-
-private fun resolveDisplayName(context: Context, uri: Uri): String? {
-    runCatching {
-        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (idx >= 0) return cursor.getString(idx)
-            }
-        }
-    }
-    return uri.lastPathSegment?.substringAfterLast('/')
 }

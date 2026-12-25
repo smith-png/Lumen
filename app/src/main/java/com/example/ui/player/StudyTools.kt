@@ -112,7 +112,7 @@ fun StudySection() {
     }
 
     LumenChip("Open Pomodoro", false, {
-        context.startActivity(Intent(context, com.example.PomodoroActivity::class.java))
+        context.startActivity(Intent(context, com.example.timer.PomodoroActivity::class.java))
     })
 
     marks.forEach { mark ->

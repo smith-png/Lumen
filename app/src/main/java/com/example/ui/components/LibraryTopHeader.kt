@@ -458,10 +458,10 @@ private fun sortFieldLabel(field: SortField): String = when (field) {
 @Composable
 private fun HeaderTools(onOpenSettings: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(Unit) { com.example.Pomodoro.load(context) }
-    val running = com.example.Pomodoro.endAt > 0L
+    LaunchedEffect(Unit) { com.example.timer.Pomodoro.load(context) }
+    val running = com.example.timer.Pomodoro.endAt > 0L
     IconButton(onClick = {
-        context.startActivity(android.content.Intent(context, com.example.PomodoroActivity::class.java))
+        context.startActivity(android.content.Intent(context, com.example.timer.PomodoroActivity::class.java))
     }) {
         Icon(
             androidx.compose.material.icons.Icons.Outlined.Timer,

@@ -104,10 +104,10 @@
         </activity-alias>
 
         <activity
-            android:name=".PomodoroActivity"
+            android:name=".timer.PomodoroActivity"
             android:exported="false"
             android:theme="@style/Theme.Lumen" />
-        <receiver android:name=".PomodoroReceiver" android:exported="false" />
+        <receiver android:name=".timer.PomodoroReceiver" android:exported="false" />
 
         <receiver
             android:name=".playback.ResumeWidget"

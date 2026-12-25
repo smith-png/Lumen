@@ -1,0 +1,53 @@
+package com.example.timer
+
+import android.content.*
+import androidx.compose.runtime.*
+
+/** The plain countdown timer, saved like the Pomodoro one. */
+object CountdownTimer {
+    private const val ALARM_ID = 9
+
+    var endAt by mutableStateOf(0L) // 0 while stopped
+    var left by mutableStateOf(5 * 60_000L)
+    var total by mutableStateOf(5 * 60_000L)
+
+    private fun prefs(c: Context) = c.getSharedPreferences("lumen_timer", Context.MODE_PRIVATE)
+
+    fun load(c: Context) {
+        val p = prefs(c)
+        total = p.getLong("total", 5 * 60_000L)
+        left = p.getLong("left", total)
+        endAt = p.getLong("end", 0L)
+    }
+
+    private fun save(c: Context) =
+        prefs(c).edit().putLong("total", total).putLong("left", left).putLong("end", endAt).apply()
+
+    fun start(c: Context) {
+        endAt = System.currentTimeMillis() + left
+        TimerAlarms.schedule(c, ALARM_ID, endAt)
+        save(c)
+    }
+
+    fun pause(c: Context) {
+        left = (endAt - System.currentTimeMillis()).coerceIn(0L, left)
+        TimerAlarms.cancel(c, ALARM_ID)
+        endAt = 0L
+        save(c)
+    }
+
+    /** Stops the timer and sets a new length, between 1 and 180 minutes. */
+    fun set(c: Context, length: Long = total) {
+        TimerAlarms.cancel(c, ALARM_ID)
+        endAt = 0L
+        total = length.coerceIn(60_000L, 180 * 60_000L)
+        left = total
+        save(c)
+    }
+
+    fun finishIfDue(c: Context) {
+        if (endAt == 0L || System.currentTimeMillis() < endAt - 500L) return
+        set(c)
+        TimerAlarms.notify(c, ALARM_ID, "timer", "Timer", title = "Timer done", mode = 1)
+    }
+}

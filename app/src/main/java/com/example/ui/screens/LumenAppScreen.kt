@@ -1,35 +1,5 @@
 package com.example.ui.screens
 
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.foundation.combinedClickable
-import com.example.ui.components.PlaylistsTabContent
-import com.example.ui.components.PlaylistTab
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.material3.LocalContentColor
-import com.example.ui.components.PlaylistUi
-import androidx.compose.material3.windowsizeclass.WindowHeightSizeClass
-import com.example.ui.components.splitsColumns
-import com.example.ui.components.rememberFold
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.draw.blur
-import androidx.compose.foundation.layout.Arrangement
-import com.example.ui.components.LocalBottomBarInset
-import com.example.ui.components.LocalHazeState
-import dev.chrisbanes.haze.rememberHazeState
-import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.border
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import com.example.ui.icons.Ph
 import android.Manifest
 import android.app.Activity
 import android.content.ComponentName
@@ -42,37 +12,29 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
@@ -80,16 +42,8 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.semantics.Role
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.compose.material3.windowsizeclass.WindowHeightSizeClass
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
@@ -99,22 +53,16 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import kotlinx.coroutines.delay
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.ui.graphics.graphicsLayer
-import com.example.ui.player.FloatingMiniPlayer
-import com.example.ui.player.MiniVideo
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -127,31 +75,27 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
-import com.example.R
 import com.example.data.PlayerPrefs
 import com.example.model.AudioItem
-import com.example.model.LibraryTab
 import com.example.model.PermissionStatus
 import com.example.model.VideoItem
 import com.example.playback.LumenPlaybackService
-import com.example.ui.components.LibraryLoadingState
-import com.example.ui.components.LibraryTopHeader
 import com.example.ui.components.LocalAnimatedVisibilityScope
 import com.example.ui.components.LocalSharedTransitionScope
-import com.example.ui.components.LumenEmblem
-import com.example.ui.components.MediaThumbnail
-import com.example.ui.components.PartialAccessBanner
 import com.example.ui.components.PermissionGateScreen
+import com.example.ui.components.PlaylistUi
 import com.example.ui.components.SortBottomSheet
 import com.example.ui.components.areSystemAnimationsEnabled
+import com.example.ui.components.rememberFold
 import com.example.ui.components.rememberLumenHaptics
+import com.example.ui.components.splitsColumns
+import com.example.ui.player.FloatingMiniPlayer
 import com.example.ui.player.LumenPlayerOverlay
 import com.example.ui.player.buildExoMediaItem
-import com.example.viewmodel.LumenUiState
 import com.example.viewmodel.LumenViewModel
-import com.example.viewmodel.PlaybackSession
+import kotlinx.coroutines.delay
 
-private class LibraryScrollStates(
+internal class LibraryScrollStates(
     val videosGridState: LazyGridState,
     val musicGridState: LazyGridState,
     val musicListState: LazyListState,
@@ -638,500 +582,11 @@ fun LumenAppScreen(
     }
 }
 
-@Composable
-private fun BackgroundMiniPlayerBar(
-    session: PlaybackSession,
-    player: Player?,
-    isPlaying: Boolean,
-    hasNext: Boolean,
-    onOpenFullScreen: () -> Unit,
-    onTogglePlayPause: () -> Unit,
-    onNext: () -> Unit,
-    onStopAndClose: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val item = session.currentItem
-    val subtitleText = when (item) {
-        is AudioItem -> "${item.artist} • ${item.album}"
-        is VideoItem -> item.bucketName
-    }
-
-    // A sideways swipe closes a video bar.
-    var swipeX by remember { mutableStateOf(0f) }
-    val close by rememberUpdatedState(onStopAndClose)
-    val swipe = if (item is VideoItem) {
-        Modifier
-            .graphicsLayer {
-                translationX = swipeX
-                alpha = 1f - (kotlin.math.abs(swipeX) / size.width).coerceIn(0f, 0.8f)
-            }
-            .pointerInput(Unit) {
-                detectHorizontalDragGestures(
-                    onDragEnd = { if (kotlin.math.abs(swipeX) > size.width * 0.3f) close() else swipeX = 0f },
-                    onDragCancel = { swipeX = 0f },
-                ) { change, amount ->
-                    change.consume()
-                    swipeX += amount
-                }
-            }
-    } else {
-        Modifier
-    }
-
-    Surface(
-        modifier = modifier
-            .then(swipe)
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .clickable(onClick = onOpenFullScreen)
-            .testTag("background_mini_player"),
-        shape = RoundedCornerShape(24.dp),
-        color = Color.Transparent,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        shadowElevation = 0.dp,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 10.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (item is VideoItem) {
-                MiniVideo(player, Modifier.size(width = 96.dp, height = 54.dp).clip(RoundedCornerShape(16.dp)))
-            } else {
-                MediaThumbnail(
-                    item = item,
-                    shape = CircleShape,
-                    targetSizePx = 160,
-                    fallbackIconSize = 22.dp,
-                    modifier = Modifier.size(46.dp),
-                )
-            }
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = item.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (subtitleText.isNotBlank()) {
-                    Text(
-                        text = subtitleText,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-
-            IconButton(
-                onClick = onTogglePlayPause,
-                modifier = Modifier.testTag("mini_player_play_pause_button"),
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(36.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = if (isPlaying) Ph.PauseFill else Ph.PlayFill,
-                            contentDescription = stringResource(
-                                if (isPlaying) R.string.player_cd_pause else R.string.player_cd_play,
-                            ),
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-            }
-
-            if (hasNext) {
-                IconButton(
-                    onClick = onNext,
-                    modifier = Modifier.testTag("mini_player_next_button"),
-                ) {
-                    Icon(
-                        imageVector = Ph.SkipForwardFill,
-                        contentDescription = stringResource(R.string.player_cd_next),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-            }
-
-            IconButton(
-                onClick = onStopAndClose,
-                modifier = Modifier.testTag("mini_player_stop_button"),
-            ) {
-                Icon(
-                    imageVector = Ph.X,
-                    contentDescription = stringResource(R.string.mini_player_cd_stop),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PhoneAdaptiveShell(
-    uiState: LumenUiState,
-    scrollStates: LibraryScrollStates,
-    onSelectTab: (LibraryTab) -> Unit,
-    onRequestFullPermissions: () -> Unit,
-    onOpenSortSheet: () -> Unit,
-    miniPlayerBar: @Composable () -> Unit,
-    onOpenSettings: (SettingsPage) -> Unit,
-    viewModel: LumenViewModel,
-) {
-    val hazeState = rememberHazeState()
-    CompositionLocalProvider(LocalHazeState provides hazeState) {
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets.statusBars,
-        bottomBar = {
-            // Docked and opaque, so nothing shows through it.
-            Column(Modifier.background(MaterialTheme.colorScheme.background)) {
-                miniPlayerBar()
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Row(
-                    modifier = Modifier
-                        .windowInsetsPadding(WindowInsets.navigationBars)
-                        .fillMaxWidth()
-                        .height(64.dp)
-                        .testTag("phone_bottom_nav"),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    LibraryTab.entries.forEach { tab ->
-                        val selected = tab == uiState.activeTab
-                        RailPill(tabIcon(tab, selected), stringResource(tabLabelRes(tab)), selected,
-                            "nav_tab_${tab.name.lowercase()}") { onSelectTab(tab) }
-                    }
-                }
-            }
-        },
-    ) { innerPadding ->
-        CompositionLocalProvider(LocalBottomBarInset provides innerPadding.calculateBottomPadding()) {
-        LibraryMainBody(
-            onHeaderSettings = { onOpenSettings(SettingsPage.ROOT) },
-            uiState = uiState,
-            isTablet = false,
-            isExpandedTwoPane = false,
-            scrollStates = scrollStates,
-            onRequestFullPermissions = onRequestFullPermissions,
-            onOpenSortSheet = onOpenSortSheet,
-            viewModel = viewModel,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = innerPadding.calculateTopPadding()),
-        )
-        }
-    }
-    }
-}
-
-@Composable
-private fun TabletAdaptiveShell(
-    uiState: LumenUiState,
-    isExpandedTwoPane: Boolean,
-    scrollStates: LibraryScrollStates,
-    onSelectTab: (LibraryTab) -> Unit,
-    onRequestFullPermissions: () -> Unit,
-    onOpenSortSheet: () -> Unit,
-    miniPlayerBar: @Composable () -> Unit,
-    onOpenSettings: (SettingsPage) -> Unit,
-    viewModel: LumenViewModel,
-) {
-    val hazeState = rememberHazeState()
-    // Height of the mini player plus the system bar, so lists can scroll behind both.
-    var bottomInsetPx by remember { mutableStateOf(0) }
-    val bottomInset = with(LocalDensity.current) { bottomInsetPx.toDp() }
-    CompositionLocalProvider(
-        LocalHazeState provides hazeState,
-        // No Surface here, so text colour has to be set or it defaults to black.
-        LocalContentColor provides MaterialTheme.colorScheme.onBackground,
-    ) {
-    // The frame around the content panel sits one step away from the page colour.
-    val frame = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
-        MaterialTheme.colorScheme.surfaceContainerLowest
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerLow
-    }
-    val panelShape = RoundedCornerShape(24.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(frame)
-            .windowInsetsPadding(WindowInsets.statusBars)
-            .windowInsetsPadding(
-                WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
-            ),
-    ) {
-        val config = LocalConfiguration.current
-        Column(
-            modifier = Modifier
-                .width(80.dp)
-                .fillMaxHeight()
-                .padding(vertical = 8.dp)
-                .testTag("tablet_nav_rail"),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            // The logo only shows when the screen is tall enough for it and all the tabs.
-            if (config.screenHeightDp >= 520) {
-                LumenEmblem(
-                    modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
-                    height = 48.dp,
-                    contentDescription = stringResource(R.string.cd_lumen_logo),
-                )
-            }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                LibraryTab.entries.forEach { tab ->
-                    val selected = tab == uiState.activeTab
-                    RailPill(tabIcon(tab, selected), stringResource(tabLabelRes(tab)), selected,
-                        "rail_tab_${tab.name.lowercase()}") { onSelectTab(tab) }
-                }
-            }
-            SettingsPill(onOpenSettings)
-        }
-
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .padding(top = 4.dp, end = 8.dp, bottom = 8.dp)
-                .clip(panelShape)
-                .background(MaterialTheme.colorScheme.background)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, panelShape),
-        ) {
-            CompositionLocalProvider(LocalBottomBarInset provides bottomInset) {
-                LibraryMainBody(
-                    uiState = uiState,
-                    isTablet = true,
-                    isExpandedTwoPane = isExpandedTwoPane,
-                    scrollStates = scrollStates,
-                    onRequestFullPermissions = onRequestFullPermissions,
-                    onOpenSortSheet = onOpenSortSheet,
-                    viewModel = viewModel,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(start = 4.dp, top = 6.dp, end = 4.dp),
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .onSizeChanged { bottomInsetPx = it.height },
-            ) {
-                miniPlayerBar()
-            }
-        }
-    }
-    }
-}
-
-/** One icon-only rail destination; the pill marks the selected one. */
-@Composable
-private fun RailPill(
-    icon: ImageVector,
-    label: String,
-    selected: Boolean,
-    tag: String,
-    onLongClick: (() -> Unit)? = null,
-    onClick: () -> Unit,
-) {
-    Box(
-        modifier = Modifier
-            .size(width = 56.dp, height = 46.dp)
-            .clip(RoundedCornerShape(50))
-            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else Color.Transparent)
-            .then(
-                if (onLongClick == null) {
-                    Modifier.selectable(selected = selected, role = Role.Tab, onClick = onClick)
-                } else {
-                    Modifier.combinedClickable(
-                        role = Role.Button,
-                        onLongClickLabel = "Phone info",
-                        onLongClick = onLongClick,
-                        onClick = onClick,
-                    )
-                },
-            )
-            .testTag(tag),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-        )
-    }
-}
-
-/** Settings button. Press and hold opens Phone info. */
-@Composable
-private fun SettingsPill(onOpenSettings: (SettingsPage) -> Unit) {
-    val context = LocalContext.current
-    RailPill(Icons.Outlined.Timer, "Pomodoro", false, "pomodoro_button") {
-        context.startActivity(android.content.Intent(context, com.example.PomodoroActivity::class.java))
-    }
-    RailPill(
-        Ph.GearSix, "Settings", false, "settings_button",
-        onLongClick = {
-            if (!openPhoneInfo(context)) onOpenSettings(SettingsPage.NETWORK)
-        },
-        onClick = { onOpenSettings(SettingsPage.ROOT) },
-    )
-}
-
-@Composable
-private fun LibraryMainBody(
-    uiState: LumenUiState,
-    isTablet: Boolean,
-    isExpandedTwoPane: Boolean,
-    scrollStates: LibraryScrollStates,
-    onRequestFullPermissions: () -> Unit,
-    onOpenSortSheet: () -> Unit,
-    viewModel: LumenViewModel,
-    modifier: Modifier = Modifier,
-    onHeaderSettings: (() -> Unit)? = null,
-) {
-    Column(modifier = modifier) {
-        LibraryTopHeader(
-            onOpenSettings = onHeaderSettings,
-            activeTab = uiState.activeTab,
-            selectedFolder = uiState.selectedFolder,
-            isTwoPaneTablet = isExpandedTwoPane,
-            searchQuery = uiState.searchQuery,
-            isSearchExpanded = uiState.isSearchExpanded,
-            sortField = uiState.sortField,
-            sortOrder = uiState.sortOrder,
-            isRefreshing = uiState.isRefreshing,
-            onBackFromFolder = { viewModel.closeFolder() },
-            onToggleSearch = { viewModel.setSearchExpanded(!uiState.isSearchExpanded) },
-            onSearchQueryChange = { viewModel.updateSearchQuery(it) },
-            onClearSearch = { viewModel.clearSearch() },
-            onOpenSortSheet = onOpenSortSheet,
-            onToggleSortOrder = { viewModel.toggleSortOrder() },
-            onRefresh = { viewModel.rescanLibrary() },
-            onNewPlaylist = { PlaylistTab.creating = true },
-        )
-
-        if (uiState.permissionStatus == PermissionStatus.PARTIAL) {
-            PartialAccessBanner(onAllowAllClick = onRequestFullPermissions)
-        }
-
-        if (uiState.isInitialLoading) {
-            LibraryLoadingState(
-                isTablet = isTablet,
-                modifier = Modifier.weight(1f),
-            )
-        } else {
-            val isSearchActive = uiState.searchQuery.isNotBlank()
-            val emptyAction: () -> Unit = {
-                if (isSearchActive) {
-                    viewModel.clearSearch()
-                } else {
-                    viewModel.rescanLibrary()
-                }
-            }
-
-            AnimatedContent(
-                targetState = uiState.activeTab,
-                transitionSpec = {
-                    val dir = if (targetState.ordinal > initialState.ordinal) 1 else -1
-                    (slideInHorizontally(spring(stiffness = Spring.StiffnessMediumLow)) { dir * it / 5 } + fadeIn(tween(220))) togetherWith
-                        (slideOutHorizontally(spring(stiffness = Spring.StiffnessMediumLow)) { -dir * it / 5 } + fadeOut(tween(120)))
-                },
-                label = "library_tab_switch",
-                modifier = Modifier.weight(1f),
-            ) { tab ->
-                when (tab) {
-                    LibraryTab.VIDEOS -> {
-                        VideosTabContent(
-                            videos = uiState.videos,
-                            isTablet = isTablet,
-                            isSearchActive = isSearchActive,
-                            gridState = scrollStates.videosGridState,
-                            onPlayVideo = { video, queue -> viewModel.playMedia(video, queue, "videos") },
-                            onEmptyAction = emptyAction,
-                        )
-                    }
-
-                    LibraryTab.MUSIC -> {
-                        MusicTabContent(
-                            audios = uiState.audios,
-                            isTablet = isTablet,
-                            isSearchActive = isSearchActive,
-                            gridState = scrollStates.musicGridState,
-                            listState = scrollStates.musicListState,
-                            onPlayAudio = { track, queue -> viewModel.playMedia(track, queue, "music") },
-                            onEmptyAction = emptyAction,
-                        )
-                    }
-
-                    LibraryTab.PLAYLISTS -> {
-                        PlaylistsTabContent(
-                            viewModel = viewModel,
-                            isTablet = isTablet,
-                            searchQuery = uiState.searchQuery,
-                        )
-                    }
-
-                    LibraryTab.FOLDERS -> {
-                        FoldersTabContent(
-                            folders = uiState.folders,
-                            selectedFolder = uiState.selectedFolder,
-                            selectedFolderItems = uiState.selectedFolderItems,
-                            isTablet = isTablet,
-                            isExpandedTwoPane = isExpandedTwoPane,
-                            isSearchActive = isSearchActive,
-                            foldersGridState = scrollStates.foldersGridState,
-                            folderDetailListState = scrollStates.folderDetailListState,
-                            onSelectFolder = { id -> viewModel.openFolder(id) },
-                            onCloseFolder = { viewModel.closeFolder() },
-                            onPlayItem = { item, queue, source -> viewModel.playMedia(item, queue, source) },
-                            onEmptyAction = emptyAction,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
 private fun settingsDepth(page: SettingsPage?): Int = when (page) {
     null -> 0
     SettingsPage.ROOT -> 1
     SettingsPage.ACCENT -> 3
     else -> 2
-}
-
-private fun tabIcon(tab: LibraryTab, selected: Boolean): ImageVector = when (tab) {
-    LibraryTab.VIDEOS -> if (selected) Ph.FilmStripFill else Ph.FilmStrip
-    LibraryTab.MUSIC -> if (selected) Ph.MusicNoteFill else Ph.MusicNote
-    LibraryTab.FOLDERS -> if (selected) Ph.FolderFill else Ph.Folder
-    LibraryTab.PLAYLISTS -> Ph.Playlist
-}
-
-private fun tabLabelRes(tab: LibraryTab): Int = when (tab) {
-    LibraryTab.VIDEOS -> R.string.tab_videos
-    LibraryTab.MUSIC -> R.string.tab_music
-    LibraryTab.FOLDERS -> R.string.tab_folders
-    LibraryTab.PLAYLISTS -> R.string.tab_playlists
 }
 
 private fun requiredMediaPermissions(): Array<String> {
