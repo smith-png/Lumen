@@ -31,5 +31,3 @@
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
 
-# NetworkSwitch calls Shizuku.newProcess by name.
--keep class rikka.shizuku.Shizuku { *; }

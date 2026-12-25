@@ -113,8 +113,6 @@ dependencies {
   // implementation(libs.androidx.room.runtime)
   implementation(libs.coil.compose)
   implementation(libs.haze)
-  implementation("dev.rikka.shizuku:api:13.1.5")
-  implementation("dev.rikka.shizuku:provider:13.1.5")
   implementation(libs.androidx.window)
   implementation(libs.androidx.media3.exoplayer)
   implementation(libs.media3.ffmpeg)

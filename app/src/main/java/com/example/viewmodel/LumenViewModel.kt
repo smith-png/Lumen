@@ -406,6 +406,38 @@ class LumenViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Plays a file handed over by another app. */
+    fun openExternal(uri: android.net.Uri, type: String?) {
+        viewModelScope.launch {
+            val resolver = getApplication<Application>().contentResolver
+            val (name, size, mime) = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                var n = uri.lastPathSegment ?: "Video"
+                var s = 0L
+                runCatching {
+                    resolver.query(uri, null, null, null, null)?.use { c ->
+                        if (c.moveToFirst()) {
+                            val ni = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                            val si = c.getColumnIndex(android.provider.OpenableColumns.SIZE)
+                            if (ni >= 0) n = c.getString(ni) ?: n
+                            if (si >= 0) s = c.getLong(si)
+                        }
+                    }
+                }
+                Triple(n, s, type ?: runCatching { resolver.getType(uri) }.getOrNull() ?: "video/*")
+            }
+            val id = -(uri.toString().hashCode().toLong() and 0xffffffffL) - 1L
+            val title = name.substringBeforeLast('.')
+            val item: MediaItem = if (mime.startsWith("audio/")) {
+                com.example.model.AudioItem(id, uri, title, name, 0L, size, 0L, mime, -1L, "", "", "", "",
+                    "external_$id", "", "", -1L, android.net.Uri.EMPTY)
+            } else {
+                com.example.model.VideoItem(id, uri, title, name, 0L, size, 0L, mime, -1L, "", "", "", "",
+                    "external_$id", 0, 0, "")
+            }
+            playMedia(item, listOf(item), "external")
+        }
+    }
+
     fun playQueue(items: List<MediaItem>, index: Int) {
         val item = items.getOrNull(index) ?: return
         playbackSession.value = PlaybackSession(item, items, index, "playlist")

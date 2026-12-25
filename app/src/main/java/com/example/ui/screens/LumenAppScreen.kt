@@ -970,7 +970,7 @@ private fun RailPill(
                 } else {
                     Modifier.combinedClickable(
                         role = Role.Button,
-                        onLongClickLabel = "Network switch",
+                        onLongClickLabel = "Phone info",
                         onLongClick = onLongClick,
                         onClick = onClick,
                     )
@@ -987,16 +987,14 @@ private fun RailPill(
     }
 }
 
-/** Settings button. Press and hold opens the network switch, or Phone info without Shizuku. */
+/** Settings button. Press and hold opens Phone info. */
 @Composable
 private fun SettingsPill(onOpenSettings: (SettingsPage) -> Unit) {
     val context = LocalContext.current
     RailPill(
         Ph.GearSix, "Settings", false, "settings_button",
         onLongClick = {
-            val ready = com.example.data.NetworkSwitch.running() &&
-                com.example.data.NetworkSwitch.allowed()
-            if (ready || !openPhoneInfo(context)) onOpenSettings(SettingsPage.NETWORK)
+            if (!openPhoneInfo(context)) onOpenSettings(SettingsPage.NETWORK)
         },
         onClick = { onOpenSettings(SettingsPage.ROOT) },
     )

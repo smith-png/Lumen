@@ -78,6 +78,8 @@ fun PlaylistUi(items: List<MediaItem>, session: PlaybackSession?, viewModel: Lum
     LaunchedEffect(Unit) { Playlists.load(context) }
     items.forEach { ItemActions.known[it.key()] = it }
 
+    val fileActions = rememberFileActions(session, viewModel)
+
     ItemActions.target?.let { item ->
         val close = { ItemActions.target = null }
         Sheet(item.title, close) {
@@ -85,6 +87,12 @@ fun PlaylistUi(items: List<MediaItem>, session: PlaybackSession?, viewModel: Lum
             Line("Add to queue", { viewModel.enqueue(item, next = false); close() })
             Playlists.all.keys.forEach { name ->
                 Line("Add to $name", { Playlists.add(context, name, listOf(item.key())); close() })
+            }
+            Line("Share", { fileActions.share(item); close() })
+            Line("File info", { fileActions.info(item); close() })
+            if (fileActions.canEdit) {
+                Line("Rename", { fileActions.rename(item); close() })
+                Line("Delete", { fileActions.delete(item); close() })
             }
             NameField("New playlist") { Playlists.add(context, it, listOf(item.key())); close() }
         }

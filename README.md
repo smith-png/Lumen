@@ -6,7 +6,7 @@
 
 <p align="center">
   A local video and music player for Android phones and tablets.<br>
-  Your files, on your device, with no internet permission.
+  Your files stay on your device. Internet is used for subtitle search.
 </p>
 
 <p align="center">
@@ -55,6 +55,7 @@ Android 8.0 (API 26) or newer.
 | Videos and audio (storage on older Android) | To list and play your files |
 | Foreground service | To keep playing in the background |
 | Notifications | To show playback controls |
+| Internet | To search for subtitles online |
 
 ## Built with
 
