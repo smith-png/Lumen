@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.Timer
 import com.example.ui.components.LumenChip
 import androidx.compose.animation.core.Animatable
@@ -468,6 +469,15 @@ private fun HeaderTools(onOpenSettings: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) { com.example.timer.Pomodoro.load(context) }
     val running = com.example.timer.Pomodoro.endAt > 0L
+    if (com.example.share.ShareActivity.supported) {
+        IconButton(onClick = { com.example.share.ShareActivity.open(context) }) {
+            Icon(
+                androidx.compose.material.icons.Icons.Outlined.SwapVert,
+                contentDescription = "Nearby Share",
+                tint = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+    }
     IconButton(onClick = {
         context.startActivity(android.content.Intent(context, com.example.timer.PomodoroActivity::class.java))
     }) {

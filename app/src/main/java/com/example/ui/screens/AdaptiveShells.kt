@@ -27,6 +27,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -269,6 +270,11 @@ private fun RailPill(
 @Composable
 private fun SettingsPill(onOpenSettings: (SettingsPage) -> Unit) {
     val context = LocalContext.current
+    if (com.example.share.ShareActivity.supported) {
+        RailPill(Icons.Outlined.SwapVert, "Nearby Share", false, "share_button") {
+            com.example.share.ShareActivity.open(context)
+        }
+    }
     RailPill(Icons.Outlined.Timer, "Pomodoro", false, "pomodoro_button") {
         context.startActivity(android.content.Intent(context, com.example.timer.PomodoroActivity::class.java))
     }

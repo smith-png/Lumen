@@ -93,6 +93,15 @@ internal fun accessList(c: Context): List<Access> = buildList {
             openSettings(c, Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT)
         })
     }
+    if (Build.VERSION.SDK_INT >= 29) {
+        val nearby = com.example.share.sharePermissions(camera = false).all { has(c, it) }
+        add(Access("Nearby devices", "Nearby Share", nearby) {
+            openSettings(c, Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+        })
+        add(Access("Camera", "Scan a Nearby Share code", has(c, Manifest.permission.CAMERA)) {
+            openSettings(c, Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+        })
+    }
     val power = c.getSystemService(PowerManager::class.java)
     add(Access("Unrestricted battery", "Stops Android delaying alarms", power.isIgnoringBatteryOptimizations(c.packageName)) {
         openSettings(c, Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS, ownPage = false)

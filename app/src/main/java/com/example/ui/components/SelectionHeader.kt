@@ -85,6 +85,11 @@ fun SelectionHeader(viewModel: LumenViewModel, playing: Boolean) {
         }
     }
     val extra = buildList {
+        if (com.example.share.ShareActivity.supported) {
+            add(Act("Share nearby", null) {
+                done { com.example.share.ShareActivity.open(context, items.map { it.contentUri }) }
+            })
+        }
         if (one != null) {
             if (files()?.canEdit != false) add(Act("Rename", null) { done { files()?.rename?.invoke(one) } })
             add(Act("File info", null) { done { files()?.info?.invoke(one) } })

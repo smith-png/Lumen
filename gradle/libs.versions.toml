@@ -21,8 +21,14 @@ kotlinxCoroutinesCore = "1.10.2"
 datastorePreferences = "1.1.7"
 robolectric = "4.16.1"
 media3 = "1.11.1"
+camerax = "1.4.2"
+zxing = "3.5.3"
 
 [libraries]
+androidx-camera-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "camerax" }
+androidx-camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
+androidx-camera-view = { group = "androidx.camera", name = "camera-view", version.ref = "camerax" }
+zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 media3-ffmpeg = { group = "io.put", name = "media3-ffmpeg-decoder", version = "1.11.1+1" }
 androidx-window = { group = "androidx.window", name = "window", version.ref = "androidxWindow" }
 haze = { group = "dev.chrisbanes.haze", name = "haze", version.ref = "haze" }
