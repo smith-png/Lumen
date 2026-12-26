@@ -77,6 +77,7 @@ object Pomodoro {
     fun finishIfDue(c: Context) {
         if (endAt == 0L || System.currentTimeMillis() < endAt - 500L) return
         val wasFocus = phase == Phase.FOCUS
+        if (wasFocus) com.example.wellbeing.Wellbeing.focusDone(c, total(Phase.FOCUS), endAt)
         advance(c)
         if (wasFocus && TimerPrefs.pauseMedia) PlayerTools.pauseRequest = true
         if (TimerPrefs.autoStart) start(c, silence = false)

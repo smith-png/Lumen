@@ -190,18 +190,21 @@ internal fun CubeScreen(onBack: () -> Unit) {
             Canvas(
                 Modifier.fillMaxSize().pointerInput(cube) {
                     awaitEachGesture {
-                        val first = awaitFirstDown()
-                        cube.width = size.width.toFloat()
-                        cube.height = size.height.toFloat()
-                        cube.down(first.position.x, first.position.y, now())
-                        while (true) {
-                            val change = awaitPointerEvent().changes.firstOrNull { it.id == first.id } ?: break
-                            if (!change.pressed) break
-                            cube.move(change.position.x, change.position.y, now())
-                            change.consume()
+                        do {
+                            val event = awaitPointerEvent()
+                            cube.width = size.width.toFloat()
+                            cube.height = size.height.toFloat()
+                            event.changes.forEach { change ->
+                                val finger = change.id.value
+                                val x = change.position.x
+                                val y = change.position.y
+                                if (change.pressed && !change.previousPressed) cube.down(finger, x, y, now())
+                                else if (change.pressed) cube.move(finger, x, y, now())
+                                else if (change.previousPressed) cube.up(finger, now())
+                                change.consume()
+                            }
                             frame++
-                        }
-                        cube.up(now())
+                        } while (event.changes.any { it.pressed })
                     }
                 },
             ) {
@@ -358,7 +361,13 @@ private fun DrawScope.drawCube(cube: CubeController) {
         }
     }
     if (hint != null && cube.turning == null) {
-        val points = hintArrow(camera, hint, pulse)
+        // Glides along the turn, fades out, and starts again while unseen.
+        val cycle = (now() % 1600L) / 1600f
+        val left = 1f - (cycle / 0.8f).coerceAtMost(1f)
+        val fade = minOf(cycle / 0.15f, (0.9f - cycle) / 0.2f).coerceIn(0f, 1f)
+        val points = hintArrow(camera, hint, 1f - left * left * left)
+        val dark = Color.Black.copy(alpha = fade)
+        val light = Color.White.copy(alpha = fade)
         val line = Path().apply {
             moveTo(points[0][0], points[0][1])
             points.drop(1).forEach { lineTo(it[0], it[1]) }
@@ -380,10 +389,10 @@ private fun DrawScope.drawCube(cube: CubeController) {
             close()
         }
         // A dark edge keeps the arrow readable over every sticker colour.
-        drawPath(line, Color.Black, style = Stroke(unit * 0.2f, cap = StrokeCap.Round))
-        drawPath(arrow, Color.Black, style = Stroke(unit * 0.08f, join = StrokeJoin.Round))
-        drawPath(line, Color.White, style = Stroke(unit * 0.11f, cap = StrokeCap.Round))
-        drawPath(arrow, Color.White)
+        drawPath(line, dark, style = Stroke(unit * 0.2f, cap = StrokeCap.Round))
+        drawPath(arrow, dark, style = Stroke(unit * 0.08f, join = StrokeJoin.Round))
+        drawPath(line, light, style = Stroke(unit * 0.11f, cap = StrokeCap.Round))
+        drawPath(arrow, light)
     }
     if (cube.celebration >= 0f) confetti(cube.celebration)
 }

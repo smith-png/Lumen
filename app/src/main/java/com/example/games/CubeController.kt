@@ -380,7 +380,11 @@ internal class CubeController {
 
     private var hit: Hit? = null
     private var drag: Drag? = null
-    private var orbiting = false
+    // One finger can hold or turn the view while another turns a layer.
+    private var orbitFinger: Long? = null
+    private var layerFinger: Long? = null
+    private val orbiting get() = orbitFinger != null
+    private var orbitMovedAt = 0L
     private var downX = 0f
     private var downY = 0f
     private var lastX = 0f
@@ -417,35 +421,44 @@ internal class CubeController {
         return Hit(point, axis, if (point[axis] > 0) 1 else -1)
     }
 
-    fun down(x: Float, y: Float, now: Long) {
+    fun down(finger: Long, x: Float, y: Float, now: Long) {
         lastTouch = now
         recentre = null
         velocityX = 0f
         velocityY = 0f
-        downX = x
-        downY = y
-        lastX = x
-        lastY = y
         // A quick next turn lands the one still snapping, or ends the celebration.
-        if ((turning != null || celebration >= 0f) && !busy) finishTween(now)
-        hit = if (busy) null else pick(x, y)
-        orbiting = hit == null
-        drag = null
+        if (layerFinger == null && (turning != null || celebration >= 0f) && !busy) finishTween(now)
+        val found = if (busy) null else pick(x, y)
+        if (found != null && layerFinger == null) {
+            layerFinger = finger
+            hit = found
+            drag = null
+            downX = x
+            downY = y
+        } else if (found == null && orbitFinger == null) {
+            orbitFinger = finger
+            lastX = x
+            lastY = y
+            orbitMovedAt = now
+        }
     }
 
-    fun move(x: Float, y: Float, now: Long) {
+    fun move(finger: Long, x: Float, y: Float, now: Long) {
         lastTouch = now
-        val dx = x - lastX
-        val dy = y - lastY
-        lastX = x
-        lastY = y
-        if (orbiting) {
+        if (finger == orbitFinger) {
+            val dx = x - lastX
+            val dy = y - lastY
+            if (dx == 0f && dy == 0f) return
+            lastX = x
+            lastY = y
+            orbitMovedAt = now
             val k = 4.2f / minOf(width, height).coerceAtLeast(1f)
             orbit(dx * k, dy * k)
             velocityX = velocityX * 0.5f + dx * k * 30f
             velocityY = velocityY * 0.5f + dy * k * 30f
             return
         }
+        if (finger != layerFinger || busy) return
         val start = hit ?: return
         val current = drag ?: run {
             if (hypot(x - downX, y - downY) < minOf(width, height) * 0.02f) return
@@ -496,15 +509,22 @@ internal class CubeController {
         )
     }
 
-    fun up(now: Long) {
+    fun up(finger: Long, now: Long) {
         lastTouch = now
+        if (finger == orbitFinger) {
+            orbitFinger = null
+            // A finger that was holding still, or let go mid-turn, leaves no spin behind.
+            if (now - orbitMovedAt > 80 || layerFinger != null) {
+                velocityX = 0f
+                velocityY = 0f
+            }
+            return
+        }
+        if (finger != layerFinger) return
+        layerFinger = null
         val current = drag
         drag = null
         hit = null
-        if (orbiting) {
-            orbiting = false
-            return
-        }
         if (current == null) return
         val flicked = abs(current.speed) > 0.002f && abs(angle) > 0.08f && current.speed * angle > 0
         val commit = if (abs(angle) > QUARTER * 0.28f || flicked) {

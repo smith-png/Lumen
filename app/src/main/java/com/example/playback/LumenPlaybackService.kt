@@ -95,6 +95,15 @@ class LumenPlaybackService : MediaSessionService() {
         NowPlayingWidget.player = player
         player.addListener(object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) {
+                if (!events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) return
+                com.example.wellbeing.Wellbeing.playback(
+                    player.isPlaying,
+                    player.currentMediaItem?.mediaMetadata?.mediaType == MediaMetadata.MEDIA_TYPE_VIDEO,
+                )
+            }
+        })
+        player.addListener(object : Player.Listener {
+            override fun onEvents(player: Player, events: Player.Events) {
                 if (events.containsAny(
                         Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_IS_PLAYING_CHANGED,
                         Player.EVENT_MEDIA_METADATA_CHANGED,
@@ -167,6 +176,7 @@ class LumenPlaybackService : MediaSessionService() {
         toolsHandler.removeCallbacksAndMessages(null)
         PlayerTools.cancelSleep()
         AudioEffects.release()
+        com.example.wellbeing.Wellbeing.playback(false, false)
         NowPlayingWidget.player = null
         NowPlayingWidget.draw(this)
         mediaSession?.run {

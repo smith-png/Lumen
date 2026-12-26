@@ -15,6 +15,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontWeight
 import com.example.share.ShareName
 import com.example.timer.Pomodoro
 import com.example.timer.CountdownTimer
@@ -74,7 +76,7 @@ internal fun AppMenu(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     LumenEmblem(height = 28.dp, contentDescription = "Lumen")
-                    Text(name.ifEmpty { "Set your name" }, style = MaterialTheme.typography.titleLarge,
+                    Text(name.ifEmpty { "Set your name" }, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 HorizontalDivider(Modifier.padding(horizontal = 12.dp))
@@ -116,38 +118,48 @@ private fun MenuRow(
     selected: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val accent = MaterialTheme.colorScheme.primary
     NavigationDrawerItem(
-        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        icon = {
-            val accent = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
-            Box(Modifier.size(40.dp).background(accent.copy(alpha = 0.16f), CircleShape), Alignment.Center) {
-                Icon(icon, null, Modifier.size(22.dp), tint = accent)
-            }
+        label = {
+            Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         },
-        badge = status?.let { { Text(it, color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary) } },
+        icon = {
+            Icon(icon, null, Modifier.size(24.dp),
+                tint = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant)
+        },
+        badge = status?.let { { Text(it, color = accent) } },
         selected = selected,
         onClick = onClick,
+        shape = RoundedCornerShape(20.dp),
         colors = NavigationDrawerItemDefaults.colors(
-            selectedContainerColor = MaterialTheme.colorScheme.primary,
-            selectedTextColor = MaterialTheme.colorScheme.onPrimary,
+            selectedContainerColor = accent.copy(alpha = 0.14f),
+            selectedTextColor = accent,
         ),
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ThemeSwitch() {
     val context = LocalContext.current
     val haptics = rememberLumenHaptics()
     HorizontalDivider(Modifier.padding(horizontal = 12.dp))
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-        Text("Theme", Modifier.padding(start = 4.dp, bottom = 4.dp), style = MaterialTheme.typography.titleSmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("System", "Light", "Dark").forEach { mode ->
-                LumenChip(mode, AccentStore.themeMode == mode, {
+    val modes = listOf("System", "Light", "Dark")
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(16.dp)) {
+        modes.forEachIndexed { index, mode ->
+            SegmentedButton(
+                selected = AccentStore.themeMode == mode,
+                onClick = {
                     haptics.tick()
                     AccentStore.setTheme(context, mode)
-                }, Modifier.weight(1f))
-            }
+                },
+                shape = SegmentedButtonDefaults.itemShape(index, modes.size),
+                icon = {},
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                    activeContentColor = MaterialTheme.colorScheme.primary,
+                ),
+            ) { Text(mode, maxLines = 1) }
         }
     }
 }

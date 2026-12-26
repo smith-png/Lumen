@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.games.GamesActivity
 import com.example.share.ShareActivity
 import com.example.share.ShareName
@@ -47,7 +48,7 @@ internal enum class HomeModule(val title: String, val detail: String) {
     NOTES("Notes", "Coming later"),
     MEDIA("Media Player", "Videos and music"),
     TIMERS("Timers", "Pomodoro, timer, clock"),
-    MISC("Miscellaneous", "Games and sharing"),
+    MISC("Miscellaneous", "Games, sharing, wellbeing"),
 }
 
 /** The module Lumen opens straight into; null shows the welcome screen. */
@@ -166,37 +167,66 @@ internal fun HomeScreen(
     }
 }
 
-/** Keeps its own clock, so only the greeting redraws when it changes. */
+/** One greeting per session: it lasts until the app is closed or the time of day moves on. */
+private object SessionGreeting {
+    private var period = ""
+    private var choice = 0
+
+    fun text(name: String): String {
+        val calendar = java.util.Calendar.getInstance()
+        val hour = calendar.get(java.util.Calendar.HOUR_OF_DAY)
+        val day = calendar.get(java.util.Calendar.DAY_OF_WEEK)
+        val to = if (name.isEmpty()) "" else ", $name"
+        val after = if (name.isEmpty()) "" else " $name"
+        val time = when (hour) {
+            in 0..4 -> "late"
+            in 5..11 -> "morning"
+            in 12..16 -> "afternoon"
+            in 17..20 -> "evening"
+            else -> "night"
+        }
+        val greetings = mutableListOf(
+            "Hi$after, what’s cooking?",
+            "Hi$after, ready when you are!",
+            "Hi$after, what shall we open?",
+            "Welcome$to!",
+            "Hey there$to!",
+            "How’s it going$to?",
+            if (name.isEmpty()) "Welcome back!" else "$name returns!",
+        )
+        when (time) {
+            "late" -> greetings += listOf("Up late$to?", "Hello, night owl!", "What’s on your mind tonight?")
+            "morning" -> greetings += "Good morning$to!"
+            "afternoon" -> greetings += "Good afternoon$to!"
+            "evening" -> greetings += listOf("Good evening$to!", "Evening$to!", "How was your day$to?")
+            else -> greetings += listOf(
+                "Good evening$to!", "Evening$to!", "How was your day$to?", "What’s on your mind tonight?",
+            )
+        }
+        if (day == java.util.Calendar.SATURDAY || day == java.util.Calendar.SUNDAY) {
+            greetings += "Welcome to the weekend$to!"
+        }
+        val now = "$day $time"
+        if (now != period) {
+            period = now
+            choice = kotlin.random.Random.nextInt(greetings.size)
+        }
+        return greetings[choice % greetings.size]
+    }
+}
+
 @Composable
 private fun Greeting(name: String) {
-    var step by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(6000L)
-            step++
-        }
-    }
-    val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-    val part = when (hour) {
-        in 5..11 -> "Good morning"
-        in 12..16 -> "Good afternoon"
-        else -> "Good evening"
-    }
-    val hi = if (name.isEmpty()) "Hi" else "Hi $name"
-    val greetings = listOf(
-        if (name.isEmpty()) part else "$part, $name",
-        "$hi, what’s cooking?", "$hi, ready when you are", "$hi, what shall we open?",
+    val greeting = remember(name) { SessionGreeting.text(name) }
+    Text(
+        greeting,
+        style = MaterialTheme.typography.headlineMedium.copy(
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+            fontSize = 30.sp,
+            lineHeight = 38.sp,
+        ),
+        textAlign = TextAlign.Center,
     )
-    AnimatedContent(
-        greetings[step % greetings.size],
-        transitionSpec = {
-            (slideInVertically { it / 2 } + fadeIn()) togetherWith
-                (slideOutVertically { -it / 2 } + fadeOut())
-        },
-        label = "greeting",
-    ) {
-        Text(it, style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
-    }
 }
 
 /** The last video and any running timers; the countdown ticks only in here. */
@@ -296,6 +326,11 @@ internal fun ModulePage(module: HomeModule, bottomBar: @Composable () -> Unit) {
                     Column(Modifier.widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         ContinueRow(Ph.GameController, "Games", "2048 and cube") {
                             context.startActivity(Intent(context, GamesActivity::class.java))
+                        }
+                        ContinueRow(Ph.Hourglass, "Digital wellbeing", "How you use Lumen") {
+                            context.startActivity(
+                                Intent(context, com.example.wellbeing.WellbeingActivity::class.java),
+                            )
                         }
                         if (ShareActivity.supported) {
                             ContinueRow(Ph.ShareNetwork, "Nearby Share", "Send files to nearby devices") {

@@ -46,6 +46,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.windowsizeclass.WindowHeightSizeClass
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -655,6 +656,12 @@ fun LumenAppScreen(
                     )
                 }
             }
+        }
+
+        SideEffect {
+            com.example.wellbeing.Wellbeing.mainArea = if (
+                fullScreenSession != null || (!showHome && settingsPage == null && section == HomeModule.MEDIA)
+            ) "media" else "other"
         }
 
         LaunchedEffect(splashDismissed, onboarded) {

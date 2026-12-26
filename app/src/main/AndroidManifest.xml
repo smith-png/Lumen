@@ -144,6 +144,22 @@
             android:exported="false"
             android:theme="@style/Theme.Lumen" />
         <activity
+            android:name=".wellbeing.WellbeingActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:exported="false"
+            android:theme="@style/Theme.Lumen" />
+        <receiver
+            android:name=".wellbeing.WellbeingWidget"
+            android:exported="false"
+            android:label="Today in Lumen">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_wellbeing_info" />
+        </receiver>
+        <activity
             android:name=".timer.PomodoroActivity"
             android:exported="false"
             android:theme="@style/Theme.Lumen" />

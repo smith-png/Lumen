@@ -10,7 +10,7 @@ object Backup {
     private val files = listOf(
         "lumen_player", "lumen_appearance", "lumen_effects", "lumen_playlists",
         "lumen_bookmarks", "lumen_folders", "lumen_time", "lumen_presets",
-        "lumen_games", "lumen_home", "library_layouts", "lumen_alarms",
+        "lumen_games", "lumen_home", "library_layouts", "lumen_alarms", "lumen_wellbeing",
     )
 
     suspend fun write(context: Context, uri: Uri): Boolean = runCatching {
@@ -68,6 +68,7 @@ object Backup {
         Playlists.load(context)
         com.example.timer.TimerPrefs.load(context)
         com.example.timer.Presets.load(context)
+        com.example.wellbeing.Wellbeing.prune(context)
         true
     }.getOrDefault(false)
 }

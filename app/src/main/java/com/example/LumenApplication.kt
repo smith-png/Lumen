@@ -15,6 +15,7 @@ class LumenApplication : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         AccentStore.load(this)
+        com.example.wellbeing.Wellbeing.start(this)
         PlayerPrefs.load(this)
         com.example.timer.TimerPrefs.load(this)
         com.example.timer.Presets.load(this)

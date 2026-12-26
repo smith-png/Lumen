@@ -100,6 +100,11 @@ class MainActivity : ComponentActivity() {
             .adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI)
     }
 
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        com.example.wellbeing.Wellbeing.touched()
+    }
+
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         if (PlayerTools.isPlaying) PlayerTools.enterPip(this)

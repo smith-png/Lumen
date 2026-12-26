@@ -86,6 +86,7 @@ enum class SettingsPage(val title: String, val summary: String = "", val group: 
     CLOCK("Clock", "Format, style, scene", "Time"),
     ALARM("Alarm", "Sound, snooze, full screen", "Time"),
     LIBRARY("Library", "Folders, backup, rescan", "Library & system"),
+    WELLBEING("Digital wellbeing", "History and reminders", "Library & system"),
     ABOUT("About", "Version and licences", "Library & system"),
 }
 
@@ -149,6 +150,7 @@ fun SettingsScreen(
                             SettingsPage.AUDIO -> AudioSection()
                             SettingsPage.LIBRARY -> LibrarySection(onRescan)
                             SettingsPage.ABOUT -> AboutSection()
+                            SettingsPage.WELLBEING -> com.example.wellbeing.WellbeingSection()
                         }
                         }
                         }
@@ -260,6 +262,7 @@ private fun FolderPill(folder: SettingsPage, modifier: Modifier, onClick: () -> 
         SettingsPage.SUBTITLES -> Ph.ClosedCaptioning
         SettingsPage.AUDIO -> Ph.Headphones
         SettingsPage.LIBRARY -> Ph.FolderOpen
+        SettingsPage.WELLBEING -> Ph.Hourglass
         SettingsPage.ABOUT -> Ph.Info
         else -> Ph.ShieldCheck
     }
