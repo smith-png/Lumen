@@ -521,13 +521,14 @@ private fun ImmersiveView(
         }
         AnimatedVisibility(
             dragging && pull > 0f,
-            Modifier.align(Alignment.TopCenter).padding(top = 96.dp),
+            // Moved here, not on the pill, so that the fade cannot clip it as it travels.
+            Modifier.align(Alignment.TopCenter).padding(top = 96.dp)
+                .graphicsLayer { translationY = shown.coerceAtMost(limit) * 0.3f },
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
             val colors = MaterialTheme.colorScheme
             Surface(
-                Modifier.graphicsLayer { translationY = shown.coerceAtMost(limit) * 0.3f },
                 shape = CircleShape,
                 color = if (ready) colors.primary else colors.surfaceContainerHigh,
                 contentColor = if (ready) colors.onPrimary else colors.onSurface,
