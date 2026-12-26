@@ -1,0 +1,271 @@
+package com.example.games
+
+import android.content.Context
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
+import com.example.ui.components.LumenChip
+import com.example.ui.components.rememberLumenHaptics
+import com.example.ui.icons.Ph
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.random.Random
+import kotlinx.coroutines.delay
+
+private val faceColors = listOf(
+    Color(0xFFF0F2EE), Color(0xFFF2C230), Color(0xFF1FA45A),
+    Color(0xFF1F5FBF), Color(0xFFC8281E), Color(0xFFF07F1A),
+)
+private val body = Color(0xFF17161C)
+
+internal fun cubeTime(millis: Long): String {
+    val hundredths = millis / 10
+    val seconds = hundredths / 100
+    return if (seconds >= 60) "%d:%02d.%02d".format(seconds / 60, seconds % 60, hundredths % 100)
+    else "%d.%02d".format(seconds, hundredths % 100)
+}
+
+private fun now() = System.currentTimeMillis()
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun CubeScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val haptics = rememberLumenHaptics()
+    var ui by remember { mutableIntStateOf(0) } // the panel redraws when this changes
+    var frame by remember { mutableIntStateOf(0) } // the cube redraws when this changes
+    val prefs = remember { context.getSharedPreferences("lumen_games", Context.MODE_PRIVATE) }
+    val cube = remember {
+        CubeController().apply { restore { prefs.getString("cube_$it", null) } }
+    }
+    fun save() {
+        val editor = prefs.edit()
+        cube.save().forEach { (key, value) -> editor.putString("cube_$key", value) }
+        editor.apply()
+    }
+    DisposableEffect(cube) {
+        cube.onTurn = { haptics.tick() }
+        cube.onSolved = { haptics.click() }
+        cube.onChange = { ui++; frame++; save() }
+        onDispose { save() }
+    }
+    LaunchedEffect(cube) {
+        while (true) withFrameMillis { if (cube.update(now())) frame++ }
+    }
+
+    val view = LocalView.current
+    val awake = ui >= 0 && (cube.phase == Phase.READY || cube.phase == Phase.SOLVING)
+    DisposableEffect(view, awake) {
+        view.keepScreenOn = awake
+        onDispose { view.keepScreenOn = false }
+    }
+
+    val header: @Composable () -> Unit = {
+        ui // read so that changes show
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onBack) { Icon(Ph.ArrowLeft, "Back to games") }
+            Text("Cube", style = MaterialTheme.typography.headlineMedium)
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (n in 3..5) LumenChip("$n\u00d7$n", cube.size == n, { cube.setSize(n, now()) })
+        }
+    }
+    val readout: @Composable () -> Unit = {
+        ui
+        var clock by remember { mutableLongStateOf(now()) }
+        LaunchedEffect(cube.phase) {
+            while (cube.phase == Phase.SOLVING) {
+                clock = now()
+                delay(30L)
+            }
+        }
+        val time = when (cube.phase) {
+            Phase.SOLVING -> (clock - cube.startedAt).coerceAtLeast(0L)
+            Phase.SOLVED -> cube.finalMs
+            else -> 0L
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(cubeTime(time), style = MaterialTheme.typography.displayMedium)
+            val hint = cube.hint
+            val status = when {
+                hint != null -> "Next: " + notation(cube.size, hint)
+                cube.phase == Phase.SCRAMBLING -> "Scrambling"
+                cube.phase == Phase.READY -> "The first turn starts the clock"
+                cube.phase == Phase.SOLVING -> "${cube.moves} moves"
+                cube.phase == Phase.SOLVED ->
+                    "Solved in ${cube.moves} moves" + if (cube.assisted) ", assisted" else ""
+                else -> "Swipe a layer, or drag outside to look around"
+            }
+            Text(status, color = MaterialTheme.colorScheme.primary)
+            Text(
+                listOf("Best" to cube.best, "Ao5" to cube.ao5, "Ao12" to cube.ao12)
+                    .joinToString("   ") { (label, value) -> "$label ${value?.let(::cubeTime) ?: "-"}" },
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+    val controls: @Composable () -> Unit = {
+        ui
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            LumenChip("Scramble", true, { haptics.click(); cube.startScramble(now()) })
+            LumenChip("Undo", false, { cube.undo(now()) }, icon = Ph.ArrowCounterClockwise)
+            LumenChip("Solutions", cube.guide, { cube.toggleGuide() })
+            LumenChip("Reset", false, { cube.reset(now()) })
+        }
+    }
+    val stage: @Composable (Modifier) -> Unit = { modifier ->
+        Canvas(
+            modifier.clipToBounds().pointerInput(cube) {
+                awaitEachGesture {
+                    val first = awaitFirstDown()
+                    cube.width = size.width.toFloat()
+                    cube.height = size.height.toFloat()
+                    cube.down(first.position.x, first.position.y, now())
+                    while (true) {
+                        val change = awaitPointerEvent().changes.firstOrNull { it.id == first.id } ?: break
+                        if (!change.pressed) break
+                        cube.move(change.position.x, change.position.y, now())
+                        change.consume()
+                        frame++
+                    }
+                    cube.up(now())
+                }
+            },
+        ) {
+            frame // read so that each change redraws
+            cube.width = size.width
+            cube.height = size.height
+            drawCube(cube)
+        }
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding().padding(16.dp)) {
+        if (maxWidth > maxHeight) {
+            Row(Modifier.fillMaxSize()) {
+                Column(
+                    Modifier.width(300.dp).fillMaxHeight().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    header()
+                    readout()
+                    controls()
+                }
+                stage(Modifier.weight(1f).fillMaxHeight())
+            }
+        } else {
+            Column(
+                Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                header()
+                readout()
+                stage(Modifier.weight(1f).fillMaxWidth())
+                controls()
+            }
+        }
+    }
+}
+
+private fun path(points: FloatArray) = Path().apply {
+    moveTo(points[0], points[1])
+    for (i in 2 until points.size step 2) lineTo(points[i], points[i + 1])
+    close()
+}
+
+private fun DrawScope.drawCube(cube: CubeController) {
+    val camera = cube.camera()
+    val unit = size.minDimension / (cube.size * 1.85f)
+    val hint = cube.hint
+    val pulse = (now() % 1200L) / 1200f
+    val shapes = if (cube.burst >= 0f) {
+        burstShapes(camera, cube.cube, cube::spread)
+    } else {
+        cubeShapes(camera, cube.cube, cube.turning, cube.angle) { sticker ->
+            if (hint != null && cube.cube.layerOf(sticker.p, hint.axis) == hint.layer) {
+                0.22f + 0.18f * sin(pulse * 6.283f)
+            } else cube.glow(sticker)
+        }
+    }
+    shapes.forEach { shape ->
+        val base = if (shape.color < 0) body else faceColors[shape.color]
+        val lit = Color(
+            (base.red * shape.light).coerceAtMost(1f),
+            (base.green * shape.light).coerceAtMost(1f),
+            (base.blue * shape.light).coerceAtMost(1f),
+        )
+        val outline = path(shape.points)
+        drawPath(outline, if (shape.glow > 0f) lerp(lit, Color.White, shape.glow) else lit)
+        // A rounded edge takes the sharpness off the black body.
+        if (shape.color < 0) drawPath(outline, lit, style = Stroke(unit * 0.07f, join = StrokeJoin.Round))
+    }
+    if (hint != null && cube.turning == null) {
+        val points = hintArrow(camera, hint, pulse)
+        val line = Path().apply {
+            moveTo(points[0][0], points[0][1])
+            points.drop(1).forEach { lineTo(it[0], it[1]) }
+        }
+        val tip = points.last()
+        val back = points[points.size - 3]
+        val dx = tip[0] - back[0]
+        val dy = tip[1] - back[1]
+        val length = kotlin.math.hypot(dx, dy).coerceAtLeast(1f)
+        val head = unit * 0.45f
+        val forward = Offset(dx / length, dy / length) * head
+        val across = Offset(-forward.y, forward.x) * 0.7f
+        val end = Offset(tip[0], tip[1])
+        val arrow = Path().apply {
+            val point = end + forward
+            moveTo(point.x, point.y)
+            lineTo((end + across).x, (end + across).y)
+            lineTo((end - across).x, (end - across).y)
+            close()
+        }
+        // A dark edge keeps the arrow readable over every sticker colour.
+        drawPath(line, Color.Black, style = Stroke(unit * 0.2f, cap = StrokeCap.Round))
+        drawPath(arrow, Color.Black, style = Stroke(unit * 0.08f, join = StrokeJoin.Round))
+        drawPath(line, Color.White, style = Stroke(unit * 0.11f, cap = StrokeCap.Round))
+        drawPath(arrow, Color.White)
+    }
+    if (cube.celebration >= 0f) confetti(cube.celebration)
+}
+
+private fun DrawScope.confetti(progress: Float) {
+    val random = Random(7)
+    val reach = size.minDimension
+    repeat(140) { i ->
+        val direction = random.nextFloat() * 6.283f
+        val speed = reach * (0.25f + random.nextFloat() * 0.55f)
+        val x = center.x + cos(direction) * speed * progress
+        val y = center.y + sin(direction) * speed * progress + reach * 0.7f * progress * progress
+        rotate(direction * 57f + progress * 720f, Offset(x, y)) {
+            drawRect(
+                faceColors[i % faceColors.size].copy(alpha = (2f - 2f * progress).coerceIn(0f, 1f)),
+                Offset(x, y),
+                Size(9.dp.toPx(), 5.dp.toPx()),
+            )
+        }
+    }
+}

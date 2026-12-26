@@ -32,8 +32,9 @@ class GamesActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             LumenTheme {
-                var playing by rememberSaveable { mutableStateOf(false) }
-                BackHandler(playing) { playing = false }
+                // 0 is the shelf, 1 is 2048, 2 is the cube.
+                var playing by rememberSaveable { mutableIntStateOf(0) }
+                BackHandler(playing != 0) { playing = 0 }
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     AnimatedContent(
                         playing,
@@ -43,8 +44,11 @@ class GamesActivity : ComponentActivity() {
                         },
                         label = "game",
                     ) { open ->
-                        if (open) Screen2048 { playing = false }
-                        else Shelf(onBack = ::finish, onPlay = { playing = true })
+                        when (open) {
+                            1 -> Screen2048 { playing = 0 }
+                            2 -> CubeScreen { playing = 0 }
+                            else -> Shelf(onBack = ::finish, onPlay = { playing = it })
+                        }
                     }
                 }
             }
@@ -53,7 +57,7 @@ class GamesActivity : ComponentActivity() {
 }
 
 @Composable
-private fun Shelf(onBack: () -> Unit, onPlay: () -> Unit) {
+private fun Shelf(onBack: () -> Unit, onPlay: (Int) -> Unit) {
     val context = LocalContext.current
     val best = remember {
         context.getSharedPreferences("lumen_games", Context.MODE_PRIVATE).getInt("2048_best", 0)
@@ -66,8 +70,12 @@ private fun Shelf(onBack: () -> Unit, onPlay: () -> Unit) {
             IconButton(onBack) { Icon(Ph.ArrowLeft, "Back") }
             Text("Games", style = MaterialTheme.typography.headlineMedium)
         }
-        GameCard("2048", if (best > 0) "Best $best" else "Swipe to merge the tiles", onPlay)
-        GameCard("Cube", "Coming next", null)
+        GameCard("2048", if (best > 0) "Best $best" else "Swipe to merge the tiles") { onPlay(1) }
+        val cubeBest = remember {
+            context.getSharedPreferences("lumen_games", Context.MODE_PRIVATE)
+                .getString("cube_best3", null)?.toLongOrNull()
+        }
+        GameCard("Cube", cubeBest?.let { "Best 3\u00d73 " + cubeTime(it) } ?: "3\u00d73 to 5\u00d75") { onPlay(2) }
         GameCard("Chess", "Coming later", null)
     }
 }
