@@ -45,7 +45,7 @@ fun PillAction(
     Box(
         modifier
             .minimumInteractiveComponentSize()
-            .height(36.dp)
+            .height(40.dp)
             .alpha(if (enabled) 1f else 0.45f)
             .raised(source, if (primary) colors.primary else colors.surfaceContainerHigh, RoundedCornerShape(20.dp))
             .then(if (border != null) Modifier.border(1.dp, border, RoundedCornerShape(20.dp)) else Modifier)

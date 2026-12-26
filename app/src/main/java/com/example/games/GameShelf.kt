@@ -72,6 +72,6 @@ private fun GameCard(
     ) {
         Text(title, style = MaterialTheme.typography.titleLarge)
         Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, minLines = 2)
-        Button(onClick, Modifier.fillMaxWidth()) { Text(if (resume) "Continue" else "Play") }
+        Button(onClick, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(if (resume) "Continue" else "Play") }
     }
 }

@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import com.example.ui.components.friendlyTitle
 import com.example.ui.components.friendlyTitle
 import android.content.Context
@@ -93,26 +95,9 @@ internal fun HomeScreen(
     val haptics = rememberLumenHaptics()
     var default by remember { mutableStateOf(HomeStore.defaultModule(context)) }
     val name = ShareName.saved(context).trim()
-    val hi = if (name.isEmpty()) "Hi" else "Hi $name"
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    val part = when (java.util.Calendar.getInstance().apply { timeInMillis = now }.get(java.util.Calendar.HOUR_OF_DAY)) {
-        in 5..11 -> "Good morning"
-        in 12..16 -> "Good afternoon"
-        else -> "Good evening"
-    }
-    val timely = if (name.isEmpty()) part else "$part, $name"
-    val greetings = listOf(timely, "$hi, what’s cooking?", "$hi, ready when you are", "$hi, what shall we open?")
-    var greeting by remember { mutableIntStateOf(0) }
-    val video = remember { lastVideo(context) }
-    LaunchedEffect(Unit) {
-        Pomodoro.load(context)
-        CountdownTimer.load(context)
-        var seconds = 0
-        while (true) {
-            delay(1000L)
-            now = System.currentTimeMillis()
-            if (++seconds % 6 == 0) greeting = (greeting + 1) % 4
-        }
+    // Read away from the main thread, so opening is not held up.
+    val video by produceState<LastVideo?>(null) {
+        value = withContext(Dispatchers.IO) { lastVideo(context) }
     }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -129,34 +114,8 @@ internal fun HomeScreen(
                 ) {
                     Spacer(Modifier.height(16.dp))
                     LumenEmblem(height = 64.dp, contentDescription = "Lumen")
-                    AnimatedContent(
-                        greetings[greeting],
-                        transitionSpec = {
-                            (slideInVertically { it / 2 } + fadeIn()) togetherWith
-                                (slideOutVertically { -it / 2 } + fadeOut())
-                        },
-                        label = "greeting",
-                    ) {
-                        Text(it, style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
-                    }
-                    val timers = listOf(
-                        Triple("Pomodoro", Pomodoro.endAt, 0),
-                        Triple("Timer", CountdownTimer.endAt, 1),
-                    ).filter { it.second > now }
-                    if (video != null || timers.isNotEmpty()) {
-                        Column(Modifier.widthIn(max = 880.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Continue", style = MaterialTheme.typography.titleMedium)
-                            if (video != null) {
-                                ContinueRow(Ph.FilmStrip, friendlyTitle(video.title), "Last video") { onResumeVideo(video.uri, video.id) }
-                            }
-                            timers.forEach { (label, endAt, mode) ->
-                                val left = (endAt - now) / 1000L
-                                ContinueRow(Ph.Timer, label, "%d:%02d left".format(left / 60, left % 60)) {
-                                    onResumeTimer(mode)
-                                }
-                            }
-                        }
-                    }
+                    Greeting(name)
+                    ContinueSection(video, onResumeVideo, onResumeTimer)
                     Column(Modifier.widthIn(max = 880.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         HomeModule.entries.chunked(columns).forEach { row ->
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -203,6 +162,77 @@ internal fun HomeScreen(
                 }
             }
             bottomBar()
+        }
+    }
+}
+
+/** Keeps its own clock, so only the greeting redraws when it changes. */
+@Composable
+private fun Greeting(name: String) {
+    var step by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(6000L)
+            step++
+        }
+    }
+    val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+    val part = when (hour) {
+        in 5..11 -> "Good morning"
+        in 12..16 -> "Good afternoon"
+        else -> "Good evening"
+    }
+    val hi = if (name.isEmpty()) "Hi" else "Hi $name"
+    val greetings = listOf(
+        if (name.isEmpty()) part else "$part, $name",
+        "$hi, what’s cooking?", "$hi, ready when you are", "$hi, what shall we open?",
+    )
+    AnimatedContent(
+        greetings[step % greetings.size],
+        transitionSpec = {
+            (slideInVertically { it / 2 } + fadeIn()) togetherWith
+                (slideOutVertically { -it / 2 } + fadeOut())
+        },
+        label = "greeting",
+    ) {
+        Text(it, style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
+    }
+}
+
+/** The last video and any running timers; the countdown ticks only in here. */
+@Composable
+private fun ContinueSection(
+    video: LastVideo?,
+    onResumeVideo: (Uri, Long) -> Unit,
+    onResumeTimer: (Int) -> Unit,
+) {
+    val context = LocalContext.current
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        Pomodoro.load(context)
+        CountdownTimer.load(context)
+        while (true) {
+            now = System.currentTimeMillis()
+            delay(1000L)
+        }
+    }
+    val timers = listOf(
+        Triple("Pomodoro", Pomodoro.endAt, 0),
+        Triple("Timer", CountdownTimer.endAt, 1),
+    ).filter { it.second > now }
+    if (video == null && timers.isEmpty()) return
+    Column(Modifier.widthIn(max = 880.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Continue", style = MaterialTheme.typography.titleMedium)
+        if (video != null) {
+            ContinueRow(Ph.FilmStrip, friendlyTitle(video.title), "Last video") {
+                onResumeVideo(video.uri, video.id)
+            }
+        }
+        timers.forEach { (label, endAt, mode) ->
+            val left = (endAt - now) / 1000L
+            ContinueRow(Ph.Timer, label, "%d:%02d left".format(left / 60, left % 60)) {
+                onResumeTimer(mode)
+            }
         }
     }
 }

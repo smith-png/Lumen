@@ -4,20 +4,16 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.os.Build
 import android.provider.Settings
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -27,16 +23,12 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.ui.theme.AccentStore
-import com.example.ui.theme.CreamOutlineSubtle
 import com.example.ui.theme.LumenCharcoal
 import com.example.ui.theme.LumenCream
 import com.example.ui.theme.SyneFontFamily
@@ -104,44 +96,6 @@ fun LumenEmblem(
             .size(height)
             .testTag("lumen_emblem"),
     )
-}
-
-/** Square app mark: the emblem centred on a flat tile. */
-@Composable
-fun LumenMark(
-    modifier: Modifier = Modifier,
-    size: Dp = 40.dp,
-    variant: LumenLogoVariant = LumenLogoVariant.OrangeAndCreamOnCharcoal,
-    contentDescription: String? = null,
-    @Suppress("UNUSED_PARAMETER") animationsEnabledOverride: Boolean? = null,
-) {
-    val tileColors = resolveMarkTileColors(variant, AccentStore.current.color)
-    val shape = RoundedCornerShape(percent = 20)
-
-    val semanticModifier = if (contentDescription != null) {
-        Modifier.semantics {
-            this.contentDescription = contentDescription
-            this.role = Role.Image
-        }
-    } else {
-        Modifier
-    }
-
-    Surface(
-        modifier = modifier
-            .size(size)
-            .then(semanticModifier)
-            .testTag("lumen_mark"),
-        shape = shape,
-        color = tileColors.container,
-        border = tileColors.borderColor?.let { BorderStroke(1.dp, it) },
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
-    ) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            LumenEmblem(height = size * 0.8f, color = tileColors.emblem)
-        }
-    }
 }
 
 /**
@@ -216,44 +170,11 @@ fun LumenLogoLockup(
     }
 }
 
-private data class MarkTilePalette(
-    val container: Color,
-    val emblem: Color?,
-    val borderColor: Color? = null,
-)
-
 private data class LockupPalette(
     val emblem: Color?,
     val wordmark: Color,
     val background: Color,
 )
-
-private fun resolveMarkTileColors(variant: LumenLogoVariant, accent: Color): MarkTilePalette = when (variant) {
-    LumenLogoVariant.PrimaryOrangeOnCream,
-    LumenLogoVariant.MonochromeCharcoal,
-    -> MarkTilePalette(
-        container = LumenCream,
-        emblem = LumenCharcoal,
-        borderColor = CreamOutlineSubtle,
-    )
-
-    LumenLogoVariant.CreamOnCharcoal -> MarkTilePalette(
-        container = LumenCharcoal,
-        emblem = LumenCream,
-    )
-
-    LumenLogoVariant.OrangeAndCreamOnCharcoal -> MarkTilePalette(
-        container = LumenCharcoal,
-        emblem = null,
-    )
-
-    LumenLogoVariant.CreamOnOrange,
-    LumenLogoVariant.MonochromeCream,
-    -> MarkTilePalette(
-        container = accent,
-        emblem = LumenCream,
-    )
-}
 
 private fun resolveLockupColors(variant: LumenLogoVariant, accent: Color): LockupPalette = when (variant) {
     LumenLogoVariant.PrimaryOrangeOnCream -> LockupPalette(

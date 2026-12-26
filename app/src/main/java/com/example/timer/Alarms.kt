@@ -100,6 +100,11 @@ internal object Alarms {
         manager.cancel(pending(c, id, true))
     }
 
+    fun cancelAll(c: Context) {
+        load(c)
+        list.forEach { cancel(c, it.id) }
+    }
+
     /** Adds or changes an alarm; id 0 means new. Any snooze is dropped. */
     fun put(c: Context, alarm: Alarm) {
         load(c)

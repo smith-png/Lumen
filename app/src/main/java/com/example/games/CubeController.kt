@@ -539,6 +539,15 @@ internal class CubeController {
 
     // ---- time ------------------------------------------------------------
 
+    /** True when nothing is moving, so there is no need to ask for screen frames. */
+    fun resting(now: Long): Boolean {
+        if (tween != null || recentre != null || celebration >= 0f || burst >= 0f || hint != null) return false
+        if (hit != null || orbiting) return true // the touch handler redraws
+        if (abs(velocityX) + abs(velocityY) > 0.05f) return false
+        // The slow idle spin.
+        return !((phase == Phase.IDLE || phase == Phase.SOLVED) && now - lastTouch > 4000)
+    }
+
     /** Advances animations. True when the picture changed. */
     fun update(now: Long): Boolean {
         val dt = if (lastFrame == 0L) 0f else ((now - lastFrame) / 1000f).coerceIn(0f, 0.05f)

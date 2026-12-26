@@ -73,7 +73,10 @@ internal fun CubeScreen(onBack: () -> Unit) {
         onDispose { save() }
     }
     LaunchedEffect(cube) {
-        while (true) withFrameMillis { if (cube.update(now())) frame++ }
+        while (true) {
+            if (cube.resting(now())) delay(32L)
+            else withFrameMillis { if (cube.update(now())) frame++ }
+        }
     }
 
     val view = LocalView.current
@@ -264,7 +267,7 @@ private fun <T> Picker(
 ) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
-        FilledTonalButton({ open = true }, Modifier.fillMaxWidth().height(48.dp)) {
+        FilledTonalButton({ open = true }, Modifier.fillMaxWidth().height(52.dp)) {
             Text(current, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("▾")
         }

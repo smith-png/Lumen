@@ -21,7 +21,6 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.playback.LumenPlaybackService
 import com.example.ui.components.LumenLogoLockup
 import com.example.ui.components.LumenLogoVariant
-import com.example.ui.components.LumenMark
 import com.example.ui.components.areSystemAnimationsEnabled
 import com.example.ui.theme.LumenCharcoal
 import com.example.ui.theme.LumenCream
@@ -120,7 +119,7 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun `lumen mark and lockup render across 32dp 48dp and light dark variants`() {
+    fun `lumen lockup renders`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
         assertFalse(areSystemAnimationsEnabled(context))
@@ -130,16 +129,6 @@ class ExampleRobolectricTest {
         composeRule.setContent {
             LumenTheme(darkTheme = false) {
                 Column {
-                    LumenMark(
-                        size = 32.dp,
-                        variant = LumenLogoVariant.OrangeAndCreamOnCharcoal,
-                        contentDescription = "Lumen 32dp emblem",
-                    )
-                    LumenMark(
-                        size = 48.dp,
-                        variant = LumenLogoVariant.CreamOnOrange,
-                        contentDescription = "Lumen 48dp emblem",
-                    )
                     LumenLogoLockup(
                         emblemHeight = 24.dp,
                         variant = LumenLogoVariant.PrimaryOrangeOnCream,
@@ -150,8 +139,6 @@ class ExampleRobolectricTest {
             }
         }
 
-        composeRule.onNodeWithContentDescription("Lumen 32dp emblem").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Lumen 48dp emblem").assertIsDisplayed()
         composeRule.onNodeWithTag("lumen_logo_lockup").assertIsDisplayed()
         composeRule.onNodeWithText("lumen").assertIsDisplayed()
     }

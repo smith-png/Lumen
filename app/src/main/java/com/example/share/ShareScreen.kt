@@ -339,7 +339,7 @@ private fun Main(label: String, onClick: () -> Unit) {
 
 @Composable
 private fun Quiet(label: String, onClick: () -> Unit) {
-    FilledTonalButton(onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(label) }
+    FilledTonalButton(onClick, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(label) }
 }
 
 @Composable

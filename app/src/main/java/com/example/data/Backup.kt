@@ -10,6 +10,7 @@ object Backup {
     private val files = listOf(
         "lumen_player", "lumen_appearance", "lumen_effects", "lumen_playlists",
         "lumen_bookmarks", "lumen_folders", "lumen_time", "lumen_presets",
+        "lumen_games", "lumen_home", "library_layouts", "lumen_alarms",
     )
 
     suspend fun write(context: Context, uri: Uri): Boolean = runCatching {
@@ -39,6 +40,8 @@ object Backup {
         val text = context.contentResolver.openInputStream(uri)!!.use { it.reader().readText() }
         val root = JSONObject(text)
         require(root.has("history"))
+        // Stop the current alarms first, so none that the backup replaces can still ring.
+        if (root.has("lumen_alarms")) com.example.timer.Alarms.cancelAll(context)
         files.forEach { name ->
             val saved = root.optJSONObject(name) ?: return@forEach
             val editor = context.getSharedPreferences(name, Context.MODE_PRIVATE).edit()
@@ -59,6 +62,9 @@ object Backup {
             editor.commit()
         }
         PlaybackPositionStore(context).restore(root.getJSONObject("history"))
+        com.example.ui.theme.AccentStore.load(context)
+        com.example.data.PlayerPrefs.load(context)
+        com.example.timer.Alarms.restore(context)
         Playlists.load(context)
         com.example.timer.TimerPrefs.load(context)
         com.example.timer.Presets.load(context)

@@ -1,5 +1,6 @@
 package com.example.timer
 
+import androidx.compose.ui.graphics.Brush
 import com.example.ui.components.AppMenuButton
 import com.example.ui.components.MenuLock
 import androidx.core.view.WindowInsetsCompat
@@ -221,7 +222,7 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
         }
         val header: @Composable () -> Unit = {
             Row(slide(0f, -2f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onBack) { Icon(Ph.X, "Close") }
+                IconButton(onBack) { Icon(Ph.ArrowLeft, "Back") }
                 AppMenuButton()
                 AnimatedContent(titles[mode], transitionSpec = { modeChange() }, label = "title") {
                     Text(it, style = MaterialTheme.typography.titleLarge)
@@ -283,12 +284,13 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
                         shape = RoundedCornerShape(32.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                     ) {
-                        BoxWithConstraints {
+                        val scroll = rememberScrollState()
+                        val edge = MaterialTheme.colorScheme.surfaceContainerLow
+                        Box {
                             Column(
-                                Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight)
-                                    .fillMaxWidth().padding(20.dp),
+                                Modifier.verticalScroll(scroll).fillMaxWidth().padding(20.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 AnimatedContent(
                                     mode,
@@ -312,6 +314,13 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
                                         }
                                     }
                                 }
+                            }
+                            // A soft edge says there is more below, instead of a hard cut.
+                            if (scroll.canScrollForward) {
+                                Box(
+                                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(48.dp)
+                                        .background(Brush.verticalGradient(listOf(Color.Transparent, edge))),
+                                )
                             }
                         }
                     }
