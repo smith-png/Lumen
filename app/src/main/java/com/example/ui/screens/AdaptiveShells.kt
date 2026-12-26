@@ -158,7 +158,6 @@ internal fun TabletAdaptiveShell(
                 WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
             ),
     ) {
-        val config = LocalConfiguration.current
         Column(
             modifier = Modifier
                 .width(80.dp)
@@ -167,15 +166,8 @@ internal fun TabletAdaptiveShell(
                 .testTag("tablet_nav_rail"),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            AppMenuButton()
-            // The logo only shows when the screen is tall enough for it and all the tabs.
-            if (config.screenHeightDp >= 580) {
-                LumenEmblem(
-                    modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
-                    height = 48.dp,
-                    contentDescription = stringResource(R.string.cd_lumen_logo),
-                )
-            }
+            // The Lumen mark opens the menu.
+            AppMenuButton(Modifier.padding(top = 4.dp, bottom = 16.dp))
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -269,9 +261,6 @@ private fun RailPill(
 @Composable
 private fun SettingsPill(onOpenSettings: (SettingsPage) -> Unit) {
     val context = LocalContext.current
-    RailPill(Ph.Timer, "Pomodoro", false, "pomodoro_button") {
-        context.startActivity(android.content.Intent(context, com.example.timer.PomodoroActivity::class.java))
-    }
     RailPill(
         Ph.GearSix, "Settings", false, "settings_button",
         onLongClick = {

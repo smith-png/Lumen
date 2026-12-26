@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -14,6 +15,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.share.ShareActivity
 import com.example.share.ShareName
+import com.example.timer.Pomodoro
+import com.example.timer.PomodoroActivity
 import com.example.ui.icons.Ph
 import com.example.ui.screens.SettingsPage
 import com.example.ui.screens.openPhoneInfo
@@ -26,7 +29,7 @@ val LocalOpenMenu = staticCompositionLocalOf<(() -> Unit)?> { null }
 fun AppMenuButton(modifier: Modifier = Modifier) {
     val open = LocalOpenMenu.current ?: return
     IconButton(open, modifier.testTag("menu_button")) {
-        Icon(Ph.Menu, "Menu", tint = MaterialTheme.colorScheme.onSurface)
+        LumenEmblem(height = 30.dp, contentDescription = "Menu")
     }
 }
 
@@ -42,8 +45,8 @@ fun AppMenu(onOpenSettings: (SettingsPage) -> Unit, content: @Composable () -> U
     }
     ModalNavigationDrawer(
         drawerState = drawer,
-        // Swipes belong to the library until the menu is open.
-        gesturesEnabled = drawer.isOpen,
+        // Swipe right to open. Rows that scroll sideways keep their own swipes.
+        gesturesEnabled = true,
         drawerContent = {
             ModalDrawerSheet(Modifier.width(300.dp)) {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp)) {
@@ -52,6 +55,10 @@ fun AppMenu(onOpenSettings: (SettingsPage) -> Unit, content: @Composable () -> U
                         close { onOpenSettings(SettingsPage.PROFILE) }
                     }
                     HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                    LaunchedEffect(Unit) { Pomodoro.load(context) }
+                    MenuRow(Ph.Timer, "Timer", if (Pomodoro.endAt > 0L) "Running" else null) {
+                        close { context.startActivity(Intent(context, PomodoroActivity::class.java)) }
+                    }
                     if (ShareActivity.supported) {
                         MenuRow(Ph.ArrowsDownUp, "Nearby Share") { close { ShareActivity.open(context) } }
                     }
@@ -69,10 +76,11 @@ fun AppMenu(onOpenSettings: (SettingsPage) -> Unit, content: @Composable () -> U
 }
 
 @Composable
-private fun MenuRow(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun MenuRow(icon: ImageVector, label: String, status: String? = null, onClick: () -> Unit) {
     NavigationDrawerItem(
         label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         icon = { Icon(icon, null) },
+        badge = status?.let { { Text(it, color = MaterialTheme.colorScheme.primary) } },
         selected = false,
         onClick = onClick,
     )

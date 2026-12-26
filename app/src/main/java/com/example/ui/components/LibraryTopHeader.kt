@@ -464,22 +464,11 @@ private fun sortFieldLabel(field: SortField): String = when (field) {
     SortField.SIZE -> stringResource(R.string.sort_size)
 }
 
-/** Pomodoro and Settings. Holding Settings opens Phone info. */
+/** Settings. Holding Settings opens Phone info. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun HeaderTools(onOpenSettings: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(Unit) { com.example.timer.Pomodoro.load(context) }
-    val running = com.example.timer.Pomodoro.endAt > 0L
-    IconButton(onClick = {
-        context.startActivity(android.content.Intent(context, com.example.timer.PomodoroActivity::class.java))
-    }) {
-        Icon(
-            com.example.ui.icons.Ph.Timer,
-            contentDescription = "Pomodoro",
-            tint = if (running) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-        )
-    }
     androidx.compose.foundation.layout.Box(
         Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape)
             .combinedClickable(

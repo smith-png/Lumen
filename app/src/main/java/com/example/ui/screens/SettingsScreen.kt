@@ -1,8 +1,6 @@
 package com.example.ui.screens
 
-import androidx.compose.material3.OutlinedTextField
 import com.example.ui.components.LumenLogoLockup
-import com.example.share.ShareName
 import androidx.compose.ui.graphics.Color
 import com.example.ui.components.rowDivider
 import kotlinx.coroutines.withContext
@@ -534,31 +532,6 @@ internal fun openPhoneInfo(context: android.content.Context): Boolean = listOf(
     runCatching {
         context.startActivity(android.content.Intent().setClassName(pkg, cls))
     }.isSuccess
-}
-
-@Composable
-private fun ProfileSection() {
-    val context = LocalContext.current
-    var name by remember { mutableStateOf(ShareName.saved(context)) }
-    SettingsCard {
-        OutlinedTextField(
-            value = name,
-            onValueChange = {
-                name = it.take(40)
-                ShareName.set(context, name)
-            },
-            label = { Text("Your name") },
-            placeholder = { Text(ShareName.get(context)) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Text(
-            "Stays on this device. Others see it when you use Nearby Share.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp),
-        )
-    }
 }
 
 @Composable

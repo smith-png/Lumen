@@ -1,0 +1,160 @@
+package com.example.ui.screens
+
+import android.text.format.Formatter
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.example.share.ShareHistory
+import com.example.share.ShareName
+import com.example.ui.components.rememberLumenHaptics
+import com.example.ui.theme.AccentColor
+import com.example.ui.theme.AccentStore
+
+/** The pane outline from the Lumen mark: a rectangle with its top left corner cut. */
+private val Pane = GenericShape { size, _ ->
+    moveTo(0f, size.height * 0.24f)
+    lineTo(size.width * 0.38f, 0f)
+    lineTo(size.width, 0f)
+    lineTo(size.width, size.height)
+    lineTo(0f, size.height)
+    close()
+}
+
+@Composable
+internal fun ProfileSection() {
+    val context = LocalContext.current
+    val haptics = rememberLumenHaptics()
+    val scheme = MaterialTheme.colorScheme
+    var name by remember { mutableStateOf(ShareName.saved(context)) }
+    val history = remember { ShareHistory.list(context).filter { it.complete } }
+
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(Modifier.height(200.dp), contentAlignment = Alignment.BottomCenter) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
+                listOf(104.dp to 0.22f, 148.dp to 0.34f, 192.dp to 0.48f).forEach { (tall, strength) ->
+                    Box(
+                        Modifier.size(74.dp, tall).clip(RoundedCornerShape(18.dp)).clip(Pane)
+                            .background(scheme.primary.copy(alpha = strength)),
+                    )
+                }
+            }
+            Box(
+                Modifier.padding(bottom = 16.dp).size(120.dp).clip(CircleShape)
+                    .background(scheme.primary).border(6.dp, scheme.background, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    ShareName.get(context).trim().take(1).uppercase(),
+                    style = MaterialTheme.typography.displayMedium,
+                    color = scheme.onPrimary,
+                )
+            }
+        }
+
+        BasicTextField(
+            value = name,
+            onValueChange = {
+                name = it.take(40)
+                ShareName.set(context, name)
+            },
+            singleLine = true,
+            textStyle = MaterialTheme.typography.headlineMedium.copy(
+                color = scheme.onBackground, textAlign = TextAlign.Center,
+            ),
+            cursorBrush = SolidColor(scheme.primary),
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Your name" },
+            decorationBox = { field ->
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    if (name.isEmpty()) {
+                        Text(
+                            ShareName.get(context),
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = scheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        )
+                    }
+                    field()
+                }
+            },
+        )
+        Text("Tap your name to change it", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+
+        Panel {
+            Row(Modifier.fillMaxWidth()) {
+                Stat("${history.filter { it.sending }.sumOf { it.count }}", "files sent", Modifier.weight(1f))
+                Stat("${history.filterNot { it.sending }.sumOf { it.count }}", "received", Modifier.weight(1f))
+                Stat(
+                    Formatter.formatShortFileSize(context, history.sumOf { it.total }),
+                    "shared", Modifier.weight(1f),
+                )
+            }
+        }
+
+        Panel {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Your colour", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                AccentColor.entries.forEach { accent ->
+                    val selected = accent == AccentStore.current
+                    Box(
+                        Modifier.size(48.dp)
+                            .selectable(selected = selected, role = Role.RadioButton) {
+                                haptics.tick()
+                                AccentStore.select(context, accent)
+                            }
+                            .semantics { contentDescription = accent.label }
+                            .padding(4.dp)
+                            .border(2.dp, if (selected) scheme.onSurface else scheme.surfaceContainerLow, CircleShape)
+                            .padding(5.dp)
+                            .clip(CircleShape).background(accent.color),
+                    )
+                }
+            }
+        }
+
+        Panel {
+            Text("On this device only", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Your name is visible to people you share with. Totals cover your last 30 transfers.",
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Panel(content: @Composable ColumnScope.() -> Unit) {
+    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), content = content)
+    }
+}
+
+@Composable
+private fun Stat(value: String, label: String, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, style = MaterialTheme.typography.titleLarge, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
