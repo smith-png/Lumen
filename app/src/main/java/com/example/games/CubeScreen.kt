@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.example.ui.components.LumenChip
@@ -89,7 +90,7 @@ internal fun CubeScreen(onBack: () -> Unit) {
                 cube.startScramble(now(), LocalDate.now().toEpochDay())
             }
             RoundButton(Ph.ArrowCounterClockwise, "Undo", cube.canUndo) { cube.undo(now()) }
-            RoundButton(Ph.Lightbulb, "Solutions", ready, primary = cube.guide) { cube.toggleGuide() }
+            RoundButton(Ph.Lightbulb, "Teach me", ready, primary = cube.guide) { cube.toggleGuide() }
             RoundButton(Ph.ArrowClockwise, "Reset", ready) { cube.reset(now()) }
         }
     }
@@ -101,6 +102,16 @@ internal fun CubeScreen(onBack: () -> Unit) {
         ) {
             ScrambleKind.entries.forEach { kind ->
                 LumenChip(kind.label, cube.kind == kind, { cube.choose(kind) })
+            }
+        }
+        if (cube.kind == ScrambleKind.PRACTICE) {
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Stage.entries.forEach { stage ->
+                    LumenChip(stage.title, cube.stage == stage, { cube.choose(stage) })
+                }
             }
         }
         if (cube.kind == ScrambleKind.PATTERN) {
@@ -135,7 +146,8 @@ internal fun CubeScreen(onBack: () -> Unit) {
             DotDigits(cubeTime(time), 44.dp)
             val hint = cube.hint
             val status = when {
-                hint != null -> "Next: " + notation(3, hint)
+                cube.offCourse -> "Not that one. Tap Undo, or follow the arrow back"
+                hint != null -> "Follow the arrow"
                 cube.phase == Phase.SCRAMBLING -> "Scrambling"
                 cube.phase == Phase.READY -> "The first turn starts the clock"
                 cube.phase == Phase.SOLVING -> "${cube.moves} moves"
@@ -144,6 +156,19 @@ internal fun CubeScreen(onBack: () -> Unit) {
                 else -> "Swipe a layer, or drag outside to look around"
             }
             Text(status, color = MaterialTheme.colorScheme.primary)
+            cube.lesson?.let { (lesson, done) ->
+                Text(
+                    "Stage ${lesson.stage.ordinal + 1} of 7: ${lesson.stage.title}",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(lesson.stage.why, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall)
+                Text(
+                    "Moves (yellow on top): " + lesson.text.joinToString("  ") + "   $done/${lesson.turns.size}",
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                LumenChip("Show me", false, { cube.showMe(now()) })
+            }
         }
     }
     val stage: @Composable (Modifier) -> Unit = { modifier ->
@@ -245,11 +270,15 @@ private fun DrawScope.drawCube(cube: CubeController) {
     val unit = camera.scale
     val hint = cube.hint
     val pulse = (now() % 1200L) / 1200f
+    val pieces = cube.lesson?.first?.pieces.orEmpty()
+    // The squares on the pieces this lesson is about.
+    val marked = if (pieces.isEmpty()) emptySet() else cube.cube.stickers.groupBy { it.p.joinToString() }.values
+        .filter { piece -> piece.map { it.color }.toSet() in pieces }.flatten().toSet()
     val shapes = if (cube.burst >= 0f) {
         burstShapes(camera, cube.cube, cube::spread)
     } else {
         cubeShapes(camera, cube.cube, cube.turning, cube.angle) { sticker ->
-            if (hint != null && cube.cube.layerOf(sticker.p, hint.axis) == hint.layer) {
+            if (sticker in marked) {
                 0.22f + 0.18f * sin(pulse * 6.283f)
             } else cube.glow(sticker)
         }

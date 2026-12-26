@@ -623,6 +623,7 @@ private fun PomodoroPanel(context: Context, now: Long) {
         { Pomodoro.advance(context) },
     )
     PanelCard("Presets") {
+        FocusPresetChips(context)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(Triple(25, 5, 15), Triple(50, 10, 20)).forEach { (focus, short, long) ->
                 LumenChip(
@@ -670,7 +671,11 @@ private fun TimerDial(
         Box(Modifier.clickable(enabled = !running, onClickLabel = "Set time") { editing = true }) {
             Digits(clockText(left), size, scene, resting, bounds)
         }
-        Text(lengthLabel(CountdownTimer.total), color = accent, style = MaterialTheme.typography.titleMedium)
+        val steps = CountdownTimer.steps.size
+        Text(
+            if (steps == 0) lengthLabel(CountdownTimer.total)
+            else "${CountdownTimer.sequence} ${CountdownTimer.step + 1}/$steps",
+            color = accent, style = MaterialTheme.typography.titleMedium)
     }
     if (editing) TimeEntry(context) { editing = false }
 }
@@ -684,7 +689,11 @@ private fun TimerPanel(context: Context) {
     Controls(
         running,
         { if (running) CountdownTimer.pause(context) else CountdownTimer.start(context) },
-        { CountdownTimer.set(context) },
+        {
+            val name = CountdownTimer.sequence
+            val saved = Presets.timers.firstOrNull { it.name == name }
+            if (saved != null) CountdownTimer.load(context, saved) else CountdownTimer.set(context)
+        },
     )
     // Changing the length restarts a running timer, so these are off while it counts.
     AnimatedVisibility(!running, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
@@ -696,6 +705,7 @@ private fun TimerPanel(context: Context) {
                 LumenChip("+ $step min", false, { CountdownTimer.set(context, CountdownTimer.total + step * 60_000L) })
             }
         }
+        PanelCard("My timers") { TimerSequenceChips(context) }
         PanelCard("Quick presets") {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),

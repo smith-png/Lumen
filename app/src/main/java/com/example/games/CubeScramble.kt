@@ -3,7 +3,7 @@ package com.example.games
 import kotlin.random.Random
 
 /** The kinds of scramble on offer. Easy and patterns do not set records. */
-internal enum class ScrambleKind(val label: String) { FULL("Full"), EASY("Easy"), PATTERN("Patterns"), DAILY("Daily") }
+internal enum class ScrambleKind(val label: String) { FULL("Full"), EASY("Easy"), PATTERN("Patterns"), DAILY("Daily"), PRACTICE("Practice") }
 
 /** Well-known pictures, made from a solved cube. */
 internal enum class CubePattern(val label: String, val moves: String) {
@@ -48,9 +48,24 @@ private fun randomMoves(count: Int, random: Random): List<Turn> {
 }
 
 /** The turns for one scramble. [day] fixes the daily one. */
-internal fun scrambleFor(kind: ScrambleKind, pattern: CubePattern, day: Long, random: Random): List<Turn> = when (kind) {
+internal fun scrambleFor(kind: ScrambleKind, pattern: CubePattern, day: Long, random: Random, stage: Stage = Stage.CROSS): List<Turn> = when (kind) {
     ScrambleKind.FULL -> randomMoves(20, random)
     ScrambleKind.EASY -> randomMoves(4, random)
     ScrambleKind.PATTERN -> parseMoves(pattern.moves)
     ScrambleKind.DAILY -> randomMoves(20, Random(day))
+    ScrambleKind.PRACTICE -> practiceMoves(stage, random)
+}
+
+/** A random scramble with every stage before [stage] already done. */
+private fun practiceMoves(stage: Stage, random: Random): List<Turn> {
+    while (true) {
+        val turns = randomMoves(20, random)
+        val cube = CubeState(3)
+        turns.forEach(cube::apply)
+        val lessons = solve(cube).lessons
+        // Try again if luck has already done the stage being practised.
+        if (lessons.any { it.stage == stage }) {
+            return turns + lessons.filter { it.stage < stage }.flatMap { it.turns }
+        }
+    }
 }

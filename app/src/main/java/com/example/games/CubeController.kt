@@ -87,6 +87,20 @@ internal class CubeController {
     var zoom = 1f
         private set
     private var recentre: Pair<FloatArray, Long>? = null
+    var stage = Stage.CROSS
+        private set
+    private var solution: Solution? = null
+    private var plan = listOf<Turn>()
+    private var planned = 0
+    private var mistakes = listOf<Turn>()
+    /** The lesson in progress and how many of its turns are done. */
+    val lesson: Pair<Lesson, Int>?
+        get() {
+            var left = planned
+            solution?.lessons?.forEach { if (left < it.turns.size) return it to left else left -= it.turns.size }
+            return null
+        }
+    val offCourse get() = mistakes.isNotEmpty()
 
     var width = 0f
     var height = 0f
@@ -118,7 +132,7 @@ internal class CubeController {
 
     val busy get() = phase == Phase.SCRAMBLING || burst >= 0f
     val canUndo get() = !busy && phase != Phase.SOLVED && undoStack.isNotEmpty()
-    val hint get() = if (guide && !busy && phase != Phase.SOLVED) history.lastOrNull()?.inverse else null
+    val hint get() = if (guide && !busy) mistakes.lastOrNull()?.inverse ?: plan.getOrNull(planned) else null
 
     fun camera() = Camera(SIZE, width, height, rotation, zoom)
 
@@ -133,7 +147,7 @@ internal class CubeController {
         }
         clearAttempt()
         phase = Phase.SCRAMBLING
-        play(scrambleFor(kind, pattern, day, random), now)
+        play(scrambleFor(kind, pattern, day, random, stage), now)
         onChange()
     }
 
@@ -158,7 +172,7 @@ internal class CubeController {
         }) {
             // A pattern is for looking at, so it does not start the clock.
             phase = if (kind == ScrambleKind.PATTERN) Phase.IDLE else Phase.READY
-            ranked = kind != ScrambleKind.EASY
+            ranked = kind != ScrambleKind.EASY && kind != ScrambleKind.PRACTICE
             assisted = guide
             onChange()
         }
@@ -176,6 +190,12 @@ internal class CubeController {
         onChange()
     }
 
+    fun choose(next: Stage) {
+        if (busy) return
+        stage = next
+        onChange()
+    }
+
     fun zoomBy(factor: Float) {
         zoom = (zoom * factor).coerceIn(0.7f, 1.3f)
         onChange()
@@ -186,7 +206,17 @@ internal class CubeController {
         velocityX = 0f
         velocityY = 0f
         lastTouch = now
-        recentre = rotation.copyOf() to now
+        val target = home()
+        // A half turn has no middle to glide through, so it jumps.
+        if ((0..8).sumOf { (rotation[it] * target[it]).toDouble() } < -0.5) rotation = target
+        else recentre = rotation.copyOf() to now
+    }
+
+    /** The starting view, with white underneath while a lesson is on. */
+    private fun home(): FloatArray {
+        val view = homeRotation()
+        val frame = solution?.frame ?: return view
+        return FloatArray(9) { i -> (0..2).sumOf { (view[i / 3 * 3 + it] * frame[it * 3 + i % 3]).toDouble() }.toFloat() }
     }
 
     fun reset(now: Long) {
@@ -205,9 +235,58 @@ internal class CubeController {
 
     fun toggleGuide() {
         if (busy || phase == Phase.SOLVED) return
-        guide = !guide
-        if (guide && (phase == Phase.READY || phase == Phase.SOLVING)) assisted = true
+        finishTween(lastFrame)
+        if (guide) endLesson() else {
+            if (cube.isSolved()) return
+            val found = solve(cube)
+            solution = found
+            plan = found.lessons.flatMap { it.turns }
+            planned = 0
+            guide = true
+            if (phase == Phase.READY || phase == Phase.SOLVING) assisted = true
+            recentre(lastFrame)
+        }
         onChange()
+    }
+
+    private fun endLesson() {
+        guide = false
+        solution = null
+        plan = emptyList()
+        planned = 0
+        mistakes = emptyList()
+    }
+
+    /** Makes the next turn of the lesson for the learner. */
+    fun showMe(now: Long) {
+        if (turning != null) return
+        val turn = hint ?: return
+        if (phase == Phase.READY) {
+            phase = Phase.SOLVING
+            startedAt = now
+        }
+        if (phase == Phase.SOLVING) moves++
+        undoStack = (undoStack + turn).takeLast(400)
+        onTurn()
+        animate(turn, 0f, turn.dir * QUARTER, now, 260) { finish(turn, it) }
+        onChange()
+    }
+
+    /** Keeps the lesson in step with a turn that was just made. */
+    private fun follow(turn: Turn) {
+        val expected = plan.getOrNull(planned)
+        when {
+            turn == mistakes.lastOrNull()?.inverse -> mistakes = mistakes.dropLast(1)
+            mistakes.isNotEmpty() -> mistakes = mistakes + turn
+            turn == expected -> planned++
+            // A half turn may be started in either direction.
+            expected != null && turn == expected.inverse && plan.getOrNull(planned + 1) == expected -> {
+                plan = plan.toMutableList().also { it[planned + 1] = turn }
+                planned++
+            }
+            planned > 0 && turn == plan[planned - 1].inverse -> planned--
+            else -> mistakes = mistakes + turn
+        }
     }
 
     private fun clearAttempt() {
@@ -219,6 +298,7 @@ internal class CubeController {
         assisted = false
         ranked = true
         celebration = -1f
+        endLesson()
     }
 
     /** The pieces burst apart and fly back as a solved cube. */
@@ -271,6 +351,8 @@ internal class CubeController {
         history = pushTurn(history, turn)
         val solved = cube.isSolved()
         if (solved) history = emptyList()
+        if (guide) follow(turn)
+        if (solved) endLesson()
         if (solved && phase == Phase.SOLVING) {
             phase = Phase.SOLVED
             finalMs = now - startedAt
@@ -475,7 +557,7 @@ internal class CubeController {
         }
         recentre?.let { (from, start) ->
             val k = ((now - start) / 350f).coerceIn(0f, 1f)
-            rotation = blend(from, homeRotation(), easeInOut(k))
+            rotation = blend(from, home(), easeInOut(k))
             if (k >= 1f) recentre = null
             changed = true
         }
@@ -514,12 +596,14 @@ internal class CubeController {
         put("attempt", "${saved.name};$startedAt;$moves;$assisted;$guide;$finalMs;$ranked")
         put("kind", kind.name)
         put("pattern", pattern.name)
+        put("stage", stage.name)
         put("best$SIZE", best?.toString().orEmpty())
     }
 
     fun restore(values: (String) -> String?) {
         kind = ScrambleKind.entries.firstOrNull { it.name == values("kind") } ?: ScrambleKind.FULL
         pattern = CubePattern.entries.firstOrNull { it.name == values("pattern") } ?: CubePattern.CHECKERBOARD
+        stage = Stage.entries.firstOrNull { it.name == values("stage") } ?: Stage.CROSS
         best = values("best$SIZE")?.toLongOrNull()
         // A larger cube saved by an earlier version is left behind.
         if ((values("size")?.toIntOrNull() ?: SIZE) != SIZE) return
@@ -531,7 +615,6 @@ internal class CubeController {
             startedAt = parts[1].toLongOrNull() ?: 0L
             moves = parts[2].toIntOrNull() ?: 0
             assisted = parts[3].toBoolean()
-            guide = parts[4].toBoolean()
             finalMs = parts[5].toLongOrNull() ?: 0L
             ranked = parts.getOrNull(6)?.toBoolean() ?: true
         }

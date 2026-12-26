@@ -9,7 +9,7 @@ import org.json.JSONObject
 object Backup {
     private val files = listOf(
         "lumen_player", "lumen_appearance", "lumen_effects", "lumen_playlists",
-        "lumen_bookmarks", "lumen_folders", "lumen_time",
+        "lumen_bookmarks", "lumen_folders", "lumen_time", "lumen_presets",
     )
 
     suspend fun write(context: Context, uri: Uri): Boolean = runCatching {
@@ -61,6 +61,7 @@ object Backup {
         PlaybackPositionStore(context).restore(root.getJSONObject("history"))
         Playlists.load(context)
         com.example.timer.TimerPrefs.load(context)
+        com.example.timer.Presets.load(context)
         true
     }.getOrDefault(false)
 }

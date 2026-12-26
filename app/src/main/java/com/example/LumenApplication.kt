@@ -17,6 +17,7 @@ class LumenApplication : Application(), ImageLoaderFactory {
         AccentStore.load(this)
         PlayerPrefs.load(this)
         com.example.timer.TimerPrefs.load(this)
+        com.example.timer.Presets.load(this)
     }
 
     private var cachedDiskCache: DiskCache? = null

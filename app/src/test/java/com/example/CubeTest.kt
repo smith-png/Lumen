@@ -72,4 +72,27 @@ class CubeTest {
         assertTrue(cube.cube.isSolved())
         assertEquals(1234L, cube.best)
     }
+
+    @Test fun theTeacherSolvesAnyCube() {
+        val random = Random(11)
+        repeat(150) {
+            val cube = CubeState(3)
+            // Any layer, so that moved centres are covered too.
+            repeat(30) { cube.apply(Turn(random.nextInt(3), random.nextInt(3), if (random.nextBoolean()) 1 else -1)) }
+            solve(cube).lessons.forEach { lesson -> lesson.turns.forEach(cube::apply) }
+            assertTrue(cube.isSolved())
+        }
+    }
+
+    @Test fun aLessonCanBeFollowedToTheEnd() {
+        val cube = CubeController()
+        cube.startScramble(1000L, 1L, Random(5))
+        var now = cube.run(1000L)
+        cube.toggleGuide()
+        while (cube.hint != null) {
+            cube.showMe(now)
+            now = cube.run(now)
+        }
+        assertTrue(cube.cube.isSolved())
+    }
 }
