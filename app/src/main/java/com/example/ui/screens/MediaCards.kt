@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.friendlyTitle
 import com.example.ui.components.LibraryLayout
 import com.example.model.MediaItem
 import androidx.compose.animation.AnimatedVisibility
@@ -148,7 +149,7 @@ internal fun VideoMediaCard(
         Spacer(modifier = Modifier.height(9.dp))
 
         Text(
-            text = video.title,
+            text = friendlyTitle(video.title),
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
@@ -245,7 +246,7 @@ internal fun CompactVideoRow(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = video.title,
+                    text = friendlyTitle(video.title),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,

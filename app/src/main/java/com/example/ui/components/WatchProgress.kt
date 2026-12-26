@@ -131,7 +131,7 @@ fun ContinueWatchingRow(videos: List<VideoItem>, onPlay: (VideoItem) -> Unit) {
                         WatchBar(video, Modifier.align(Alignment.BottomCenter))
                     }
                     Spacer(Modifier.height(6.dp))
-                    Text(video.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    Text(friendlyTitle(video.title), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.padding(horizontal = 2.dp))
                     Text("${minutes.coerceAtLeast(1L)} min left",

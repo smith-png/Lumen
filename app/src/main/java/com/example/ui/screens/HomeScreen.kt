@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.components.friendlyTitle
+import com.example.ui.components.friendlyTitle
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -82,7 +84,6 @@ private fun lastVideo(context: Context): LastVideo? {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun HomeScreen(
-    status: String,
     onModule: (HomeModule) -> Unit,
     onResumeVideo: (Uri, Long) -> Unit,
     onResumeTimer: (Int) -> Unit,
@@ -93,9 +94,15 @@ internal fun HomeScreen(
     var default by remember { mutableStateOf(HomeStore.defaultModule(context)) }
     val name = ShareName.saved(context).trim()
     val hi = if (name.isEmpty()) "Hi" else "Hi $name"
-    val greetings = listOf("$hi, what’s cooking?", "$hi, ready when you are", "$hi, what shall we open?")
-    var greeting by remember { mutableIntStateOf(0) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val part = when (java.util.Calendar.getInstance().apply { timeInMillis = now }.get(java.util.Calendar.HOUR_OF_DAY)) {
+        in 5..11 -> "Good morning"
+        in 12..16 -> "Good afternoon"
+        else -> "Good evening"
+    }
+    val timely = if (name.isEmpty()) part else "$part, $name"
+    val greetings = listOf(timely, "$hi, what’s cooking?", "$hi, ready when you are", "$hi, what shall we open?")
+    var greeting by remember { mutableIntStateOf(0) }
     val video = remember { lastVideo(context) }
     LaunchedEffect(Unit) {
         Pomodoro.load(context)
@@ -104,97 +111,99 @@ internal fun HomeScreen(
         while (true) {
             delay(1000L)
             now = System.currentTimeMillis()
-            if (++seconds % 6 == 0) greeting = (greeting + 1) % 3
+            if (++seconds % 6 == 0) greeting = (greeting + 1) % 4
         }
     }
 
-    Column(Modifier.fillMaxSize().systemBarsPadding()) {
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val columns = if (maxWidth >= 700.dp) 4 else 2
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(20.dp),
-            ) {
-                Spacer(Modifier.height(16.dp))
-                LumenEmblem(height = 64.dp, contentDescription = "Lumen")
-                AnimatedContent(
-                    greetings[greeting],
-                    transitionSpec = {
-                        (slideInVertically { it / 2 } + fadeIn()) togetherWith
-                            (slideOutVertically { -it / 2 } + fadeOut())
-                    },
-                    label = "greeting",
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.fillMaxSize().systemBarsPadding()) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val columns = if (maxWidth >= 700.dp) 4 else 2
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    // On a wide screen the page sits in the middle instead of leaving the lower half empty.
+                    verticalArrangement = Arrangement.spacedBy(
+                        20.dp, if (columns == 4) Alignment.CenterVertically else Alignment.Top,
+                    ),
                 ) {
-                    Text(it, style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
-                }
-                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainer) {
-                    Text(status, Modifier.padding(16.dp, 6.dp), style = MaterialTheme.typography.labelLarge)
-                }
-                Column(Modifier.widthIn(max = 880.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    HomeModule.entries.chunked(columns).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            row.forEach { module ->
-                                Column(
-                                    Modifier.weight(1f)
-                                        .clip(RoundedCornerShape(24.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceContainer)
-                                        .combinedClickable(
-                                            onClick = { onModule(module) },
-                                            onLongClickLabel = "Set as default",
-                                            onLongClick = {
-                                                haptics.click()
-                                                default = if (default == module) null else module
-                                                HomeStore.setDefault(context, default)
-                                            },
-                                        )
-                                        .padding(20.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    Icon(
-                                        moduleIcon(module), null, Modifier.size(32.dp),
-                                        tint = MaterialTheme.colorScheme.primary,
-                                    )
-                                    Text(module.title, style = MaterialTheme.typography.titleMedium, maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis)
-                                    Text(
-                                        if (default == module) "Default" else module.detail,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = if (default == module) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        minLines = 2,
-                                    )
+                    Spacer(Modifier.height(16.dp))
+                    LumenEmblem(height = 64.dp, contentDescription = "Lumen")
+                    AnimatedContent(
+                        greetings[greeting],
+                        transitionSpec = {
+                            (slideInVertically { it / 2 } + fadeIn()) togetherWith
+                                (slideOutVertically { -it / 2 } + fadeOut())
+                        },
+                        label = "greeting",
+                    ) {
+                        Text(it, style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
+                    }
+                    val timers = listOf(
+                        Triple("Pomodoro", Pomodoro.endAt, 0),
+                        Triple("Timer", CountdownTimer.endAt, 1),
+                    ).filter { it.second > now }
+                    if (video != null || timers.isNotEmpty()) {
+                        Column(Modifier.widthIn(max = 880.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Continue", style = MaterialTheme.typography.titleMedium)
+                            if (video != null) {
+                                ContinueRow(Ph.FilmStrip, friendlyTitle(video.title), "Last video") { onResumeVideo(video.uri, video.id) }
+                            }
+                            timers.forEach { (label, endAt, mode) ->
+                                val left = (endAt - now) / 1000L
+                                ContinueRow(Ph.Timer, label, "%d:%02d left".format(left / 60, left % 60)) {
+                                    onResumeTimer(mode)
                                 }
                             }
                         }
                     }
-                }
-                Text(
-                    "Hold a card to make it your default",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                val timers = listOf(
-                    Triple("Pomodoro", Pomodoro.endAt, 0),
-                    Triple("Timer", CountdownTimer.endAt, 1),
-                ).filter { it.second > now }
-                if (video != null || timers.isNotEmpty()) {
-                    Column(Modifier.widthIn(max = 880.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Continue", style = MaterialTheme.typography.titleMedium)
-                        if (video != null) {
-                            ContinueRow(Ph.FilmStrip, video.title, "Last video") { onResumeVideo(video.uri, video.id) }
-                        }
-                        timers.forEach { (label, endAt, mode) ->
-                            val left = (endAt - now) / 1000L
-                            ContinueRow(Ph.Timer, label, "%d:%02d left".format(left / 60, left % 60)) {
-                                onResumeTimer(mode)
+                    Column(Modifier.widthIn(max = 880.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        HomeModule.entries.chunked(columns).forEach { row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                row.forEach { module ->
+                                    Column(
+                                        Modifier.weight(1f)
+                                            .clip(RoundedCornerShape(24.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceContainer)
+                                            .combinedClickable(
+                                                onClick = { onModule(module) },
+                                                onLongClickLabel = "Set as default",
+                                                onLongClick = {
+                                                    haptics.click()
+                                                    default = if (default == module) null else module
+                                                    HomeStore.setDefault(context, default)
+                                                },
+                                            )
+                                            .padding(20.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Icon(
+                                            moduleIcon(module), null, Modifier.size(32.dp),
+                                            tint = MaterialTheme.colorScheme.primary,
+                                        )
+                                        Text(module.title, style = MaterialTheme.typography.titleMedium, maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis)
+                                        Text(
+                                            if (default == module) "Default" else module.detail,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (default == module) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            minLines = 2,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
+                    Text(
+                        "Hold a card to make it your default",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
+            bottomBar()
         }
-        bottomBar()
     }
 }
 
@@ -238,33 +247,35 @@ internal object HomeRoute {
 @Composable
 internal fun ModulePage(module: HomeModule, bottomBar: @Composable () -> Unit) {
     val context = LocalContext.current
-    Column(Modifier.fillMaxSize().systemBarsPadding()) {
-        Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            AppMenuButton()
-            Spacer(Modifier.width(8.dp))
-            Text(module.title, style = MaterialTheme.typography.headlineMedium)
-        }
-        Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (module == HomeModule.NOTES) {
-                Icon(Ph.Notebook, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
-                Text("Notes is coming later", style = MaterialTheme.typography.titleMedium)
-            } else {
-                Column(Modifier.widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ContinueRow(Ph.GameController, "Games", "2048 and cube") {
-                        context.startActivity(Intent(context, GamesActivity::class.java))
-                    }
-                    if (ShareActivity.supported) {
-                        ContinueRow(Ph.ShareNetwork, "Nearby Share", "Send files to nearby devices") {
-                            ShareActivity.open(context)
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.fillMaxSize().systemBarsPadding()) {
+            Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                AppMenuButton()
+                Spacer(Modifier.width(8.dp))
+                Text(module.title, style = MaterialTheme.typography.headlineMedium)
+            }
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (module == HomeModule.NOTES) {
+                    Icon(Ph.Notebook, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
+                    Text("Notes is coming later", style = MaterialTheme.typography.titleMedium)
+                } else {
+                    Column(Modifier.widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ContinueRow(Ph.GameController, "Games", "2048 and cube") {
+                            context.startActivity(Intent(context, GamesActivity::class.java))
+                        }
+                        if (ShareActivity.supported) {
+                            ContinueRow(Ph.ShareNetwork, "Nearby Share", "Send files to nearby devices") {
+                                ShareActivity.open(context)
+                            }
                         }
                     }
                 }
             }
+            bottomBar()
         }
-        bottomBar()
     }
 }

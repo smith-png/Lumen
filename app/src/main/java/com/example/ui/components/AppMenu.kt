@@ -119,14 +119,18 @@ private fun MenuRow(
     NavigationDrawerItem(
         label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         icon = {
-            val accent = MaterialTheme.colorScheme.primary
+            val accent = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
             Box(Modifier.size(40.dp).background(accent.copy(alpha = 0.16f), CircleShape), Alignment.Center) {
                 Icon(icon, null, Modifier.size(22.dp), tint = accent)
             }
         },
-        badge = status?.let { { Text(it, color = MaterialTheme.colorScheme.primary) } },
+        badge = status?.let { { Text(it, color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary) } },
         selected = selected,
         onClick = onClick,
+        colors = NavigationDrawerItemDefaults.colors(
+            selectedContainerColor = MaterialTheme.colorScheme.primary,
+            selectedTextColor = MaterialTheme.colorScheme.onPrimary,
+        ),
     )
 }
 

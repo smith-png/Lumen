@@ -130,7 +130,7 @@ fun PlaylistUi(items: List<MediaItem>, session: PlaybackSession?, viewModel: Lum
         Sheet("Queue", { ItemActions.showQueue = false }) {
             session.queue.forEachIndexed { i, item ->
                 val playing = i == session.currentIndex
-                Line((if (playing) "\u25B6 " else "") + item.title, {}) {
+                Line((if (playing) "\u25B6 " else "") + friendlyTitle(item.title), {}) {
                     Small(Ph.ArrowUp, "Move up") { viewModel.moveInQueue(i, i - 1) }
                     Small(Ph.ArrowDown, "Move down") { viewModel.moveInQueue(i, i + 1) }
                     if (!playing) Small(Ph.X, "Remove from queue") { viewModel.removeFromQueue(i) }

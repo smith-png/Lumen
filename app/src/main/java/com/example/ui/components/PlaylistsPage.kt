@@ -356,7 +356,7 @@ private fun ColumnScope.Picker(name: String, onDone: () -> Unit) {
         items(shown, key = { it.key() }) { item ->
             val k = item.key()
             val toggle = { selected = if (k in selected) selected - k else selected + k }
-            Entry(item, item.title, detail(item), toggle) {
+            Entry(item, friendlyTitle(item.title), detail(item), toggle) {
                 Checkbox(checked = k in selected, onCheckedChange = { toggle() })
             }
         }

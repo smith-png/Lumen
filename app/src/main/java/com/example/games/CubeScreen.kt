@@ -5,7 +5,6 @@ import android.content.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -25,6 +24,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.example.ui.components.LumenChip
@@ -51,7 +51,6 @@ internal fun cubeTime(millis: Long): String {
 
 private fun now() = System.currentTimeMillis()
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CubeScreen(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -112,31 +111,21 @@ internal fun CubeScreen(onBack: () -> Unit) {
     }
     val options: @Composable () -> Unit = {
         ui
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        Row(
+            Modifier.widthIn(max = 480.dp).fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            ScrambleKind.entries.forEach { kind ->
-                LumenChip(kind.label, cube.kind == kind, { cube.choose(kind) })
+            Picker(cube.kind.label, ScrambleKind.entries, cube.kind, { it.label }, Modifier.weight(1f)) {
+                cube.choose(it)
             }
-        }
-        if (cube.kind == ScrambleKind.PRACTICE) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Stage.entries.forEach { stage ->
-                    LumenChip(stage.title, cube.stage == stage, { cube.choose(stage) })
+            if (cube.kind == ScrambleKind.PRACTICE) {
+                Picker(cube.stage.title, Stage.entries, cube.stage, { it.title }, Modifier.weight(1.4f)) {
+                    cube.choose(it)
                 }
             }
-        }
-        if (cube.kind == ScrambleKind.PATTERN) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                CubePattern.entries.forEach { pattern ->
-                    LumenChip(pattern.label, cube.pattern == pattern, { cube.choose(pattern) })
+            if (cube.kind == ScrambleKind.PATTERN) {
+                Picker(cube.pattern.label, CubePattern.entries, cube.pattern, { it.label }, Modifier.weight(1.4f)) {
+                    cube.choose(it)
                 }
             }
         }
@@ -245,17 +234,55 @@ internal fun CubeScreen(onBack: () -> Unit) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        actions()
                         options()
                         readout()
+                        actions()
                     }
                     stage(Modifier.weight(1f).fillMaxHeight())
                 }
             } else {
-                actions()
                 options()
                 stage(Modifier.weight(1f).fillMaxWidth())
-                readout()
+                // Capped so that a long lesson scrolls instead of squeezing the cube.
+                Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
+                    readout()
+                }
+                actions()
+            }
+        }
+    }
+}
+
+@Composable
+private fun <T> Picker(
+    current: String,
+    choices: List<T>,
+    selected: T,
+    label: (T) -> String,
+    modifier: Modifier,
+    onPick: (T) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        FilledTonalButton({ open = true }, Modifier.fillMaxWidth().height(48.dp)) {
+            Text(current, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("▾")
+        }
+        DropdownMenu(open, { open = false }) {
+            choices.forEach { choice ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            label(choice),
+                            color = if (choice == selected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurface,
+                        )
+                    },
+                    onClick = {
+                        open = false
+                        onPick(choice)
+                    },
+                )
             }
         }
     }

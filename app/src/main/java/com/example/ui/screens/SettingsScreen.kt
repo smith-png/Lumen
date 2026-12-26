@@ -20,6 +20,7 @@ import com.example.ui.player.AudioEffectsControls
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import com.example.ui.components.LocalHazeState
 import com.example.ui.components.lumenHazeSource
@@ -465,27 +466,11 @@ private fun AboutSection() {
         )
         Text("A clean video and music player for the files on your device.", style = MaterialTheme.typography.bodyMedium)
     }
-    AboutCard(
-        "What's new",
-        "• A redesigned Nearby Share, with Accept in the notification\n" +
-            "• A menu for Nearby Share and About\n" +
-            "• Your own profile name\n" +
-            "• A simpler time page\n" +
-            "• Cleaner icon and widget fonts",
-    )
-    AboutCard(
-        "Features",
-        "• Video and music, with background audio\n" +
-            "• Gestures for seeking, volume and brightness\n" +
-            "• Subtitles, playlists and bookmarks\n" +
-            "• Pomodoro, timer, clock and widgets\n" +
-            "• Nearby Share between devices",
-    )
-    SettingsCard(onClick = { runCatching { links.openUri("https://github.com/smith-png/Lumen") } }) {
-        Text("Made by smith-png", style = MaterialTheme.typography.titleMedium)
+    SettingsCard(onClick = { runCatching { links.openUri("https://github.com/smith-png") } }) {
+        Text("Made by", style = MaterialTheme.typography.titleMedium)
         Text(
-            "github.com/smith-png/Lumen",
-            style = MaterialTheme.typography.labelMedium,
+            "smith-png on GitHub",
+            style = MaterialTheme.typography.bodyMedium.copy(textDecoration = TextDecoration.Underline),
             color = MaterialTheme.colorScheme.primary,
         )
     }

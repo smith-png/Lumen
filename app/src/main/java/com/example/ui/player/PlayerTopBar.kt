@@ -150,7 +150,7 @@ internal fun PlayerTopBar(
             Spacer(modifier = Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = title,
+                text = com.example.ui.components.friendlyTitle(title),
                 style = MaterialTheme.typography.titleMedium.overVideo(),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,

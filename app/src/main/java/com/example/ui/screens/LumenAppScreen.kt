@@ -498,7 +498,6 @@ fun LumenAppScreen(
 
                                 if (showHome) {
                                     HomeScreen(
-                                        status = "${uiState.videos.size} videos · ${uiState.audios.size} songs",
                                         onModule = { module ->
                                             haptics.tick()
                                             openModule(module)

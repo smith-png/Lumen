@@ -1,5 +1,6 @@
 package com.example.ui.player
 
+import com.example.ui.components.friendlyTitle
 import androidx.annotation.OptIn
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
@@ -164,7 +165,7 @@ fun FloatingMiniPlayer(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = item.title,
+                        text = friendlyTitle(item.title),
                         style = MaterialTheme.typography.titleSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
