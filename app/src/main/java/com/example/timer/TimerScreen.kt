@@ -16,6 +16,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.*
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -146,7 +152,9 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit, onSettings: (Int) -> Uni
 
     SceneTheme(scene) {
     CompositionLocalProvider(LocalImmersiveProgress provides { progress }) {
-    if (!off) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+    Crossfade(scene, animationSpec = tween(600), label = "scene") { shownScene ->
+    if (shownScene != Scene.OFF) {
         val sunAt = {
             val time = System.currentTimeMillis()
             when (mode) {
@@ -156,7 +164,8 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit, onSettings: (Int) -> Uni
                     .toNanoOfDay() / 86_400e9f
             }
         }
-        SceneBackground(scene, sunAt, Modifier.fillMaxSize())
+        SceneBackground(shownScene, sunAt, Modifier.fillMaxSize())
+    }
     }
     Box(Modifier.fillMaxSize().onGloballyPositioned { rootAt = it.positionInRoot() }) {
     if (!covered) BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding()) {
@@ -169,7 +178,9 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit, onSettings: (Int) -> Uni
         val header: @Composable () -> Unit = {
             Row(slide(0f, -2f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onBack) { Icon(Ph.X, "Close") }
-                Text(titles[mode], style = MaterialTheme.typography.titleLarge)
+                AnimatedContent(titles[mode], transitionSpec = { modeChange() }, label = "title") {
+                    Text(it, style = MaterialTheme.typography.titleLarge)
+                }
                 if (wide) {
                     Spacer(Modifier.weight(1f))
                     ThemeChip()
@@ -185,11 +196,20 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit, onSettings: (Int) -> Uni
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                         val dial = minOf(maxWidth, maxHeight, 560.dp)
-                        Box(Modifier.graphicsLayer { alpha = 1f - progress }) {
-                            when (mode) {
-                                0 -> PomodoroDial(now, dial, scene, resting, dialBounds)
-                                1 -> TimerDial(context, now, dial, scene, resting, dialBounds)
-                                else -> ClockFace(context, now, scene, dial)
+                        AnimatedContent(
+                            mode,
+                            Modifier.graphicsLayer { alpha = 1f - progress },
+                            transitionSpec = { modeChange() },
+                            contentAlignment = Alignment.Center,
+                            label = "face",
+                        ) { m ->
+                            // Only the incoming face may report where the immersive copy starts.
+                            val spare = remember { mutableStateOf<Rect?>(null) }
+                            val bounds = if (m == mode) dialBounds else spare
+                            when (m) {
+                                0 -> PomodoroDial(now, dial, scene, resting, bounds)
+                                1 -> TimerDial(context, now, dial, scene, resting, bounds)
+                                else -> ClockFace(context, now, scene, dial, resting, bounds)
                             }
                         }
                     }
@@ -205,10 +225,27 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit, onSettings: (Int) -> Uni
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
                             ) {
-                                when (mode) {
-                                    0 -> PomodoroPanel(context, now)
-                                    1 -> TimerPanel(context)
-                                    else -> PanelCard("Calendar") { CalendarCard(today(now)) }
+                                AnimatedContent(
+                                    mode,
+                                    transitionSpec = {
+                                        val from = if (targetState > initialState) 1 else -1
+                                        (slideInHorizontally(spring(stiffness = Spring.StiffnessMediumLow)) { from * it / 4 } +
+                                            fadeIn(tween(260, delayMillis = 60))) togetherWith
+                                            (slideOutHorizontally(tween(160)) { -from * it / 6 } + fadeOut(tween(120))) using
+                                            SizeTransform(clip = false)
+                                    },
+                                    label = "panel",
+                                ) { m ->
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        when (m) {
+                                            0 -> PomodoroPanel(context, now)
+                                            1 -> TimerPanel(context)
+                                            else -> PanelCard("Calendar") { CalendarCard(today(now)) }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -225,10 +262,20 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit, onSettings: (Int) -> Uni
                 tabs()
                 ThemeChip()
                 sceneRow()
-                when (mode) {
-                    0 -> { PomodoroDial(now, 340.dp, scene, resting, dialBounds); PomodoroPanel(context, now) }
-                    1 -> { TimerDial(context, now, 340.dp, scene, resting, dialBounds); TimerPanel(context) }
-                    else -> { ClockFace(context, now, scene, 340.dp); CalendarCard(today(now), Modifier.widthIn(max = 420.dp)) }
+                AnimatedContent(mode, transitionSpec = { modeChange() }, label = "page") { m ->
+                    val spare = remember { mutableStateOf<Rect?>(null) }
+                    val bounds = if (m == mode) dialBounds else spare
+                    Column(
+                        Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(24.dp),
+                    ) {
+                        when (m) {
+                            0 -> { PomodoroDial(now, 340.dp, scene, resting, bounds); PomodoroPanel(context, now) }
+                            1 -> { TimerDial(context, now, 340.dp, scene, resting, bounds); TimerPanel(context) }
+                            else -> { ClockFace(context, now, scene, 340.dp, resting, bounds); CalendarCard(today(now), Modifier.widthIn(max = 420.dp)) }
+                        }
+                    }
                 }
             }
         }
@@ -250,6 +297,12 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit, onSettings: (Int) -> Uni
 }
 
 private val LocalImmersiveProgress = compositionLocalOf<() -> Float> { { 0f } }
+
+/** The next tab grows in as the last one fades. */
+private fun AnimatedContentTransitionScope<*>.modeChange(): ContentTransform =
+    (fadeIn(tween(260, delayMillis = 60)) +
+        scaleIn(spring(stiffness = Spring.StiffnessMediumLow), initialScale = 0.94f)) togetherWith
+        fadeOut(tween(120)) using SizeTransform(clip = false)
 
 private val themes = listOf("System", "Light", "Dark")
 
@@ -295,29 +348,35 @@ private fun ImmersiveView(
     BoxWithConstraints(Modifier.fillMaxSize().clickable { controls = !controls }) {
         val byWidth = maxWidth * 0.9f / clockEms(text)
         val size = with(LocalDensity.current) { minOf(byWidth, maxHeight * 0.6f).toSp() }
-        ClockDigits(
-            text,
-            size,
-            scene,
-            Modifier.align(Alignment.Center).wrapContentSize(unbounded = true).graphicsLayer {
-                val p = progress()
-                // The flip clock has no matching face, so its digits only fade in.
-                val from = dialBounds.value.takeIf { mode != 2 }
-                if (from == null) {
-                    alpha = p
-                } else {
-                    val full = constraints
-                    val start = from.width / this.size.width
-                    scaleX = start + (1f - start) * p
-                    scaleY = scaleX
-                    translationX = (from.center.x - rootAt.x - full.maxWidth / 2f) * (1f - p)
-                    translationY = (from.center.y - rootAt.y - full.maxHeight / 2f) * (1f - p)
-                }
-            },
-        )
-        if (controls) {
+        val flip = mode == 2 && scene == Scene.OFF && TimerPrefs.clockStyle == "Flip"
+        val grow = Modifier.align(Alignment.Center).wrapContentSize(unbounded = true).graphicsLayer {
+            val p = progress()
+            // Plain clock digits have no matching face to grow from, so they only fade in.
+            val from = dialBounds.value.takeIf { mode != 2 || flip }
+            if (from == null) {
+                alpha = p
+            } else {
+                val full = constraints
+                val start = from.width / this.size.width
+                scaleX = start + (1f - start) * p
+                scaleY = scaleX
+                translationX = (from.center.x - rootAt.x - full.maxWidth / 2f) * (1f - p)
+                translationY = (from.center.y - rootAt.y - full.maxHeight / 2f) * (1f - p)
+            }
+        }
+        if (flip) {
+            FlipCards(context, now, minOf((maxWidth * 0.94f - FlipGap) / 2, maxHeight * 0.7f), grow)
+        } else {
+            ClockDigits(text, size, scene, grow)
+        }
+        AnimatedVisibility(
+            controls,
+            Modifier.align(Alignment.BottomCenter),
+            enter = fadeIn() + slideInVertically(spring(stiffness = Spring.StiffnessMediumLow)) { it / 2 },
+            exit = fadeOut() + slideOutVertically { it / 2 },
+        ) {
             FlowRow(
-                Modifier.align(Alignment.BottomCenter).systemBarsPadding().padding(24.dp)
+                Modifier.systemBarsPadding().padding(24.dp)
                     .graphicsLayer { alpha = ((progress() - 0.5f) * 2f).coerceIn(0f, 1f) },
                 horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -350,16 +409,18 @@ private fun Dial(fraction: Float, accent: Color, size: Dp, content: @Composable 
         contentAlignment = Alignment.Center,
     ) {
         val expand = LocalImmersiveProgress.current
+        val ticks = ceil(60 * fraction.coerceIn(0f, 1f))
+        val lit = remember { Animatable(0f) }
+        LaunchedEffect(ticks) { lit.animateTo(ticks, spring(stiffness = Spring.StiffnessLow)) }
         Canvas(Modifier.fillMaxSize().graphicsLayer {
             scaleX = 1f + 0.12f * expand()
             scaleY = scaleX
         }) {
-            val lit = ceil(60 * fraction.coerceIn(0f, 1f)).toInt()
             repeat(60) { i ->
                 val length = this.size.width * if (i % 5 == 0) 0.055f else 0.03f
                 rotate(i * 6f) {
                     drawLine(
-                        if (i < lit) accent else track,
+                        lerp(track, accent, (lit.value - i).coerceIn(0f, 1f)),
                         Offset(center.x, 2.dp.toPx()),
                         Offset(center.x, 2.dp.toPx() + length),
                         3.dp.toPx(),
@@ -393,8 +454,20 @@ private fun Digits(text: String, dial: Dp, scene: Scene, resting: Boolean, bound
 private fun Controls(running: Boolean, onToggle: () -> Unit, onReset: () -> Unit, onSkip: (() -> Unit)? = null) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(28.dp)) {
         FilledTonalIconButton(onReset, Modifier.size(56.dp)) { Icon(Ph.ArrowCounterClockwise, "Reset") }
-        FilledIconButton(onToggle, Modifier.size(88.dp)) {
-            Icon(if (running) Ph.PauseFill else Ph.PlayFill, if (running) "Pause" else "Start", Modifier.size(38.dp))
+        val corner by animateDpAsState(
+            if (running) 28.dp else 44.dp,
+            spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+            label = "corner",
+        )
+        // A bouncy spring can overshoot, and a corner must never go negative.
+        FilledIconButton(onToggle, Modifier.size(88.dp), shape = RoundedCornerShape(corner.coerceAtLeast(0.dp))) {
+            AnimatedContent(
+                running,
+                transitionSpec = { (scaleIn(initialScale = 0.5f) + fadeIn()) togetherWith (scaleOut(targetScale = 0.5f) + fadeOut()) },
+                label = "play",
+            ) { on ->
+                Icon(if (on) Ph.PauseFill else Ph.PlayFill, if (on) "Pause" else "Start", Modifier.size(38.dp))
+            }
         }
         if (onSkip != null) {
             FilledTonalIconButton(onSkip, Modifier.size(56.dp)) { Icon(Ph.SkipForwardFill, "Skip") }
@@ -458,8 +531,9 @@ private fun PomodoroPanel(context: Context, now: Long) {
     PanelCard("Progress") {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             repeat(total) { i ->
-                Box(Modifier.size(12.dp).clip(CircleShape)
-                    .background(if (i < lit) colors.primary else colors.surfaceContainerHighest))
+                val dot by animateColorAsState(
+                    if (i < lit) colors.primary else colors.surfaceContainerHighest, tween(500), label = "dot")
+                Box(Modifier.size(12.dp).clip(CircleShape).background(dot))
             }
         }
         Text("Focus sessions completed: " + Pomodoro.done, color = colors.onSurfaceVariant)
@@ -501,7 +575,8 @@ private fun TimerPanel(context: Context) {
         { CountdownTimer.set(context) },
     )
     // Changing the length restarts a running timer, so these are off while it counts.
-    if (!running) {
+    AnimatedVisibility(!running, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val step = TimerPrefs.stepMin
         PanelCard("Adjust") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -523,6 +598,7 @@ private fun TimerPanel(context: Context) {
         PanelCard("Custom") {
             LumenChip("Set time", false, { editing = true }, icon = Ph.PencilSimple)
         }
+    }
     }
     if (editing) TimeEntry(context) { editing = false }
 }
@@ -563,22 +639,42 @@ private fun TimeField(label: String, value: String, modifier: Modifier, onChange
     )
 }
 
+private val FlipGap = 16.dp
+
+/** Hours and minutes on two cards, with the date, AM/PM and seconds in their corners. */
 @Composable
-private fun FlipClock(context: Context, now: Long) {
+private fun FlipCards(context: Context, now: Long, card: Dp, modifier: Modifier = Modifier) {
     val date = Date(now)
     val is24 = TimerPrefs.is24(context)
-    val parts = listOfNotNull(if (is24) "HH" else "hh", "mm", "ss".takeIf { TimerPrefs.seconds }).map { DateFormat.format(it, date).toString() }
+    fun part(pattern: String) = DateFormat.format(pattern, date).toString()
+    val size = with(LocalDensity.current) { (card * 0.065f).toSp() }
+    val style = MaterialTheme.typography.titleMedium.copy(fontSize = size, lineHeight = size)
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    val inset = card * 0.06f
 
-    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val card = minOf((maxWidth - 24.dp) / parts.size, 210.dp)
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                parts.forEach { FlipCard(it, card) }
-            }
-            val pattern = if (is24) "EEEE, d MMMM" else "a  ·  EEEE, d MMMM"
-            if (TimerPrefs.showDate) Text(DateFormat.format(pattern, date).toString(), color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.titleLarge)
+    @Composable
+    fun BoxScope.Label(text: String, at: Alignment) =
+        Text(text, Modifier.align(at).padding(inset), color = color, style = style, maxLines = 1)
+
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(FlipGap)) {
+        Box {
+            FlipCard(part(if (is24) "HH" else "hh"), card)
+            if (TimerPrefs.showDate) Label(part("dd/MM/yy"), Alignment.TopCenter)
+            if (!is24) Label(part("a").uppercase(), Alignment.BottomStart)
         }
+        Box {
+            FlipCard(part("mm"), card)
+            if (TimerPrefs.showDate) Label(part("EEEE"), Alignment.TopCenter)
+            if (TimerPrefs.seconds) Label(part("ss"), Alignment.BottomEnd)
+        }
+    }
+}
+
+/** The flip clock as large as its space allows. */
+@Composable
+private fun FlipClock(context: Context, now: Long, modifier: Modifier) {
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        FlipCards(context, now, minOf((maxWidth - FlipGap) / 2, maxHeight, 420.dp), modifier)
     }
 }
 
@@ -590,9 +686,19 @@ private fun clockNow(context: Context, now: Long): String {
 
 /** The Clock tab's face, in the chosen style. */
 @Composable
-private fun ClockFace(context: Context, now: Long, scene: Scene, size: Dp) {
+private fun ClockFace(
+    context: Context,
+    now: Long,
+    scene: Scene,
+    size: Dp,
+    resting: Boolean,
+    bounds: MutableState<Rect?>,
+) {
     if (TimerPrefs.clockStyle == "Flip") {
-        FlipClock(context, now)
+        // With Off, these cards are what grows to full screen, so hide them while the copy moves.
+        FlipClock(context, now, Modifier
+            .onGloballyPositioned { bounds.value = Rect(it.positionInRoot(), it.size.toSize()) }
+            .graphicsLayer { alpha = if (resting || scene != Scene.OFF) 1f else 0f })
         return
     }
     val text = clockNow(context, now)

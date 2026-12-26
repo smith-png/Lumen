@@ -1,5 +1,7 @@
 package com.example.timer
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -35,8 +37,20 @@ internal fun SceneTheme(scene: Scene, content: @Composable () -> Unit) {
             onSurface = Color.White, outlineVariant = Color(0x55FFFFFF),
         )
     }
-    MaterialTheme(colorScheme = colors, typography = MaterialTheme.typography) {
-        CompositionLocalProvider(LocalContentColor provides colors.onSurface, content = content)
+    // Colours glide when the scene or theme changes.
+    @Composable
+    fun ease(target: Color) = animateColorAsState(target, tween(500), label = "color").value
+    val eased = colors.copy(
+        background = ease(colors.background), primary = ease(colors.primary), onPrimary = ease(colors.onPrimary),
+        tertiary = ease(colors.tertiary), onSurface = ease(colors.onSurface),
+        onSurfaceVariant = ease(colors.onSurfaceVariant), outlineVariant = ease(colors.outlineVariant),
+        surfaceContainerLow = ease(colors.surfaceContainerLow), surfaceContainer = ease(colors.surfaceContainer),
+        surfaceContainerHigh = ease(colors.surfaceContainerHigh),
+        surfaceContainerHighest = ease(colors.surfaceContainerHighest),
+        secondaryContainer = ease(colors.secondaryContainer),
+    )
+    MaterialTheme(colorScheme = eased, typography = MaterialTheme.typography) {
+        CompositionLocalProvider(LocalContentColor provides eased.onSurface, content = content)
     }
 }
 
