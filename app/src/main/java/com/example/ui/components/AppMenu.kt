@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.games.GamesActivity
 import com.example.share.ShareActivity
 import com.example.share.ShareName
 import com.example.timer.Pomodoro
@@ -69,6 +70,9 @@ fun AppMenu(onOpenSettings: (SettingsPage) -> Unit, content: @Composable () -> U
                     LaunchedEffect(Unit) { Pomodoro.load(context) }
                     MenuRow(Ph.Timer, "Timer", if (Pomodoro.endAt > 0L) "Running" else null) {
                         close { context.startActivity(Intent(context, PomodoroActivity::class.java)) }
+                    }
+                    MenuRow(Ph.SquaresFour, "Games") {
+                        close { context.startActivity(Intent(context, GamesActivity::class.java)) }
                     }
                     if (ShareActivity.supported) {
                         MenuRow(Ph.ShareNetwork, "Nearby Share") { close { ShareActivity.open(context) } }
