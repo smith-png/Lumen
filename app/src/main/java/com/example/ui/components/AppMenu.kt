@@ -3,6 +3,9 @@ package com.example.ui.components
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -20,6 +23,7 @@ import com.example.timer.PomodoroActivity
 import com.example.ui.icons.Ph
 import com.example.ui.screens.SettingsPage
 import com.example.ui.screens.openPhoneInfo
+import com.example.ui.theme.AccentStore
 import kotlinx.coroutines.launch
 
 /** Opens the side menu; null where there is no menu. */
@@ -49,7 +53,13 @@ fun AppMenu(onOpenSettings: (SettingsPage) -> Unit, content: @Composable () -> U
         gesturesEnabled = true,
         drawerContent = {
             ModalDrawerSheet(Modifier.width(300.dp)) {
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp)) {
+                // The wordmark and theme switch stay put; only the rows scroll.
+                LumenLogoLockup(
+                    Modifier.padding(start = 28.dp, top = 20.dp, bottom = 8.dp),
+                    emblemHeight = 28.dp,
+                    contentDescription = "Lumen",
+                )
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(12.dp)) {
                     val name = ShareName.saved(context).trim()
                     MenuRow(Ph.UserCircle, name.ifEmpty { "Set your name" }) {
                         close { onOpenSettings(SettingsPage.PROFILE) }
@@ -60,13 +70,14 @@ fun AppMenu(onOpenSettings: (SettingsPage) -> Unit, content: @Composable () -> U
                         close { context.startActivity(Intent(context, PomodoroActivity::class.java)) }
                     }
                     if (ShareActivity.supported) {
-                        MenuRow(Ph.ArrowsDownUp, "Nearby Share") { close { ShareActivity.open(context) } }
+                        MenuRow(Ph.ShareNetwork, "Nearby Share") { close { ShareActivity.open(context) } }
                     }
-                    MenuRow(Ph.CellSignal, "Phone info") {
+                    MenuRow(Ph.DeviceMobile, "Phone info") {
                         close { if (!openPhoneInfo(context)) onOpenSettings(SettingsPage.NETWORK) }
                     }
                     MenuRow(Ph.Info, "About") { close { onOpenSettings(SettingsPage.ABOUT) } }
                 }
+                ThemeSwitch()
             }
         },
     ) {
@@ -79,9 +90,32 @@ fun AppMenu(onOpenSettings: (SettingsPage) -> Unit, content: @Composable () -> U
 private fun MenuRow(icon: ImageVector, label: String, status: String? = null, onClick: () -> Unit) {
     NavigationDrawerItem(
         label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        icon = { Icon(icon, null) },
+        icon = {
+            val accent = MaterialTheme.colorScheme.primary
+            Box(Modifier.size(40.dp).background(accent.copy(alpha = 0.16f), CircleShape), Alignment.Center) {
+                Icon(icon, null, Modifier.size(22.dp), tint = accent)
+            }
+        },
         badge = status?.let { { Text(it, color = MaterialTheme.colorScheme.primary) } },
         selected = false,
         onClick = onClick,
     )
+}
+
+@Composable
+private fun ThemeSwitch() {
+    val context = LocalContext.current
+    val haptics = rememberLumenHaptics()
+    HorizontalDivider(Modifier.padding(horizontal = 12.dp))
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Text("Theme", Modifier.padding(start = 4.dp, bottom = 4.dp), style = MaterialTheme.typography.titleSmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("System", "Light", "Dark").forEach { mode ->
+                LumenChip(mode, AccentStore.themeMode == mode, {
+                    haptics.tick()
+                    AccentStore.setTheme(context, mode)
+                }, Modifier.weight(1f))
+            }
+        }
+    }
 }
