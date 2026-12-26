@@ -266,12 +266,17 @@ private fun FolderPill(folder: SettingsPage, modifier: Modifier, onClick: () -> 
         SettingsPage.PROFILE -> Ph.UserCircle
         SettingsPage.APPEARANCE -> Ph.Palette
         SettingsPage.PERMISSIONS -> Ph.ShieldCheck
-        SettingsPage.PLAYBACK, SettingsPage.GESTURES -> Ph.PlayFill
-        SettingsPage.POMODORO, SettingsPage.TIMER, SettingsPage.CLOCK, SettingsPage.ALARM -> Ph.Gauge
+        SettingsPage.PLAYBACK -> Ph.PlayFill
+        SettingsPage.GESTURES -> Ph.HandTap
+        SettingsPage.POMODORO -> Ph.Timer
+        SettingsPage.TIMER -> Ph.Hourglass
+        SettingsPage.CLOCK -> Ph.Clock
+        SettingsPage.ALARM -> Ph.BellRinging
         SettingsPage.SUBTITLES -> Ph.ClosedCaptioning
         SettingsPage.AUDIO -> Ph.Headphones
         SettingsPage.LIBRARY -> Ph.FolderOpen
         SettingsPage.NETWORK -> Ph.CellSignal
+        SettingsPage.ABOUT -> Ph.Info
         else -> Ph.ShieldCheck
     }
     Row(
