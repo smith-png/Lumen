@@ -9,7 +9,7 @@ import android.os.*
 import androidx.compose.runtime.*
 
 /** What is ringing right now; the full-screen page follows this. */
-internal data class Ring(val kind: Int, val detail: String)
+internal data class Ring(val kind: Int, val detail: String, val alarm: Int = 0)
 
 internal object AlarmState {
     var current by mutableStateOf<Ring?>(null)
@@ -41,8 +41,13 @@ class AlarmService : Service() {
         when (intent.action) {
             "stop" -> stopSelf()
             "snooze" -> {
-                CountdownTimer.load(this)
-                CountdownTimer.snooze(this)
+                val alarm = intent.getIntExtra("alarm", 0)
+                if (alarm > 0) {
+                    Alarms.snooze(this, alarm)
+                } else {
+                    CountdownTimer.load(this)
+                    CountdownTimer.snooze(this)
+                }
                 stopSelf()
             }
             "next" -> {
@@ -54,7 +59,8 @@ class AlarmService : Service() {
         // Buttons carry an action; a new ring has none.
         if (intent.action != null) return START_NOT_STICKY
 
-        val ring = Ring(intent.getIntExtra("kind", KIND_TIMER), intent.getStringExtra("detail") ?: "")
+        val ring = Ring(intent.getIntExtra("kind", KIND_TIMER), intent.getStringExtra("detail") ?: "",
+            intent.getIntExtra("alarm", 0))
         quiet()
         AlarmState.current = ring
         val notification = notification(ring)
@@ -69,14 +75,18 @@ class AlarmService : Service() {
         handler.postDelayed({
             missed = true
             stopSelf()
-        }, TimerPrefs.ringSeconds * 1000L)
+        }, ringMillis(ring))
         return START_NOT_STICKY
     }
 
+    /** Clock alarms have to wake someone, so they ring for at least five minutes. */
+    private fun ringMillis(ring: Ring) =
+        (if (ring.kind == KIND_ALARM) maxOf(TimerPrefs.ringSeconds, 300) else TimerPrefs.ringSeconds) * 1000L
+
     private fun screen() = Intent(this, AlarmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
-    private fun action(name: String, code: Int) = PendingIntent.getService(
-        this, code, Intent(this, AlarmService::class.java).setAction(name),
+    private fun action(name: String, code: Int, alarm: Int) = PendingIntent.getService(
+        this, code, Intent(this, AlarmService::class.java).setAction(name).putExtra("alarm", alarm),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
@@ -89,12 +99,19 @@ class AlarmService : Service() {
         )
         val open = PendingIntent.getActivity(
             this, 31, Intent(this, PomodoroActivity::class.java)
-                .putExtra("mode", if (ring.kind == KIND_POMODORO) 0 else 1),
+                .putExtra(
+                    "mode",
+                    when (ring.kind) {
+                        KIND_POMODORO -> 0
+                        KIND_ALARM -> 2
+                        else -> 1
+                    },
+                ),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("Time's Up!")
+            .setContentTitle(if (ring.kind == KIND_ALARM) "Alarm" else "Time's Up!")
             .setContentText(ring.detail)
             .setContentIntent(open)
             .setCategory(Notification.CATEGORY_ALARM)
@@ -103,9 +120,9 @@ class AlarmService : Service() {
 
     private fun notification(ring: Ring): Notification {
         fun button(label: String, name: String, code: Int) =
-            Notification.Action.Builder(null, label, action(name, code)).build()
+            Notification.Action.Builder(null, label, action(name, code, ring.alarm)).build()
         val builder = builder(ring).setOngoing(true).addAction(button("Stop", "stop", 32))
-        if (ring.kind == KIND_TIMER) builder.addAction(button("Snooze", "snooze", 33))
+        if (ring.kind == KIND_TIMER || ring.kind == KIND_ALARM) builder.addAction(button("Snooze", "snooze", 33))
         if (ring.kind == KIND_POMODORO && !TimerPrefs.autoStart) builder.addAction(button("Start next", "next", 34))
         if (TimerPrefs.fullScreen) {
             builder.setFullScreenIntent(
@@ -131,7 +148,9 @@ class AlarmService : Service() {
         val fallback = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
         val chosen = TimerPrefs.sound.takeIf { it.isNotEmpty() }?.let(Uri::parse)
-        player = listOfNotNull(chosen, fallback).firstNotNullOfOrNull { uri ->
+        Alarms.load(this)
+        val own = Alarms.list.firstOrNull { it.id == ring.alarm }?.sound?.takeIf { it.isNotEmpty() }?.let(Uri::parse)
+        player = listOfNotNull(own, chosen, fallback).firstNotNullOfOrNull { uri ->
             val next = MediaPlayer()
             runCatching {
                 next.setAudioAttributes(attributes)
@@ -176,7 +195,11 @@ class AlarmService : Service() {
         stopForeground(STOP_FOREGROUND_REMOVE)
         if (missed && ring != null) {
             getSystemService(NotificationManager::class.java)
-                .notify(NOTICE + 1, builder(ring).setAutoCancel(true).build())
+                .notify(
+                    NOTICE + 1,
+                    builder(ring).setAutoCancel(true)
+                        .apply { if (ring.kind == KIND_ALARM) setContentTitle("Missed alarm") }.build(),
+                )
         }
         super.onDestroy()
     }

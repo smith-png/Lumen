@@ -7,6 +7,7 @@ import android.os.Build
 internal const val KIND_POMODORO = 0
 internal const val KIND_TIMER = 1
 internal const val KIND_TEST = 2
+internal const val KIND_ALARM = 3
 
 private const val ACTION_RING = "ring"
 private const val RING_ID = 21
@@ -33,14 +34,14 @@ internal object TimerAlarms {
         c.getSystemService(AlarmManager::class.java).cancel(pending(c, id))
     }
 
-    fun ring(c: Context, kind: Int, detail: String) {
-        val service = Intent(c, AlarmService::class.java).putExtra("kind", kind).putExtra("detail", detail)
+    fun ring(c: Context, kind: Int, detail: String, alarm: Int = 0) {
+        val service = Intent(c, AlarmService::class.java).putExtra("kind", kind).putExtra("detail", detail).putExtra("alarm", alarm)
         try {
             c.startForegroundService(service)
         } catch (_: Exception) {
             // Android refuses this from the background or at boot, but allows it from an exact alarm.
             val retry = Intent(c, PomodoroReceiver::class.java).setAction(ACTION_RING)
-                .putExtra("kind", kind).putExtra("detail", detail)
+                .putExtra("kind", kind).putExtra("detail", detail).putExtra("alarm", alarm)
             exact(c, System.currentTimeMillis() + 1_000L, pending(c, RING_ID, retry))
         }
     }
@@ -54,8 +55,19 @@ internal object TimerAlarms {
 class PomodoroReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == ACTION_RING) {
-            TimerAlarms.ring(context, intent.getIntExtra("kind", KIND_TIMER), intent.getStringExtra("detail") ?: "")
+            TimerAlarms.ring(context, intent.getIntExtra("kind", KIND_TIMER), intent.getStringExtra("detail") ?: "",
+                intent.getIntExtra("alarm", 0))
             return
+        }
+        if (intent.action == ACTION_ALARM) {
+            Alarms.fire(context, intent.getIntExtra("alarm", 0), intent.getBooleanExtra("snoozed", false))
+            return
+        }
+        val clockChanged = intent.action == Intent.ACTION_TIMEZONE_CHANGED || intent.action == Intent.ACTION_TIME_CHANGED
+        if (clockChanged || intent.action == Intent.ACTION_BOOT_COMPLETED ||
+            intent.action == Intent.ACTION_MY_PACKAGE_REPLACED
+        ) {
+            Alarms.restore(context, clockChanged)
         }
         Pomodoro.load(context)
         CountdownTimer.load(context)

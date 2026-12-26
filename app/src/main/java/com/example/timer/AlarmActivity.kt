@@ -79,7 +79,7 @@ private fun TimesUp(ring: Ring, send: (String) -> Unit) {
                 ) {
                     val wide = Modifier.weight(1f).height(56.dp)
                     LumenChip("Stop", true, { send("stop") }, wide)
-                    if (ring.kind == KIND_TIMER) {
+                    if (ring.kind == KIND_TIMER || ring.kind == KIND_ALARM) {
                         LumenChip("Snooze ${TimerPrefs.snoozeMin} min", false, { send("snooze") }, wide)
                     }
                     if (ring.kind == KIND_POMODORO && !TimerPrefs.autoStart) {
