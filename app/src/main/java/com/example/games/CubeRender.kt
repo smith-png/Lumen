@@ -9,8 +9,17 @@ import kotlin.math.sin
 // Draws the cube with its own small projection: no OpenGL, so it is exact and smooth at any size.
 // During a turn the cube is at most three flat slabs, each a convex box, drawn far to near.
 
-/** A filled shape in screen pixels. [color] -1 is the black body, else a face colour. */
-internal class CubeShape(val points: FloatArray, val color: Int, val light: Float, val glow: Float = 0f)
+/**
+ * A filled shape in screen pixels. [color] -1 is the black body, else a face colour.
+ * [marked] outlines a sticker for the current lesson.
+ */
+internal class CubeShape(
+    val points: FloatArray,
+    val color: Int,
+    val light: Float,
+    val glow: Float = 0f,
+    val marked: Boolean = false,
+)
 
 internal fun rotate(v: FloatArray, axis: Int, angle: Float): FloatArray {
     val c = cos(angle)
@@ -50,76 +59,63 @@ internal class Camera(val n: Int, val width: Float, val height: Float, val rotat
     val eye get() = timesTransposed(rotation, floatArrayOf(0f, 0f, distance))
 }
 
-private const val STICKER = 0.43f
-private const val CORNER = 0.13f
+private const val STICKER = 0.37f
+private const val CORNER = 0.11f
 
-private val rounded: List<Pair<Float, Float>> = buildList {
-    val inner = STICKER - CORNER
+/** Half the width of a cubie; the rest is the gap that makes the pieces float apart. */
+private const val BODY = 0.47f
+private const val BEVEL = 0.09f
+
+private fun roundedSquare(half: Float, radius: Float): List<Pair<Float, Float>> = buildList {
+    val inner = half - radius
     listOf(Triple(inner, inner, 0), Triple(-inner, inner, 90), Triple(-inner, -inner, 180), Triple(inner, -inner, 270))
         .forEach { (x, y, start) ->
             for (step in 0..4) {
                 val a = Math.toRadians(start + step * 22.5).toFloat()
-                add(x + CORNER * cos(a) to y + CORNER * sin(a))
+                add(x + radius * cos(a) to y + radius * sin(a))
             }
         }
+}
+
+private val stickerOutline = roundedSquare(STICKER, CORNER)
+private val faceOutline = roundedSquare(BODY - BEVEL * 0.6f, BEVEL)
+
+/** The outline wrapped tightly round [points] (x, y pairs). */
+private fun hull(points: List<FloatArray>): FloatArray {
+    val sorted = points.sortedWith(compareBy<FloatArray> { it[0] }.thenBy { it[1] })
+    fun half(list: List<FloatArray>): List<FloatArray> {
+        val out = ArrayList<FloatArray>()
+        for (p in list) {
+            while (out.size >= 2) {
+                val a = out[out.size - 2]
+                val b = out[out.size - 1]
+                if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 0f) break
+                out.removeAt(out.lastIndex)
+            }
+            out.add(p)
+        }
+        out.removeAt(out.lastIndex)
+        return out
+    }
+    return flat(half(sorted) + half(sorted.asReversed()))
+}
+
+private fun flat(points: List<FloatArray>): FloatArray {
+    val out = FloatArray(points.size * 2)
+    points.forEachIndexed { i, p ->
+        out[i * 2] = p[0]
+        out[i * 2 + 1] = p[1]
+    }
+    return out
 }
 
 /** Light from the upper left, in front. */
 private fun lightFor(camera: Camera, normal: FloatArray): Float {
     val v = times(camera.rotation, normal)
-    return (0.82f + 0.24f * max(0f, -0.36f * v[0] + 0.6f * v[1] + 0.72f * v[2])).coerceAtMost(1.04f)
+    return (0.68f + 0.4f * max(0f, -0.36f * v[0] + 0.6f * v[1] + 0.72f * v[2])).coerceAtMost(1.06f)
 }
 
-/** One box from [low] to [high] with the stickers that lie on it, moved by [place]. */
-private fun box(
-    camera: Camera,
-    low: FloatArray,
-    high: FloatArray,
-    stickers: List<Sticker>,
-    place: (FloatArray) -> FloatArray,
-    turnNormal: (FloatArray) -> FloatArray,
-    glow: (Sticker) -> Float,
-    out: MutableList<CubeShape>,
-) {
-    val eye = camera.eye
-    for (axis in 0..2) for (side in intArrayOf(-1, 1)) {
-        val u = (axis + 1) % 3
-        val v = (axis + 2) % 3
-        val normal = FloatArray(3).also { it[axis] = side.toFloat() }
-        val corners = listOf(0 to 0, 1 to 0, 1 to 1, 0 to 1).map { (a, b) ->
-            val p = FloatArray(3)
-            p[axis] = if (side > 0) high[axis] else low[axis]
-            p[u] = if (a == 0) low[u] else high[u]
-            p[v] = if (b == 0) low[v] else high[v]
-            place(p)
-        }
-        val facing = turnNormal(normal)
-        val toEye = FloatArray(3) { eye[it] - corners[0][it] }
-        if (facing[0] * toEye[0] + facing[1] * toEye[1] + facing[2] * toEye[2] <= 0f) continue
-
-        val light = lightFor(camera, facing)
-        out += CubeShape(corners.flatMap { camera.project(it).toList() }.toFloatArray(), -1, light)
-        stickers.forEach { s ->
-            if (s.n[axis] != side) return@forEach
-            val centre = FloatArray(3) { s.p[it] / 2f + s.n[it] * 0.501f }
-            // A sticker inside the cube's surface belongs to another box.
-            if (centre[axis] < low[axis] - 0.02f || centre[axis] > high[axis] + 0.02f) return@forEach
-            if (centre[u] < low[u] || centre[u] > high[u] || centre[v] < low[v] || centre[v] > high[v]) return@forEach
-            val points = rounded.flatMap { (x, y) ->
-                val p = centre.copyOf()
-                p[u] += x
-                p[v] += y
-                camera.project(place(p)).toList()
-            }.toFloatArray()
-            out += CubeShape(points, s.color, light, glow(s))
-        }
-    }
-}
-
-/** Half the width of a cubie's body; the rest is the seam between pieces. */
-private const val BODY = 0.488f
-
-/** One piece: its own body and stickers, moved by [place]. */
+/** One rounded piece: its body, then its flat stickers, moved by [place]. */
 private fun cubie(
     camera: Camera,
     home: FloatArray,
@@ -127,11 +123,44 @@ private fun cubie(
     place: (FloatArray) -> FloatArray,
     turnNormal: (FloatArray) -> FloatArray,
     glow: (Sticker) -> Float,
+    marked: Set<Sticker>,
     out: MutableList<CubeShape>,
-) = box(
-    camera, FloatArray(3) { home[it] - BODY }, FloatArray(3) { home[it] + BODY },
-    stickers, place, turnNormal, glow, out,
-)
+) {
+    val eye = camera.eye
+    class Face(val axis: Int, val side: Int, val outline: List<FloatArray>, val light: Float, val seen: Boolean)
+
+    fun ring(axis: Int, side: Int, lift: Float, shape: List<Pair<Float, Float>>) = shape.map { (x, y) ->
+        val p = home.copyOf()
+        p[axis] += side * lift
+        p[(axis + 1) % 3] += x
+        p[(axis + 2) % 3] += y
+        camera.project(place(p))
+    }
+
+    val faces = (0..2).flatMap { axis ->
+        intArrayOf(-1, 1).map { side ->
+            val normal = FloatArray(3).also { it[axis] = side.toFloat() }
+            val centre = home.copyOf().also { it[axis] += side * BODY }
+            val facing = turnNormal(normal)
+            val at = place(centre)
+            val seen = (0..2).sumOf { (facing[it] * (eye[it] - at[it])).toDouble() } > 0.0
+            Face(axis, side, ring(axis, side, BODY, faceOutline), lightFor(camera, facing), seen)
+        }
+    }
+    // The silhouette of all six faces gives the piece its rounded edges.
+    out += CubeShape(hull(faces.flatMap { it.outline }), -1, 0.8f)
+    faces.filter { it.seen }.forEach { face ->
+        out += CubeShape(flat(face.outline), -1, face.light)
+        stickers.forEach { s ->
+            if (s.n[face.axis] != face.side) return@forEach
+            val mark = s in marked
+            // While a lesson marks some stickers, the others step back.
+            val light = if (marked.isNotEmpty() && !mark) face.light * 0.42f else face.light
+            val points = flat(ring(face.axis, face.side, BODY, stickerOutline))
+            out += CubeShape(points, s.color, light, glow(s), marked = mark)
+        }
+    }
+}
 
 private fun distance(a: FloatArray, b: FloatArray) =
     (0..2).sumOf { ((a[it] - b[it]) * (a[it] - b[it])).toDouble() }
@@ -156,6 +185,7 @@ internal fun cubeShapes(
     turn: Turn? = null,
     angle: Float = 0f,
     glow: (Sticker) -> Float = { 0f },
+    marked: Set<Sticker> = emptySet(),
 ): List<CubeShape> {
     val n = cube.n
     val half = n / 2f
@@ -172,7 +202,7 @@ internal fun cubeShapes(
             val place: (FloatArray) -> FloatArray = if (turning) { p -> rotate(p, axis, angle) } else { p -> p }
             pieces.filter { (home, _) -> (home[axis] + half).toInt() in range }
                 .sortedByDescending { (home, _) -> distance(place(home), eye) }
-                .forEach { (home, stickers) -> cubie(camera, home, stickers, place, place, glow, out) }
+                .forEach { (home, stickers) -> cubie(camera, home, stickers, place, place, glow, marked, out) }
         }
     return out
 }
@@ -184,7 +214,7 @@ internal fun burstShapes(camera: Camera, cube: CubeState, spread: (Int) -> Float
         val centre = FloatArray(3) { home[it] * (1f + k * 0.9f) }
         val place: (FloatArray) -> FloatArray = { p -> FloatArray(3) { p[it] - home[it] + centre[it] } }
         val shapes = mutableListOf<CubeShape>()
-        cubie(camera, home, stickers, place, { it }, { 0f }, shapes)
+        cubie(camera, home, stickers, place, { it }, { 0f }, emptySet(), shapes)
         times(camera.rotation, centre)[2] to shapes
     }.sortedBy { it.first }.flatMap { it.second }
 

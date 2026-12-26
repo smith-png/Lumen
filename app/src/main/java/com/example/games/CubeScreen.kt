@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -295,26 +296,36 @@ private fun DrawScope.drawCube(cube: CubeController) {
     // The squares on the pieces this lesson is about.
     val marked = if (pieces.isEmpty()) emptySet() else cube.cube.stickers.groupBy { it.p.joinToString() }.values
         .filter { piece -> piece.map { it.color }.toSet() in pieces }.flatten().toSet()
+    val beat = 0.5f + 0.5f * sin(pulse * 6.283f)
     val shapes = if (cube.burst >= 0f) {
         burstShapes(camera, cube.cube, cube::spread)
     } else {
-        cubeShapes(camera, cube.cube, cube.turning, cube.angle) { sticker ->
-            if (sticker in marked) {
-                0.22f + 0.18f * sin(pulse * 6.283f)
-            } else cube.glow(sticker)
-        }
+        cubeShapes(camera, cube.cube, cube.turning, cube.angle, cube::glow, marked)
+    }
+    // A soft shadow below, so the cube seems to float.
+    val floor = Offset(size.width / 2, size.height / 2 + unit * 2.9f)
+    val spread = unit * 2.6f
+    scale(1f, 0.18f, floor) {
+        drawCircle(
+            Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.3f), Color.Transparent), floor, spread),
+            spread, floor,
+        )
     }
     shapes.forEach { shape ->
         val base = if (shape.color < 0) body else faceColors[shape.color]
-        val lit = Color(
+        var lit = Color(
             (base.red * shape.light).coerceAtMost(1f),
             (base.green * shape.light).coerceAtMost(1f),
             (base.blue * shape.light).coerceAtMost(1f),
         )
+        if (shape.glow > 0f) lit = lerp(lit, Color.White, shape.glow)
         val outline = path(shape.points)
-        drawPath(outline, if (shape.glow > 0f) lerp(lit, Color.White, shape.glow) else lit)
-        // A rounded edge takes the sharpness off the black body.
-        if (shape.color < 0) drawPath(outline, lit, style = Stroke(unit * 0.07f, join = StrokeJoin.Round))
+        drawPath(outline, lit)
+        if (shape.marked) {
+            // Dark under white reads on every sticker colour.
+            drawPath(outline, Color.Black, style = Stroke(unit * 0.14f, join = StrokeJoin.Round))
+            drawPath(outline, Color.White, style = Stroke(unit * (0.05f + 0.04f * beat), join = StrokeJoin.Round))
+        }
     }
     if (hint != null && cube.turning == null) {
         val points = hintArrow(camera, hint, pulse)
