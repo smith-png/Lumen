@@ -5,16 +5,19 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -114,6 +117,29 @@ internal fun ProfileSection() {
                             .clip(CircleShape).background(accent.color),
                     )
                 }
+            }
+        }
+
+        Surface(shape = RoundedCornerShape(24.dp), color = scheme.surfaceContainerLow) {
+            Row(
+                Modifier.fillMaxWidth()
+                    .toggleable(value = AccentStore.amoled, role = Role.Switch) {
+                        haptics.tick()
+                        AccentStore.setAmoled(context, it)
+                    }
+                    .testTag("settings_amoled_row")
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("AMOLED black", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Pure black dark theme",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = AccentStore.amoled, onCheckedChange = null)
             }
         }
 

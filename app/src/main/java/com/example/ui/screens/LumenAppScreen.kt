@@ -607,7 +607,6 @@ fun LumenAppScreen(
 private fun settingsDepth(page: SettingsPage?): Int = when (page) {
     null -> 0
     SettingsPage.ROOT -> 1
-    SettingsPage.ACCENT -> 3
     else -> 2
 }
 

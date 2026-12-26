@@ -14,7 +14,7 @@ import kotlin.math.*
 internal enum class Scene(
     val label: String, val top: Color, val low: Color, val orb: Color, val near: Color, val far: Color,
 ) {
-    OFF("Off", Color.Black, Color.Black, Color.Black, Color.Black, Color.Black),
+    OFF("None", Color.Black, Color.Black, Color.Black, Color.Black, Color.Black),
     DAWN("Dawn hills", Color(0xFF4F8FA8), Color(0xFFF6DFA6), Color(0xFFFFF3C4), Color(0xFF1F4A38), Color(0xFF4F8A84)),
     DUSK("Desert dusk", Color(0xFF241C62), Color(0xFFF59A66), Color(0xFFFFD27A), Color(0xFF26165A), Color(0xFF9A5C9E)),
 }

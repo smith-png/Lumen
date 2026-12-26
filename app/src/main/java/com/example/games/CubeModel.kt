@@ -1,6 +1,5 @@
 package com.example.games
 
-import kotlin.random.Random
 
 /** A quarter turn of one layer: [axis] 0..2 is x, y, z and [dir] +1 is right-handed about it. */
 internal data class Turn(val axis: Int, val layer: Int, val dir: Int) {
@@ -52,29 +51,6 @@ internal class CubeState(val n: Int) {
     }
 }
 
-internal fun scrambleLength(n: Int) = when (n) {
-    3 -> 20
-    4 -> 40
-    else -> 60
-}
-
-/** Random turns that never repeat a layer while the axis stays the same. Middle layers are left alone. */
-internal fun scramble(n: Int, random: Random = Random.Default): List<Turn> {
-    val out = mutableListOf<Turn>()
-    var axis = -1
-    val used = mutableSetOf<Int>()
-    while (out.size < scrambleLength(n)) {
-        val turn = Turn(random.nextInt(3), random.nextInt(n), if (random.nextBoolean()) 1 else -1)
-        if (n % 2 == 1 && turn.layer == n / 2) continue
-        if (turn.axis != axis) {
-            axis = turn.axis
-            used.clear()
-        }
-        if (used.add(turn.layer)) out += turn
-    }
-    return out
-}
-
 /** Adds a turn, cancelling it against its opposite among the trailing turns on the same axis. */
 internal fun pushTurn(history: List<Turn>, turn: Turn): List<Turn> {
     var i = history.lastIndex
@@ -102,7 +78,3 @@ internal fun decodeTurns(text: String, n: Int): List<Turn> = text.split(" ").map
     if (v.size == 3 && v[0] in 0..2 && v[1] in 0 until n && (v[2] == 1 || v[2] == -1)) Turn(v[0], v[1], v[2])
     else null
 }
-
-/** Average of the last [count] times without the best and the worst. */
-internal fun averageOf(times: List<Long>, count: Int): Long? =
-    if (times.size < count) null else times.takeLast(count).sorted().drop(1).dropLast(1).average().toLong()

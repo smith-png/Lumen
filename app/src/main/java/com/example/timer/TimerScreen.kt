@@ -114,14 +114,19 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
     }
 
     val titles = listOf("Pomodoro", "Timer", "Clock")
+    val viewChips: @Composable () -> Unit = {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ThemeChip()
+            LumenChip("Immersive", false, { immersive = true })
+        }
+    }
     val sceneRow: @Composable () -> Unit = {
         Row(
             Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LumenChip("Immersive", false, { immersive = true })
-            Text("Scene", Modifier.padding(start = 16.dp), style = MaterialTheme.typography.labelLarge)
+            Text("Scene", style = MaterialTheme.typography.labelLarge)
             Scene.entries.forEach { s ->
                 LumenChip(s.label, scene == s, { TimerPrefs.updateScene(s.ordinal) })
             }
@@ -181,6 +186,7 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
     Box(Modifier.fillMaxSize().onGloballyPositioned { rootAt = it.positionInRoot() }) {
     if (!covered) BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding()) {
         val wide = maxWidth >= 720.dp
+        val roomyHeader = maxWidth >= 960.dp
         val tabs: @Composable () -> Unit = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 titles.forEachIndexed { i, label -> LumenChip(label, mode == i, { mode = i }) }
@@ -194,8 +200,10 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
                 }
                 if (wide) {
                     Spacer(Modifier.weight(1f))
-                    ThemeChip()
-                    Spacer(Modifier.width(24.dp))
+                    if (roomyHeader) {
+                        viewChips()
+                        Spacer(Modifier.width(24.dp))
+                    }
                     tabs()
                 } else {
                     Spacer(Modifier.weight(1f))
@@ -215,7 +223,13 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
         if (wide) {
             Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 header()
-                Box(slide(0f, -3f)) { sceneRow() }
+                Row(slide(0f, -3f), verticalAlignment = Alignment.CenterVertically) {
+                    if (!roomyHeader) {
+                        viewChips()
+                        Spacer(Modifier.width(16.dp))
+                    }
+                    sceneRow()
+                }
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                         val dial = minOf(maxWidth, maxHeight, 560.dp)
@@ -283,7 +297,7 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
             ) {
                 header()
                 tabs()
-                ThemeChip()
+                viewChips()
                 sceneRow()
                 AnimatedContent(mode, transitionSpec = { modeChange() }, label = "page") { m ->
                     val spare = remember { mutableStateOf<Rect?>(null) }

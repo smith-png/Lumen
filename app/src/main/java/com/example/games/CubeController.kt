@@ -10,6 +10,9 @@ import kotlin.random.Random
 
 internal enum class Phase { IDLE, SCRAMBLING, READY, SOLVING, SOLVED }
 
+private const val SIZE = 3
+private const val SCRAMBLE_MS = 2500L
+
 private const val QUARTER = (PI / 2).toFloat()
 
 /** Home view: top, front and right faces. */
@@ -31,6 +34,21 @@ private fun easeOutBack(t: Float): Float {
 
 private fun easeInOut(t: Float) = if (t < 0.5f) 4 * t * t * t else 1 - (-2 * t + 2).pow(3) / 2
 
+/** Part way between two view rotations, kept square. */
+private fun blend(from: FloatArray, to: FloatArray, t: Float): FloatArray {
+    val m = FloatArray(9) { from[it] + (to[it] - from[it]) * t }
+    fun row(i: Int) = floatArrayOf(m[3 * i], m[3 * i + 1], m[3 * i + 2])
+    fun dot(a: FloatArray, b: FloatArray) = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+    fun unit(a: FloatArray): FloatArray {
+        val length = sqrt(dot(a, a)).coerceAtLeast(1e-6f)
+        return FloatArray(3) { a[it] / length }
+    }
+    val x = unit(row(0))
+    val y = row(1).let { r -> val d = dot(r, x); unit(FloatArray(3) { r[it] - d * x[it] }) }
+    val z = floatArrayOf(x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0])
+    return x + y + z
+}
+
 private class Tween(
     val start: Long,
     val length: Long,
@@ -39,10 +57,9 @@ private class Tween(
 )
 
 /** Everything about the cube that is not drawing on screen: view, fingers, turns, timer and records. */
-internal class CubeController(size: Int = 3) {
-    var cube = CubeState(size)
+internal class CubeController {
+    var cube = CubeState(SIZE)
         private set
-    val size get() = cube.n
     var rotation = homeRotation()
         private set
     var phase = Phase.IDLE
@@ -59,8 +76,17 @@ internal class CubeController(size: Int = 3) {
         private set
     var guide = false
         private set
-    private val times = mutableMapOf<Int, List<Long>>()
-    private val bests = mutableMapOf<Int, Long>()
+    var best: Long? = null
+        private set
+    var kind = ScrambleKind.FULL
+        private set
+    var pattern = CubePattern.CHECKERBOARD
+        private set
+    /** False for an easy scramble, whose time is not a record. */
+    private var ranked = true
+    var zoom = 1f
+        private set
+    private var recentre: Pair<FloatArray, Long>? = null
 
     var width = 0f
     var height = 0f
@@ -80,8 +106,6 @@ internal class CubeController(size: Int = 3) {
     private var burstReset = false
 
     private var tween: Tween? = null
-    private var queue = ArrayDeque<Turn>()
-    private var queueDone: (() -> Unit)? = null
     private var lastFrame = 0L
     private var lastTouch = 0L
     private var velocityX = 0f
@@ -93,46 +117,81 @@ internal class CubeController(size: Int = 3) {
     var onChange: () -> Unit = {}
 
     val busy get() = phase == Phase.SCRAMBLING || burst >= 0f
-    val best get() = bests[size]
-    val ao5 get() = averageOf(times[size].orEmpty(), 5)
-    val ao12 get() = averageOf(times[size].orEmpty(), 12)
-    val solves get() = times[size].orEmpty().size
     val canUndo get() = !busy && phase != Phase.SOLVED && undoStack.isNotEmpty()
     val hint get() = if (guide && !busy && phase != Phase.SOLVED) history.lastOrNull()?.inverse else null
 
-    fun camera() = Camera(size, width, height, rotation)
+    fun camera() = Camera(SIZE, width, height, rotation, zoom)
 
     // ---- actions ---------------------------------------------------------
 
-    fun startScramble(now: Long, random: Random = Random.Default) {
+    fun startScramble(now: Long, day: Long, random: Random = Random.Default) {
         if (busy) return
         finishTween(now)
         if (!cube.isSolved()) {
-            reassemble(now) { startScramble(it, random) }
+            reassemble(now) { startScramble(it, day, random) }
             return
         }
         clearAttempt()
         phase = Phase.SCRAMBLING
-        queue = ArrayDeque(scramble(size, random))
-        queueDone = {
-            phase = Phase.READY
+        play(scrambleFor(kind, pattern, day, random), now)
+        onChange()
+    }
+
+    /** Plays a scramble as one even run of turns, timed as a whole so that none waits on a frame. */
+    private fun play(turns: List<Turn>, now: Long) {
+        var applied = 0
+        val length = (turns.size * 220L).coerceAtMost(SCRAMBLE_MS)
+        tween = Tween(now, length, { k ->
+            val at = k * turns.size
+            while (applied < turns.size && applied < at.toInt()) {
+                cube.apply(turns[applied])
+                history = pushTurn(history, turns[applied])
+                applied++
+            }
+            val next = turns.getOrNull(applied)
+            turning = next
+            angle = if (next == null) 0f else {
+                val part = at - applied
+                // Mostly steady, softened a little at each end.
+                next.dir * QUARTER * (part + part * part * (3 - 2 * part)) / 2
+            }
+        }) {
+            // A pattern is for looking at, so it does not start the clock.
+            phase = if (kind == ScrambleKind.PATTERN) Phase.IDLE else Phase.READY
+            ranked = kind != ScrambleKind.EASY
             assisted = guide
             onChange()
         }
+    }
+
+    fun choose(next: ScrambleKind) {
+        if (busy) return
+        kind = next
         onChange()
+    }
+
+    fun choose(next: CubePattern) {
+        if (busy) return
+        pattern = next
+        onChange()
+    }
+
+    fun zoomBy(factor: Float) {
+        zoom = (zoom * factor).coerceIn(0.7f, 1.3f)
+        onChange()
+    }
+
+    /** Turns the view back to where it started. */
+    fun recentre(now: Long) {
+        velocityX = 0f
+        velocityY = 0f
+        lastTouch = now
+        recentre = rotation.copyOf() to now
     }
 
     fun reset(now: Long) {
         if (busy) return
         finishTween(now)
-        reassemble(now) {}
-    }
-
-    fun setSize(n: Int, now: Long) {
-        if (busy || n == size) return
-        finishTween(now)
-        cube = CubeState(n)
-        clearAttempt()
         reassemble(now) {}
     }
 
@@ -158,6 +217,7 @@ internal class CubeController(size: Int = 3) {
         moves = 0
         finalMs = 0L
         assisted = false
+        ranked = true
         celebration = -1f
     }
 
@@ -171,7 +231,7 @@ internal class CubeController(size: Int = 3) {
             // Swapped at the widest point, where it cannot be seen.
             if (k >= 0.4f && !burstReset) {
                 burstReset = true
-                cube = CubeState(size)
+                cube = CubeState(SIZE)
             }
         }) {
             burst = -1f
@@ -215,10 +275,7 @@ internal class CubeController(size: Int = 3) {
             phase = Phase.SOLVED
             finalMs = now - startedAt
             undoStack = emptyList()
-            if (!assisted) {
-                times[size] = (times[size].orEmpty() + finalMs).takeLast(100)
-                bests[size] = minOf(bests[size] ?: finalMs, finalMs)
-            }
+            if (!assisted && ranked) best = minOf(best ?: finalMs, finalMs)
             celebration = 0f
             tween = Tween(now, 1600, { celebration = it }) { celebration = -1f }
             onSolved()
@@ -252,11 +309,11 @@ internal class CubeController(size: Int = 3) {
         val camera = camera()
         // The screen point on the plane through the cube's centre, then a ray from the eye to it.
         val origin = camera.project(floatArrayOf(0f, 0f, 0f))
-        val scale = minOf(width, height) / (size * 1.85f)
+        val scale = camera.scale
         val eye = camera.eye
         val target = timesTransposed(rotation, floatArrayOf((x - origin[0]) / scale, (origin[1] - y) / scale, 0f))
         val ray = FloatArray(3) { target[it] - eye[it] }
-        val half = size / 2f
+        val half = SIZE / 2f
         var near = 0f
         var far = Float.MAX_VALUE
         var axis = 0
@@ -280,6 +337,7 @@ internal class CubeController(size: Int = 3) {
 
     fun down(x: Float, y: Float, now: Long) {
         lastTouch = now
+        recentre = null
         velocityX = 0f
         velocityY = 0f
         downX = x
@@ -347,7 +405,7 @@ internal class CubeController(size: Int = 3) {
         // The turn axis is (face normal) x (swipe direction).
         val axis = 3 - start.axis - bestAxis
         val sense = if ((start.axis + 1) % 3 == bestAxis) start.sign else -start.sign
-        val layer = (start.point[axis] + size / 2f).toInt().coerceIn(0, size - 1)
+        val layer = (start.point[axis] + SIZE / 2f).toInt().coerceIn(0, SIZE - 1)
         val radial = start.point.copyOf().also { it[axis] = 0f }
         val radius = sqrt(radial.sumOf { (it * it).toDouble() }.toFloat()).coerceAtLeast(0.9f)
         return Drag(
@@ -415,20 +473,14 @@ internal class CubeController(size: Int = 3) {
             }
             changed = true
         }
-        if (tween == null && queue.isNotEmpty()) {
-            val turn = queue.removeFirst()
-            animate(turn, 0f, turn.dir * QUARTER, now, if (size == 3) 85 else 55) {
-                cube.apply(turn)
-                history = pushTurn(history, turn)
-            }
-            changed = true
-        } else if (tween == null && queueDone != null) {
-            queueDone?.invoke()
-            queueDone = null
+        recentre?.let { (from, start) ->
+            val k = ((now - start) / 350f).coerceIn(0f, 1f)
+            rotation = blend(from, homeRotation(), easeInOut(k))
+            if (k >= 1f) recentre = null
             changed = true
         }
 
-        if (hit == null && !orbiting) {
+        if (hit == null && !orbiting && recentre == null) {
             if (abs(velocityX) + abs(velocityY) > 0.05f) {
                 orbit(velocityX * dt, velocityY * dt)
                 val decay = 0.03f.pow(dt)
@@ -455,34 +507,33 @@ internal class CubeController(size: Int = 3) {
     // ---- saving ----------------------------------------------------------
 
     fun save(): Map<String, String> = buildMap {
-        put("size", "${cube.n}")
+        put("size", "$SIZE")
         put("history", encodeTurns(history))
         // A scramble cut short is saved as plain play.
         val saved = if (phase == Phase.SCRAMBLING) Phase.IDLE else phase
-        put("attempt", "${saved.name};$startedAt;$moves;$assisted;$guide;$finalMs")
-        for (n in 3..5) {
-            put("times$n", times[n].orEmpty().joinToString(","))
-            put("best$n", bests[n]?.toString().orEmpty())
-        }
+        put("attempt", "${saved.name};$startedAt;$moves;$assisted;$guide;$finalMs;$ranked")
+        put("kind", kind.name)
+        put("pattern", pattern.name)
+        put("best$SIZE", best?.toString().orEmpty())
     }
 
     fun restore(values: (String) -> String?) {
-        val n = values("size")?.toIntOrNull()?.takeIf { it in 3..5 } ?: 3
-        cube = CubeState(n)
-        history = decodeTurns(values("history").orEmpty(), n)
+        kind = ScrambleKind.entries.firstOrNull { it.name == values("kind") } ?: ScrambleKind.FULL
+        pattern = CubePattern.entries.firstOrNull { it.name == values("pattern") } ?: CubePattern.CHECKERBOARD
+        best = values("best$SIZE")?.toLongOrNull()
+        // A larger cube saved by an earlier version is left behind.
+        if ((values("size")?.toIntOrNull() ?: SIZE) != SIZE) return
+        history = decodeTurns(values("history").orEmpty(), SIZE)
         history.forEach(cube::apply)
         val parts = values("attempt").orEmpty().split(";")
-        if (parts.size == 6) {
+        if (parts.size >= 6) {
             phase = Phase.entries.firstOrNull { it.name == parts[0] } ?: Phase.IDLE
             startedAt = parts[1].toLongOrNull() ?: 0L
             moves = parts[2].toIntOrNull() ?: 0
             assisted = parts[3].toBoolean()
             guide = parts[4].toBoolean()
             finalMs = parts[5].toLongOrNull() ?: 0L
-        }
-        for (i in 3..5) {
-            times[i] = values("times$i").orEmpty().split(",").mapNotNull { it.toLongOrNull() }
-            values("best$i")?.toLongOrNull()?.let { bests[i] = it }
+            ranked = parts.getOrNull(6)?.toBoolean() ?: true
         }
     }
 }

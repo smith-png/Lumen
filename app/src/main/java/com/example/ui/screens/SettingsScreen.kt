@@ -71,13 +71,10 @@ import com.example.playback.SyncDelays
 import com.example.ui.components.LumenEmblem
 import com.example.ui.icons.Ph
 import com.example.ui.player.SubtitleStyleControls
-import com.example.ui.theme.AccentColor
-import com.example.ui.theme.AccentStore
 
 enum class SettingsPage(val title: String, val summary: String = "", val group: String = "") {
     ROOT("Settings"),
-    PROFILE("Profile", "Your name", "General"),
-    APPEARANCE("Appearance", "Theme and accent", "General"),
+    PROFILE("Profile", "Name, colour, AMOLED", "General"),
     PERMISSIONS("Permissions", "Check and fix access", "General"),
     PLAYBACK("Playback", "Resume, speed, decoder", "Media player"),
     GESTURES("Gestures", "Swipe, pinch, hold", "Media player"),
@@ -90,7 +87,6 @@ enum class SettingsPage(val title: String, val summary: String = "", val group: 
     LIBRARY("Library", "Folders, backup, rescan", "Library & system"),
     NETWORK("Network", "NR only or auto", "Library & system"),
     ABOUT("About", "Version and licences", "Library & system"),
-    ACCENT("Accent colour"),
 }
 
 @Composable
@@ -104,11 +100,7 @@ fun SettingsScreen(
     val wide = config.screenWidthDp >= 840 && config.screenHeightDp >= 480
     val back = {
         onNavigate(
-            when (page) {
-                SettingsPage.ROOT -> null
-                SettingsPage.ACCENT -> SettingsPage.APPEARANCE
-                else -> if (wide) null else SettingsPage.ROOT
-            },
+            if (page == SettingsPage.ROOT || wide) null else SettingsPage.ROOT,
         )
     }
     BackHandler(onBack = back)
@@ -117,7 +109,7 @@ fun SettingsScreen(
     val haze = rememberHazeState()
     val scroll = key(page) { rememberScrollState() }
     val listScroll = rememberScrollState() // the folder list keeps its place beside any page
-    val canGoBack = page == SettingsPage.ACCENT || (!wide && page != SettingsPage.ROOT)
+    val canGoBack = !wide && page != SettingsPage.ROOT
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         CompositionLocalProvider(LocalHazeState provides haze) {
@@ -145,10 +137,6 @@ fun SettingsScreen(
                                 haptics.tick()
                                 onNavigate(it)
                             })
-                            SettingsPage.APPEARANCE -> AppearanceSection(onOpenAccent = {
-                                haptics.tick()
-                                onNavigate(SettingsPage.ACCENT)
-                            })
                             SettingsPage.PROFILE -> ProfileSection()
                             SettingsPage.PERMISSIONS -> PermissionSection()
                             SettingsPage.PLAYBACK -> PlaybackSection()
@@ -162,7 +150,6 @@ fun SettingsScreen(
                             SettingsPage.LIBRARY -> LibrarySection(onRescan)
                             SettingsPage.NETWORK -> NetworkSection()
                             SettingsPage.ABOUT -> AboutSection()
-                            SettingsPage.ACCENT -> AccentPage()
                         }
                         }
                         }
@@ -177,7 +164,7 @@ fun SettingsScreen(
                                         .padding(bottom = 24.dp),
                                 ) {
                                     AnimatedContent(
-                                        targetState = if (page == SettingsPage.ROOT) SettingsPage.APPEARANCE else page,
+                                        targetState = if (page == SettingsPage.ROOT) SettingsPage.PROFILE else page,
                                         transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(90)) },
                                         label = "settings_detail",
                                     ) { detail ->
@@ -238,7 +225,7 @@ fun SettingsScreen(
 
 @Composable
 private fun FolderList(onOpen: (SettingsPage) -> Unit) {
-    val folders = SettingsPage.entries.filter { it != SettingsPage.ROOT && it != SettingsPage.ACCENT }
+    val folders = SettingsPage.entries.filter { it != SettingsPage.ROOT }
     BoxWithConstraints {
         val columns = if (maxWidth >= 520.dp) 2 else 1
         Column {
@@ -264,7 +251,6 @@ private fun FolderList(onOpen: (SettingsPage) -> Unit) {
 private fun FolderPill(folder: SettingsPage, modifier: Modifier, onClick: () -> Unit) {
     val icon = when (folder) {
         SettingsPage.PROFILE -> Ph.UserCircle
-        SettingsPage.APPEARANCE -> Ph.Palette
         SettingsPage.PERMISSIONS -> Ph.ShieldCheck
         SettingsPage.PLAYBACK -> Ph.PlayFill
         SettingsPage.GESTURES -> Ph.HandTap
@@ -308,63 +294,6 @@ private fun FolderPill(folder: SettingsPage, modifier: Modifier, onClick: () -> 
             )
         }
         Icon(Ph.CaretRight, contentDescription = null, modifier = Modifier.size(18.dp))
-    }
-}
-
-@Composable
-private fun AppearanceSection(onOpenAccent: () -> Unit) {
-    val context = LocalContext.current
-    ChoiceRow("Theme", listOf("System", "Light", "Dark"), AccentStore.themeMode, onSelect = {
-        AccentStore.setTheme(context, it)
-    })
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .rowDivider(24.dp)
-            .clickable(onClick = onOpenAccent)
-            .testTag("settings_accent_row")
-            .padding(horizontal = 24.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Ph.Palette, contentDescription = null)
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Text("Accent colour", style = MaterialTheme.typography.titleMedium)
-            Text(
-                AccentStore.current.label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Icon(Ph.CaretRight, contentDescription = null)
-    }
-
-    val haptics = rememberLumenHaptics()
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .rowDivider(24.dp)
-            .toggleable(
-                value = AccentStore.amoled,
-                role = Role.Switch,
-                onValueChange = {
-                    haptics.tick()
-                    AccentStore.setAmoled(context, it)
-                },
-            )
-            .testTag("settings_amoled_row")
-            .padding(horizontal = 24.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text("AMOLED black", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "Pure black dark theme",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Switch(checked = AccentStore.amoled, onCheckedChange = null)
     }
 }
 
@@ -596,53 +525,6 @@ private fun AboutCard(title: String, body: String) {
     }
 }
 
-@Composable
-private fun AccentPage() {
-    val context = LocalContext.current
-    val haptics = rememberLumenHaptics()
-    Column {
-        AccentColor.entries.forEach { accent ->
-            val selected = accent == AccentStore.current
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .rowDivider(72.dp)
-                    .background(
-                        if (selected) MaterialTheme.colorScheme.primaryContainer
-                        else Color.Transparent,
-                    )
-                    .selectable(
-                        selected = selected,
-                        role = Role.RadioButton,
-                        onClick = {
-                            haptics.tick()
-                            AccentStore.select(context, accent)
-                        },
-                    )
-                    .testTag("accent_${accent.name.lowercase()}")
-                    .padding(horizontal = 24.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(32.dp).clip(CircleShape).background(accent.color))
-                Spacer(Modifier.width(16.dp))
-                Text(
-                    accent.label,
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f),
-                )
-                if (selected) Icon(Ph.Check, contentDescription = "Selected")
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        LumenEmblem(height = 96.dp, modifier = Modifier.align(Alignment.CenterHorizontally))
-        Text(
-            "The app icon changes after you leave Lumen.",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 12.dp),
-        )
-    }
-}
 
 @Composable
 internal fun <T> ChoiceRow(

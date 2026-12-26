@@ -56,6 +56,15 @@ class GamesActivity : ComponentActivity() {
     }
 }
 
+/** Back and title, top left on every games page. */
+@Composable
+internal fun GameTopBar(title: String, onBack: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onBack) { Icon(Ph.ArrowLeft, "Back") }
+        Text(title, style = MaterialTheme.typography.headlineMedium)
+    }
+}
+
 @Composable
 private fun Shelf(onBack: () -> Unit, onPlay: (Int) -> Unit) {
     val context = LocalContext.current
@@ -66,29 +75,25 @@ private fun Shelf(onBack: () -> Unit, onPlay: (Int) -> Unit) {
         Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onBack) { Icon(Ph.ArrowLeft, "Back") }
-            Text("Games", style = MaterialTheme.typography.headlineMedium)
-        }
+        GameTopBar("Games", onBack)
         GameCard("2048", if (best > 0) "Best $best" else "Swipe to merge the tiles") { onPlay(1) }
         val cubeBest = remember {
             context.getSharedPreferences("lumen_games", Context.MODE_PRIVATE)
                 .getString("cube_best3", null)?.toLongOrNull()
         }
-        GameCard("Cube", cubeBest?.let { "Best 3\u00d73 " + cubeTime(it) } ?: "3\u00d73 to 5\u00d75") { onPlay(2) }
-        GameCard("Chess", "Coming later", null)
+        GameCard("Cube", cubeBest?.let { "Best " + cubeTime(it) } ?: "Play and learn the 3\u00d73") { onPlay(2) }
     }
 }
 
 @Composable
-private fun GameCard(title: String, detail: String, onClick: (() -> Unit)?) {
+private fun GameCard(title: String, detail: String, onClick: () -> Unit) {
     Row(
         Modifier
             .widthIn(max = 560.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .clickable(onClick = onClick)
             .padding(24.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -96,6 +101,6 @@ private fun GameCard(title: String, detail: String, onClick: (() -> Unit)?) {
             Text(title, style = MaterialTheme.typography.titleLarge)
             Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (onClick != null) Icon(Ph.CaretRight, null)
+        Icon(Ph.CaretRight, null)
     }
 }

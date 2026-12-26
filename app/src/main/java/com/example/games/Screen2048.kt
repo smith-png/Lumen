@@ -81,21 +81,19 @@ internal fun Screen2048(onBack: () -> Unit) {
         }
     }
 
+    // Swipes count anywhere on the page. The board sits high, leaving room for the thumb below it.
     BoxWithConstraints(Modifier.fillMaxSize().then(swipe).systemBarsPadding().padding(20.dp)) {
         val wide = maxWidth > maxHeight
+        val swipeZone = maxHeight * 0.24f
         val side = (if (wide) minOf(maxHeight, maxWidth - 300.dp, 640.dp)
-        else minOf(maxWidth, maxHeight - 250.dp, 560.dp)).coerceAtLeast(200.dp)
+        else minOf(maxWidth, maxHeight - 230.dp - swipeZone, 560.dp)).coerceAtLeast(200.dp)
         val board: @Composable () -> Unit = {
             BoardView(game, side, Modifier.graphicsLayer {
                 translationX = nudge.value.x
                 translationY = nudge.value.y
             })
         }
-        val panel: @Composable ColumnScope.() -> Unit = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onBack) { Icon(Ph.ArrowLeft, "Back to games") }
-                Text("2048", style = MaterialTheme.typography.headlineMedium)
-            }
+        val scores: @Composable () -> Unit = {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box {
                     ScoreCard("Score", game.board.score)
@@ -110,17 +108,21 @@ internal fun Screen2048(onBack: () -> Unit) {
             }
         }
         if (wide) {
-            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.width(280.dp), verticalArrangement = Arrangement.spacedBy(20.dp), content = panel)
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { board() }
+            Row(Modifier.fillMaxSize()) {
+                Column(Modifier.width(280.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                    GameTopBar("2048", onBack)
+                    scores()
+                }
+                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) { board() }
             }
         } else {
             Column(
                 Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                panel()
+                GameTopBar("2048", onBack)
+                scores()
                 board()
             }
         }

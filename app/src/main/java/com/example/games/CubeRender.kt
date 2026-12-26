@@ -36,9 +36,9 @@ internal fun timesTransposed(m: FloatArray, v: FloatArray) = floatArrayOf(
 )
 
 /** A fixed camera on the z axis; the cube turns in front of it. One cubie is one unit wide. */
-internal class Camera(val n: Int, val width: Float, val height: Float, val rotation: FloatArray) {
+internal class Camera(val n: Int, val width: Float, val height: Float, val rotation: FloatArray, zoom: Float = 1f) {
     val distance = n * 5f
-    private val scale = min(width, height) / (n * 1.85f)
+    val scale = min(width, height) * zoom / (n * 2f)
 
     fun project(p: FloatArray): FloatArray {
         val v = times(rotation, p)
@@ -67,7 +67,7 @@ private val rounded: List<Pair<Float, Float>> = buildList {
 /** Light from the upper left, in front. */
 private fun lightFor(camera: Camera, normal: FloatArray): Float {
     val v = times(camera.rotation, normal)
-    return (0.74f + 0.3f * max(0f, -0.36f * v[0] + 0.6f * v[1] + 0.72f * v[2])).coerceAtMost(1.04f)
+    return (0.82f + 0.24f * max(0f, -0.36f * v[0] + 0.6f * v[1] + 0.72f * v[2])).coerceAtMost(1.04f)
 }
 
 /** One box from [low] to [high] with the stickers that lie on it, moved by [place]. */
@@ -103,7 +103,7 @@ private fun box(
             if (s.n[axis] != side) return@forEach
             val centre = FloatArray(3) { s.p[it] / 2f + s.n[it] * 0.501f }
             // A sticker inside the cube's surface belongs to another box.
-            if (centre[axis] < low[axis] - 0.01f || centre[axis] > high[axis] + 0.01f) return@forEach
+            if (centre[axis] < low[axis] - 0.02f || centre[axis] > high[axis] + 0.02f) return@forEach
             if (centre[u] < low[u] || centre[u] > high[u] || centre[v] < low[v] || centre[v] > high[v]) return@forEach
             val points = rounded.flatMap { (x, y) ->
                 val p = centre.copyOf()
@@ -112,6 +112,39 @@ private fun box(
                 camera.project(place(p)).toList()
             }.toFloatArray()
             out += CubeShape(points, s.color, light, glow(s))
+        }
+    }
+}
+
+/** Half the width of a cubie's body; the rest is the seam between pieces. */
+private const val BODY = 0.488f
+
+/** One piece: its own body and stickers, moved by [place]. */
+private fun cubie(
+    camera: Camera,
+    home: FloatArray,
+    stickers: List<Sticker>,
+    place: (FloatArray) -> FloatArray,
+    turnNormal: (FloatArray) -> FloatArray,
+    glow: (Sticker) -> Float,
+    out: MutableList<CubeShape>,
+) = box(
+    camera, FloatArray(3) { home[it] - BODY }, FloatArray(3) { home[it] + BODY },
+    stickers, place, turnNormal, glow, out,
+)
+
+private fun distance(a: FloatArray, b: FloatArray) =
+    (0..2).sumOf { ((a[it] - b[it]) * (a[it] - b[it])).toDouble() }
+
+/** Every cubie that shows, the hidden middle one included so that no seam looks through the cube. */
+private fun cubies(cube: CubeState): List<Pair<FloatArray, List<Sticker>>> {
+    val byPlace = cube.stickers.groupBy { it.p.joinToString() }
+    val steps = (0 until cube.n).map { it * 2 - (cube.n - 1) }
+    return steps.flatMap { x ->
+        steps.flatMap { y ->
+            steps.map { z ->
+                floatArrayOf(x / 2f, y / 2f, z / 2f) to byPlace["$x, $y, $z"].orEmpty()
+            }
         }
     }
 }
@@ -128,37 +161,32 @@ internal fun cubeShapes(
     val half = n / 2f
     val out = mutableListOf<CubeShape>()
     val axis = turn?.axis ?: 0
+    // Layers are drawn as far-to-near groups, so a turning one never cuts through its neighbours.
     val ranges = if (turn == null) listOf(0 until n)
     else listOf(0 until turn.layer, turn.layer..turn.layer, turn.layer + 1 until n).filterNot { it.isEmpty() }
-    val eye = camera.eye[axis]
-    ranges.sortedByDescending { max(max(-half + it.first - eye, eye - (-half + it.last + 1)), 0f) }.forEach { range ->
-        val low = floatArrayOf(-half, -half, -half).also { it[axis] = -half + range.first }
-        val high = floatArrayOf(half, half, half).also { it[axis] = -half + range.last + 1 }
-        val turning = turn != null && range.first == turn.layer
-        val place: (FloatArray) -> FloatArray = if (turning) { p -> rotate(p, axis, angle) } else { p -> p }
-        val mine = cube.stickers.filter { cube.layerOf(it.p, axis) in range }
-        box(camera, low, high, mine, place, place, glow, out)
-    }
+    val eye = camera.eye
+    val pieces = cubies(cube)
+    ranges.sortedByDescending { max(max(-half + it.first - eye[axis], eye[axis] - (-half + it.last + 1)), 0f) }
+        .forEach { range ->
+            val turning = turn != null && range.first == turn.layer
+            val place: (FloatArray) -> FloatArray = if (turning) { p -> rotate(p, axis, angle) } else { p -> p }
+            pieces.filter { (home, _) -> (home[axis] + half).toInt() in range }
+                .sortedByDescending { (home, _) -> distance(place(home), eye) }
+                .forEach { (home, stickers) -> cubie(camera, home, stickers, place, place, glow, out) }
+        }
     return out
 }
 
 /** The cube taken apart: each cubie pushed outwards by its own [spread] (0 is assembled). */
-internal fun burstShapes(camera: Camera, cube: CubeState, spread: (Int) -> Float): List<CubeShape> {
-    val cubies = cube.stickers.groupBy { it.p.joinToString() }.values.toList()
-    return cubies.mapIndexed { index, stickers ->
-        val home = FloatArray(3) { stickers[0].p[it] / 2f }
+internal fun burstShapes(camera: Camera, cube: CubeState, spread: (Int) -> Float): List<CubeShape> =
+    cubies(cube).filter { it.second.isNotEmpty() }.mapIndexed { index, (home, stickers) ->
         val k = spread(index)
         val centre = FloatArray(3) { home[it] * (1f + k * 0.9f) }
         val place: (FloatArray) -> FloatArray = { p -> FloatArray(3) { p[it] - home[it] + centre[it] } }
-        val depth = times(camera.rotation, centre)[2]
         val shapes = mutableListOf<CubeShape>()
-        box(
-            camera, FloatArray(3) { home[it] - 0.5f }, FloatArray(3) { home[it] + 0.5f },
-            stickers, place, { it }, { 0f }, shapes,
-        )
-        depth to shapes
+        cubie(camera, home, stickers, place, { it }, { 0f }, shapes)
+        times(camera.rotation, centre)[2] to shapes
     }.sortedBy { it.first }.flatMap { it.second }
-}
 
 /** Screen points of an arrow curving round the hinted layer, tail first. [progress] 0 to 1 slides it. */
 internal fun hintArrow(camera: Camera, turn: Turn, progress: Float): List<FloatArray> {

@@ -145,8 +145,8 @@ internal fun ClockSection() {
     ChoiceRow("Style", listOf("Flip", "Digits"), TimerPrefs.clockStyle, TimerPrefs::updateClockStyle)
     SwitchRow("Show seconds", "On the Clock tab", TimerPrefs.seconds, TimerPrefs::updateSeconds)
     SwitchRow("Show date", "Under the clock", TimerPrefs.showDate, TimerPrefs::updateShowDate)
-    val scenes = listOf("Off", "Dawn hills", "Desert dusk")
-    ChoiceRow("Scene for timers and alarm", scenes, scenes.getOrElse(TimerPrefs.scene) { "Off" }, {
+    val scenes = listOf("None", "Dawn hills", "Desert dusk")
+    ChoiceRow("Scene for timers and alarm", scenes, scenes.getOrElse(TimerPrefs.scene) { "None" }, {
         TimerPrefs.updateScene(scenes.indexOf(it))
     })
 }
