@@ -45,15 +45,19 @@ private fun noise(a: Int, b: Int): Float {
     return (v - floor(v)).toFloat()
 }
 
-/** Ridges glide towards the viewer; the sun crosses the sky as [progress] goes from 0 to 1. */
+/**
+ * Ridges glide towards the viewer; the sun crosses the sky as [progress] goes from 0 to 1.
+ * With [still] nothing moves and the sun sits exactly at [progress].
+ */
 @Composable
-internal fun SceneBackground(scene: Scene, progress: () -> Float, modifier: Modifier = Modifier) {
+internal fun SceneBackground(scene: Scene, progress: () -> Float, modifier: Modifier = Modifier, still: Boolean = false) {
     var time by remember { mutableFloatStateOf(0f) }
     // The sun is read every frame, so it moves evenly. After a reset it sets, then rises from the start.
     val target by rememberUpdatedState(progress)
     var shown by remember { mutableFloatStateOf(progress()) }
     var dip by remember { mutableFloatStateOf(0f) } // 0 is in the sky, 1 is below the hills
-    LaunchedEffect(Unit) {
+    LaunchedEffect(still) {
+        if (still) return@LaunchedEffect
         var setting = false
         val start = withFrameNanos { it }
         var last = start
@@ -91,20 +95,38 @@ internal fun SceneBackground(scene: Scene, progress: () -> Float, modifier: Modi
         drawRect(sky)
         // Dawn keeps less haze, so its hill layers stay distinct.
         val haze = if (scene == Scene.DAWN) 0.5f else 0.75f
-        drawRect(lerp(scene.far, scene.low, 0.7f), Offset(0f, horizon))
+        val ground = lerp(scene.far, scene.low, 0.7f)
+        drawRect(ground, Offset(0f, horizon))
         if (scene == Scene.DUSK) repeat(70) { i ->
             val a = 0.3f + 0.4f * abs(sin(time * 0.6f + i))
             drawCircle(Color.White.copy(alpha = a), 1.5f, Offset(noise(i, 1) * w, noise(i, 2) * horizon * 0.8f))
         }
-        val p = shown
+        val p = if (still) target().coerceIn(0f, 1f) else shown
         val r = minOf(w, h) * 0.055f
         val arc = horizon * (1f - 0.72f * sin(PI.toFloat() * (0.08f + 0.84f * p)))
         val eased = dip * dip * (3f - 2f * dip)
         val sun = Offset(w * (0.1f + 0.8f * p), arc + (horizon + r * 3.2f - arc) * eased)
         // Clipped at the horizon, so it disappears behind the land.
         clipRect(bottom = horizon) {
-            drawCircle(Brush.radialGradient(listOf(scene.orb.copy(alpha = 0.6f), Color.Transparent), sun, r * 3f), r * 3f, sun)
-            drawCircle(scene.orb, r, sun)
+            // A wide, faint light that fades into the sky.
+            val reach = r * 9f
+            drawCircle(
+                Brush.radialGradient(
+                    0f to scene.orb.copy(alpha = 0.28f),
+                    0.2f to scene.orb.copy(alpha = 0.15f),
+                    0.5f to scene.orb.copy(alpha = 0.05f),
+                    1f to scene.orb.copy(alpha = 0f),
+                    center = sun, radius = reach,
+                ),
+                reach, sun,
+            )
+            drawCircle(
+                Brush.verticalGradient(
+                    listOf(lerp(scene.orb, Color.White, 0.5f), scene.orb, lerp(scene.orb, Color(0xFFFF9A56), 0.45f)),
+                    startY = sun.y - r, endY = sun.y + r,
+                ),
+                r, sun,
+            )
         }
 
         // Still mountains far away, with rounded peaks.
@@ -120,7 +142,15 @@ internal fun SceneBackground(scene: Scene, progress: () -> Float, modifier: Modi
             lineTo(w, horizon + 2f)
             close()
         }
-        drawPath(mountains, lerp(scene.far, scene.low, if (scene == Scene.DAWN) 0.25f else 0.45f))
+        // The mountains melt into the ground colour at the horizon, leaving no seam.
+        val peak = lerp(scene.far, scene.low, if (scene == Scene.DAWN) 0.25f else 0.45f)
+        drawPath(
+            mountains,
+            Brush.verticalGradient(
+                0f to peak, 0.3f to peak, 1f to ground,
+                startY = horizon - h * 0.14f, endY = horizon,
+            ),
+        )
 
         val cam = time * 0.9f
         val f = maxOf(w, h) * 0.55f

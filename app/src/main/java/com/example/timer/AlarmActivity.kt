@@ -8,24 +8,18 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.ui.components.LumenChip
 import com.example.ui.theme.LumenTheme
 import java.util.Date
 
-/** The full-screen "Time's Up!" page, in the immersive style. */
+/** The full-screen alarm page: a still scene, the time and the actions. */
 class AlarmActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,58 +58,32 @@ class AlarmActivity : ComponentActivity() {
 @Composable
 private fun TimesUp(ring: Ring, send: (String) -> Unit) {
     val scene = Scene.entries.getOrElse(TimerPrefs.scene) { Scene.OFF }.takeIf { it != Scene.OFF } ?: Scene.DAWN
-    var sun by remember { mutableFloatStateOf(0.05f) }
-    LaunchedEffect(Unit) { sun = 0.5f } // the sky eases the sun up to here
-    val motion = rememberInfiniteTransition(label = "alarm")
-    val wave by motion.animateFloat(
-        0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "rings",
-    )
-    val pulse by motion.animateFloat(
-        0.96f, 1.06f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "pulse",
-    )
     val context = androidx.compose.ui.platform.LocalContext.current
     val time = android.text.format.DateFormat
         .format(if (TimerPrefs.is24(context)) "HH:mm" else "h:mm", Date()).toString()
 
     SceneTheme(scene) {
-        val accent = MaterialTheme.colorScheme.primary
         Box(Modifier.fillMaxSize()) {
-            SceneBackground(scene, { sun }, Modifier.fillMaxSize())
-            Canvas(Modifier.fillMaxSize()) {
-                repeat(3) { i ->
-                    val p = (wave + i / 3f) % 1f
-                    drawCircle(
-                        accent.copy(alpha = (1f - p) * 0.45f),
-                        radius = size.minDimension * (0.2f + 0.45f * p),
-                        style = Stroke(3.dp.toPx()),
-                    )
-                }
-            }
+            SceneBackground(scene, { 0.5f }, Modifier.fillMaxSize(), still = true)
             BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding().padding(24.dp)) {
                 val digits = with(LocalDensity.current) {
                     minOf(maxWidth * 0.8f / clockEms(time), maxHeight * 0.34f).toSp()
                 }
                 Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        "Time's Up!",
-                        Modifier.graphicsLayer { scaleX = pulse; scaleY = pulse },
-                        color = accent,
-                        fontSize = 44.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
+                    Text(ring.detail, style = MaterialTheme.typography.titleMedium)
                     ClockDigits(time, digits, scene)
-                    Text(ring.detail, color = accent, style = MaterialTheme.typography.titleLarge)
                 }
                 Row(
-                    Modifier.align(Alignment.BottomCenter),
+                    Modifier.align(Alignment.BottomCenter).widthIn(max = 480.dp).fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    LumenChip("Stop", true, { send("stop") })
+                    val wide = Modifier.weight(1f).height(56.dp)
+                    LumenChip("Stop", true, { send("stop") }, wide)
                     if (ring.kind == KIND_TIMER) {
-                        LumenChip("Snooze ${TimerPrefs.snoozeMin} min", false, { send("snooze") })
+                        LumenChip("Snooze ${TimerPrefs.snoozeMin} min", false, { send("snooze") }, wide)
                     }
                     if (ring.kind == KIND_POMODORO && !TimerPrefs.autoStart) {
-                        LumenChip("Start " + Pomodoro.phase.label.lowercase(), false, { send("next") })
+                        LumenChip("Start " + Pomodoro.phase.label.lowercase(), false, { send("next") }, wide)
                     }
                 }
             }

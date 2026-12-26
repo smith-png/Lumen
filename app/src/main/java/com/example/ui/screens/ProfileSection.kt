@@ -6,7 +6,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.MaterialTheme
@@ -25,19 +24,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.share.ShareHistory
 import com.example.share.ShareName
+import com.example.ui.components.LumenEmblem
 import com.example.ui.components.rememberLumenHaptics
 import com.example.ui.theme.AccentColor
 import com.example.ui.theme.AccentStore
-
-/** The pane outline from the Lumen mark: a rectangle with its top left corner cut. */
-private val Pane = GenericShape { size, _ ->
-    moveTo(0f, size.height * 0.24f)
-    lineTo(size.width * 0.38f, 0f)
-    lineTo(size.width, 0f)
-    lineTo(size.width, size.height)
-    lineTo(0f, size.height)
-    close()
-}
 
 @Composable
 internal fun ProfileSection() {
@@ -52,17 +42,10 @@ internal fun ProfileSection() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Box(Modifier.height(200.dp), contentAlignment = Alignment.BottomCenter) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
-                listOf(104.dp to 0.22f, 148.dp to 0.34f, 192.dp to 0.48f).forEach { (tall, strength) ->
-                    Box(
-                        Modifier.size(74.dp, tall).clip(RoundedCornerShape(18.dp)).clip(Pane)
-                            .background(scheme.primary.copy(alpha = strength)),
-                    )
-                }
-            }
+        Box(Modifier.height(200.dp), contentAlignment = Alignment.Center) {
+            LumenEmblem(height = 200.dp, color = scheme.primary.copy(alpha = 0.3f))
             Box(
-                Modifier.padding(bottom = 16.dp).size(120.dp).clip(CircleShape)
+                Modifier.size(120.dp).clip(CircleShape)
                     .background(scheme.primary).border(6.dp, scheme.background, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
@@ -119,6 +102,7 @@ internal fun ProfileSection() {
                     val selected = accent == AccentStore.current
                     Box(
                         Modifier.size(48.dp)
+                            .clip(CircleShape)
                             .selectable(selected = selected, role = Role.RadioButton) {
                                 haptics.tick()
                                 AccentStore.select(context, accent)
