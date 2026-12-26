@@ -65,6 +65,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.components.LumenChip
+import com.example.ui.components.rememberLumenHaptics
+import androidx.compose.animation.core.snap
 import com.example.ui.components.LumenDialog
 import com.example.ui.icons.Ph
 import java.time.Instant
@@ -453,20 +455,42 @@ private fun ImmersiveView(
         else -> clockNow(context, now)
     }
     val exit by rememberUpdatedState(onExit)
-    // A long, deliberate pull that starts below the status bar area.
+    // A long, deliberate pull that starts below the status bar area. The digits follow the
+    // finger and a label says when letting go will leave.
+    val haptics = rememberLumenHaptics()
+    var pull by remember { mutableFloatStateOf(0f) }
+    var limit by remember { mutableFloatStateOf(1f) }
+    var dragging by remember { mutableStateOf(false) }
+    val shown by animateFloatAsState(pull, if (dragging) snap() else spring(), label = "pull")
+    val ready = pull >= limit
+    LaunchedEffect(ready) { if (ready) haptics.tick() }
     val swipeDown = Modifier.pointerInput(Unit) {
-        var pulled = 0f
         var armed = false
         detectVerticalDragGestures(
-            onDragStart = { pulled = 0f; armed = it.y > 64.dp.toPx() },
-            onDragEnd = { if (armed && pulled > maxOf(160.dp.toPx(), size.height * 0.25f)) exit() },
-        ) { _, amount -> pulled += amount }
+            onDragStart = {
+                armed = it.y > 64.dp.toPx()
+                limit = maxOf(160.dp.toPx(), size.height * 0.25f)
+                pull = 0f
+                dragging = armed
+            },
+            onDragEnd = {
+                val leave = armed && pull >= limit
+                dragging = false
+                pull = 0f
+                if (leave) exit()
+            },
+            onDragCancel = { dragging = false; pull = 0f },
+        ) { _, amount -> if (armed) pull = (pull + amount).coerceAtLeast(0f) }
     }
     BoxWithConstraints(Modifier.fillMaxSize().then(swipeDown).clickable(interactionSource = null, indication = null) { controls = !controls }) {
         val byWidth = maxWidth * 0.9f / clockEms(text)
         val size = with(LocalDensity.current) { minOf(byWidth, maxHeight * 0.6f).toSp() }
         val flip = mode == 2 && scene == Scene.OFF && TimerPrefs.clockStyle == "Flip"
-        val grow = Modifier.align(Alignment.Center).wrapContentSize(unbounded = true).graphicsLayer {
+        val follow = Modifier.graphicsLayer {
+            translationY = shown * 0.4f
+            alpha = 1f - 0.5f * (shown / limit).coerceIn(0f, 1f)
+        }
+        val grow = Modifier.align(Alignment.Center).then(follow).wrapContentSize(unbounded = true).graphicsLayer {
             val p = progress()
             // Plain clock digits have no matching face to grow from, so they only fade in.
             val from = dialBounds.value.takeIf { mode != 2 || flip }
@@ -485,6 +509,38 @@ private fun ImmersiveView(
             FlipCards(context, now, minOf((maxWidth * 0.94f - FlipGap) / 2, maxHeight * 0.7f), grow)
         } else {
             ClockDigits(text, size, scene, grow)
+        }
+        AnimatedVisibility(
+            dragging && pull > 0f,
+            Modifier.align(Alignment.TopCenter).padding(top = 96.dp),
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            val colors = MaterialTheme.colorScheme
+            Surface(
+                Modifier.graphicsLayer { translationY = shown.coerceAtMost(limit) * 0.3f },
+                shape = CircleShape,
+                color = if (ready) colors.primary else colors.surfaceContainerHigh,
+                contentColor = if (ready) colors.onPrimary else colors.onSurface,
+            ) {
+                Column(
+                    Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        if (ready) "Release to exit" else "\u2193 Swipe down to exit",
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    LinearProgressIndicator(
+                        progress = { (pull / limit).coerceIn(0f, 1f) },
+                        modifier = Modifier.width(120.dp),
+                        color = if (ready) colors.onPrimary else colors.primary,
+                        trackColor = colors.outlineVariant,
+                        drawStopIndicator = {},
+                    )
+                }
+            }
         }
         AnimatedVisibility(
             controls,

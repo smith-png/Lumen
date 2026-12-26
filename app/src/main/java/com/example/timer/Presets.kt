@@ -12,6 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.LumenChip
+import com.example.ui.icons.Ph
+import com.example.ui.components.PillAction
 import com.example.ui.components.LumenDialog
 
 data class FocusPreset(val name: String, val focus: Int, val short: Int, val long: Int, val sessions: Int)
@@ -94,7 +96,11 @@ private fun <T> PresetChips(
                 { if (editing) { editing = false; onOpen(item) } else onUse(item) },
             )
         }
-        LumenChip("New", false, { onOpen(null) })
+        // Outlined, with a plus, so it reads as an action and not as a saved preset.
+        PillAction(
+            "Create new", { onOpen(null) },
+            icon = Ph.Plus, border = MaterialTheme.colorScheme.primary,
+        )
         if (items.isNotEmpty()) LumenChip("Edit", editing, { editing = !editing })
     }
 }
