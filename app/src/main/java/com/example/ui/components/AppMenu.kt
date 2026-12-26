@@ -55,8 +55,9 @@ fun AppMenu(onOpenSettings: (SettingsPage) -> Unit, content: @Composable () -> U
             ModalDrawerSheet(Modifier.width(300.dp)) {
                 // The wordmark and theme switch stay put; only the rows scroll.
                 LumenLogoLockup(
-                    Modifier.padding(start = 28.dp, top = 20.dp, bottom = 8.dp),
-                    emblemHeight = 28.dp,
+                    // The emblem draws at 1.25x, so this is 30dp, sitting where the rail's button is.
+                    Modifier.padding(start = 25.dp, top = 21.dp, bottom = 8.dp),
+                    emblemHeight = 24.dp,
                     contentDescription = "Lumen",
                 )
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(12.dp)) {
@@ -75,6 +76,7 @@ fun AppMenu(onOpenSettings: (SettingsPage) -> Unit, content: @Composable () -> U
                     MenuRow(Ph.DeviceMobile, "Phone info") {
                         close { if (!openPhoneInfo(context)) onOpenSettings(SettingsPage.NETWORK) }
                     }
+                    MenuRow(Ph.GearSix, "Settings") { close { onOpenSettings(SettingsPage.ROOT) } }
                     MenuRow(Ph.Info, "About") { close { onOpenSettings(SettingsPage.ABOUT) } }
                 }
                 ThemeSwitch()

@@ -1,6 +1,11 @@
 package com.example.timer
 
+import android.app.Activity
 import android.content.*
+import androidx.compose.ui.graphics.luminance
+import androidx.core.view.WindowCompat
+import com.example.ui.theme.AccentStore
+import com.example.ui.theme.LumenTheme
 import android.text.format.DateFormat
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.layout.positionInRoot
@@ -68,7 +73,7 @@ private fun lengthLabel(millis: Long): String {
 }
 
 @Composable
-internal fun TimeScreen(start: Int, onBack: () -> Unit) {
+internal fun TimeScreen(start: Int, onBack: () -> Unit, onSettings: (Int) -> Unit) {
     val context = LocalContext.current.applicationContext
     var mode by rememberSaveable { mutableIntStateOf(start) } // 0 Pomodoro, 1 Timer, 2 Clock
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -99,7 +104,7 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             LumenChip("Immersive", false, { immersive = true })
-            Text("Look", Modifier.padding(start = 16.dp), style = MaterialTheme.typography.labelLarge)
+            Text("Scene", Modifier.padding(start = 16.dp), style = MaterialTheme.typography.labelLarge)
             Scene.entries.forEach { s ->
                 LumenChip(s.label, scene == s, { TimerPrefs.updateScene(s.ordinal) })
             }
@@ -116,7 +121,21 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
     var rootAt by remember { mutableStateOf(Offset.Zero) }
     val resting by remember { derivedStateOf { progress == 0f } }
     val covered by remember { derivedStateOf { progress == 1f } }
-    val shown = if (scene == Scene.OFF && (immersive || !resting)) Scene.DAWN else scene
+    // Off stays Off: borrowing another scene's colours here made the screen flash.
+    val off = scene == Scene.OFF
+    val lightBase = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    val lightBars = when (scene) {
+        Scene.OFF -> lightBase && !immersive
+        Scene.DAWN -> true
+        Scene.DUSK -> false
+    }
+    SideEffect {
+        (view.context as? Activity)?.window?.let {
+            val bars = WindowCompat.getInsetsController(it, view)
+            bars.isAppearanceLightStatusBars = lightBars
+            bars.isAppearanceLightNavigationBars = lightBars
+        }
+    }
     val slide: (Float, Float) -> Modifier = { x, y ->
         Modifier.graphicsLayer {
             alpha = 1f - progress
@@ -125,9 +144,9 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
         }
     }
 
-    SceneTheme(shown) {
+    SceneTheme(scene) {
     CompositionLocalProvider(LocalImmersiveProgress provides { progress }) {
-    if (shown != Scene.OFF) {
+    if (!off) {
         val sunAt = {
             val time = System.currentTimeMillis()
             when (mode) {
@@ -137,9 +156,7 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
                     .toNanoOfDay() / 86_400e9f
             }
         }
-        SceneBackground(shown, sunAt, Modifier.fillMaxSize().graphicsLayer {
-            alpha = if (scene == Scene.OFF) progress else 1f
-        })
+        SceneBackground(scene, sunAt, Modifier.fillMaxSize())
     }
     Box(Modifier.fillMaxSize().onGloballyPositioned { rootAt = it.positionInRoot() }) {
     if (!covered) BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding()) {
@@ -155,6 +172,8 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
                 Text(titles[mode], style = MaterialTheme.typography.titleLarge)
                 if (wide) {
                     Spacer(Modifier.weight(1f))
+                    ThemeChip()
+                    Spacer(Modifier.width(24.dp))
                     tabs()
                 }
             }
@@ -168,9 +187,9 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
                         val dial = minOf(maxWidth, maxHeight, 560.dp)
                         Box(Modifier.graphicsLayer { alpha = 1f - progress }) {
                             when (mode) {
-                                0 -> PomodoroDial(now, dial, shown, resting, dialBounds)
-                                1 -> TimerDial(context, now, dial, shown, resting, dialBounds)
-                                else -> ClockFace(context, now, shown, dial)
+                                0 -> PomodoroDial(now, dial, scene, resting, dialBounds)
+                                1 -> TimerDial(context, now, dial, scene, resting, dialBounds)
+                                else -> ClockFace(context, now, scene, dial)
                             }
                         }
                     }
@@ -204,16 +223,27 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
             ) {
                 header()
                 tabs()
+                ThemeChip()
                 sceneRow()
                 when (mode) {
-                    0 -> { PomodoroDial(now, 340.dp, shown, resting, dialBounds); PomodoroPanel(context, now) }
-                    1 -> { TimerDial(context, now, 340.dp, shown, resting, dialBounds); TimerPanel(context) }
-                    else -> { ClockFace(context, now, shown, 340.dp); CalendarCard(today(now), Modifier.widthIn(max = 420.dp)) }
+                    0 -> { PomodoroDial(now, 340.dp, scene, resting, dialBounds); PomodoroPanel(context, now) }
+                    1 -> { TimerDial(context, now, 340.dp, scene, resting, dialBounds); TimerPanel(context) }
+                    else -> { ClockFace(context, now, scene, 340.dp); CalendarCard(today(now), Modifier.widthIn(max = 420.dp)) }
                 }
             }
         }
     }
-    if (!resting) ImmersiveView(context, mode, now, shown, { progress }, dialBounds, rootAt) { immersive = false }
+    if (!resting) {
+        if (off) Box(Modifier.fillMaxSize().graphicsLayer { alpha = progress }.background(Color.Black))
+        val big: @Composable () -> Unit = {
+            ImmersiveView(context, mode, now, scene, { progress }, dialBounds, rootAt,
+                { onSettings(mode) }) { immersive = false }
+        }
+        // On black, the digits and buttons need dark-theme colours even in Light mode.
+        if (off) LumenTheme(forceDark = true) {
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface, content = big)
+        } else big()
+    }
     }
     }
     }
@@ -221,7 +251,21 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
 
 private val LocalImmersiveProgress = compositionLocalOf<() -> Float> { { 0f } }
 
+private val themes = listOf("System", "Light", "Dark")
+
+/** Cycles System, Light and Dark. */
+@Composable
+private fun ThemeChip(onUsed: () -> Unit = {}) {
+    val context = LocalContext.current.applicationContext
+    val mode = AccentStore.themeMode
+    LumenChip("Theme: $mode", false, {
+        AccentStore.setTheme(context, themes[(themes.indexOf(mode) + 1) % themes.size])
+        onUsed()
+    }, icon = Ph.Sun)
+}
+
 /** Big digits that grow out of the dial. Tap to show or hide the buttons. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ImmersiveView(
     context: Context,
@@ -231,9 +275,17 @@ private fun ImmersiveView(
     progress: () -> Float,
     dialBounds: State<Rect?>,
     rootAt: Offset,
+    onSettings: () -> Unit,
     onExit: () -> Unit,
 ) {
     var controls by rememberSaveable { mutableStateOf(true) }
+    var used by remember { mutableIntStateOf(0) } // a button press restarts the hide delay
+    LaunchedEffect(controls, used) {
+        if (controls) {
+            delay(3000L)
+            controls = false
+        }
+    }
     val running = if (mode == 0) Pomodoro.endAt > 0L else CountdownTimer.endAt > 0L
     val text = when (mode) {
         0 -> clockText(remaining(Pomodoro.endAt, Pomodoro.left, now))
@@ -264,16 +316,24 @@ private fun ImmersiveView(
             },
         )
         if (controls) {
-            Row(
+            FlowRow(
                 Modifier.align(Alignment.BottomCenter).systemBarsPadding().padding(24.dp)
                     .graphicsLayer { alpha = ((progress() - 0.5f) * 2f).coerceIn(0f, 1f) },
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (mode != 2) LumenChip(if (running) "Pause" else "Start", false, {
+                    used++
                     if (mode == 0) { if (running) Pomodoro.pause(context) else Pomodoro.start(context) }
                     else { if (running) CountdownTimer.pause(context) else CountdownTimer.start(context) }
                 })
                 LumenChip("Exit immersive", false, onExit)
+                LumenChip("Scene: ${scene.label}", false, {
+                    used++
+                    TimerPrefs.updateScene((scene.ordinal + 1) % Scene.entries.size)
+                })
+                ThemeChip { used++ }
+                LumenChip("Settings", false, { used++; onSettings() }, icon = Ph.GearSix)
             }
         }
     }
