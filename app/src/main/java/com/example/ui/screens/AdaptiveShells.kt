@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.AppMenuButton
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.background
@@ -26,9 +27,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.SwapVert
-import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -169,8 +167,9 @@ internal fun TabletAdaptiveShell(
                 .testTag("tablet_nav_rail"),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            AppMenuButton()
             // The logo only shows when the screen is tall enough for it and all the tabs.
-            if (config.screenHeightDp >= 520) {
+            if (config.screenHeightDp >= 580) {
                 LumenEmblem(
                     modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
                     height = 48.dp,
@@ -270,12 +269,7 @@ private fun RailPill(
 @Composable
 private fun SettingsPill(onOpenSettings: (SettingsPage) -> Unit) {
     val context = LocalContext.current
-    if (com.example.share.ShareActivity.supported) {
-        RailPill(Icons.Outlined.SwapVert, "Nearby Share", false, "share_button") {
-            com.example.share.ShareActivity.open(context)
-        }
-    }
-    RailPill(Icons.Outlined.Timer, "Pomodoro", false, "pomodoro_button") {
+    RailPill(Ph.Timer, "Pomodoro", false, "pomodoro_button") {
         context.startActivity(android.content.Intent(context, com.example.timer.PomodoroActivity::class.java))
     }
     RailPill(

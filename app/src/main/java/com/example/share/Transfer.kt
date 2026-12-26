@@ -159,7 +159,9 @@ internal class Transfer(private val context: Context) {
 
         val answer = CompletableDeferred<Boolean>()
         ShareState.answer = answer
-        update { it.copy(phase = Phase.ASKING, count = offered.size, total = total) }
+        update {
+            it.copy(phase = Phase.ASKING, count = offered.size, total = total, offered = names.zip(sizes))
+        }
         val yes = withTimeoutOrNull(90_000) { answer.await() } == true
         if (!yes) {
             output.send("REJECT") { put("reason", "The other device declined") }

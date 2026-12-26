@@ -127,8 +127,10 @@ fun StudySection() {
 
     if (marks.isNotEmpty()) {
         LumenChip("Share notes", false, {
-            val text = PlayerTools.currentTitle + "\n" +
-                marks.joinToString("\n") { stamp(it.positionMs) + " - " + it.note }
+            val text = PlayerTools.currentTitle + "\n\n" +
+                marks.sortedBy { it.positionMs }.joinToString("\n") {
+                    "• " + stamp(it.positionMs) + if (it.note.isBlank()) "" else "  " + it.note
+                }
             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
             context.startActivity(Intent.createChooser(send, "Share notes"))
         })

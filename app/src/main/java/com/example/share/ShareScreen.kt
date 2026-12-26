@@ -1,5 +1,18 @@
 package com.example.share
 
+import com.example.ui.components.LumenDialog
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.LinearEasing
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -55,7 +68,6 @@ private enum class Want { RECEIVE, SEND }
 internal fun ShareScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val session = ShareState.session
-    var name by remember { mutableStateOf(ShareName.saved(context)) }
     var scanning by remember { mutableStateOf(false) }
     var want by remember { mutableStateOf(Want.RECEIVE) }
     var refused by remember { mutableStateOf(false) }
@@ -76,11 +88,11 @@ internal fun ShareScreen(onBack: () -> Unit) {
         want = chosen
         refused = false
         val needed = sharePermissions(chosen == Want.SEND).toMutableList()
+        // Asked alongside, but a transfer works without it.
+        if (Build.VERSION.SDK_INT >= 33) needed.add(Manifest.permission.POST_NOTIFICATIONS)
         if (needed.all { granted(context, it) }) {
             go(chosen)
         } else {
-            // Asked alongside, but a transfer works without it.
-            if (Build.VERSION.SDK_INT >= 33) needed.add(Manifest.permission.POST_NOTIFICATIONS)
             ask.launch(needed.toTypedArray())
         }
     }
@@ -95,32 +107,56 @@ internal fun ShareScreen(onBack: () -> Unit) {
         onDispose { view.keepScreenOn = false }
     }
 
+    var editing by remember { mutableStateOf<String?>(null) }
+    var opened by remember { mutableStateOf<Long?>(null) }
+    val picked = ShareState.picked
+    val ready = session.phase == Phase.IDLE && picked.isNotEmpty()
+
+    fun drop() {
+        ShareState.release(context, ShareState.picked)
+        ShareState.picked = emptyList()
+    }
+
     fun back() {
         when {
             scanning -> scanning = false
             session.phase == Phase.DONE || session.phase == Phase.FAILED -> ShareState.session = Session()
             session.phase == Phase.STARTING || session.phase == Phase.SHOWING_CODE -> ShareService.cancel(context)
+            ready -> drop()
             else -> onBack() // A running transfer continues in the background.
         }
     }
     BackHandler { back() }
 
+    val title = when {
+        scanning -> "Scan their code"
+        ready -> "Ready to send"
+        session.phase == Phase.SHOWING_CODE -> "Receive"
+        session.phase == Phase.ASKING -> "Incoming files"
+        session.phase == Phase.TRANSFER && session.sending -> "Sending to ${session.peer}"
+        session.phase == Phase.TRANSFER -> "Receiving from ${session.peer}"
+        session.phase == Phase.DONE -> "All done"
+        else -> "Nearby Share"
+    }
+
     Column(
-        Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
+        Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ back() }) { Icon(Ph.ArrowLeft, "Back") }
-            Text("Nearby Share", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 8.dp))
+            Text(
+                title, style = MaterialTheme.typography.headlineSmall, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp),
+            )
         }
         Column(
             Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             when {
                 scanning -> {
-                    Text("Scan the code on the other device")
                     QrScanner(
                         accept = { text ->
                             val invite = Invite.decode(text)
@@ -133,163 +169,263 @@ internal fun ShareScreen(onBack: () -> Unit) {
                             }
                             invite != null
                         },
-                        modifier = Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(RoundedCornerShape(24.dp)),
+                        modifier = Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(RoundedCornerShape(28.dp)),
                     )
-                    TextButton({ scanning = false }) { Text("Cancel") }
+                    Note("Point at the code on the other device")
+                    Quiet("Cancel") { scanning = false }
                 }
 
-                session.phase == Phase.IDLE -> {
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = {
-                            name = it.take(40)
-                            ShareName.set(context, name)
-                        },
-                        label = { Text("Your name") },
-                        placeholder = { Text(ShareName.get(context)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Button({
-                        hotspot = false
-                        start(Want.RECEIVE)
-                    }, Modifier.fillMaxWidth()) { Text("Receive") }
-                    HorizontalDivider()
-                    OutlinedButton({ pick.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth()) { Text("Choose files") }
-                    ShareState.picked.forEach { file ->
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(file.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(size(context, file.size), style = MaterialTheme.typography.labelMedium)
-                            }
+                ready -> {
+                    picked.forEach { file ->
+                        FileCard(file.name, size(context, file.size)) {
                             IconButton({
                                 ShareState.release(context, listOf(file))
                                 ShareState.picked = ShareState.picked - file
                             }) { Icon(Ph.X, "Remove") }
                         }
                     }
-                    Button(
-                        { start(Want.SEND) }, Modifier.fillMaxWidth(), enabled = ShareState.picked.isNotEmpty(),
-                    ) {
-                        val total = ShareState.picked.sumOf { it.size }
-                        Text(if (ShareState.picked.isEmpty()) "Send" else "Send ${files(ShareState.picked.size)}, ${size(context, total)}")
+                    Note("${files(picked.size)}, ${size(context, picked.sumOf { it.size })}")
+                    Main("Scan their code") { start(Want.SEND) }
+                    Quiet("Add more files") { pick.launch(arrayOf("*/*")) }
+                    Quiet("Cancel") { drop() }
+                }
+
+                session.phase == Phase.IDLE -> {
+                    FileCard(ShareName.get(context), "Others see this name", ShareName.get(context)) {
+                        IconButton({ editing = ShareName.saved(context) }) { Icon(Ph.PencilSimple, "Change name") }
                     }
-                    if (refused) {
-                        Text("Nearby Share needs those permissions", color = MaterialTheme.colorScheme.error)
-                        TextButton({
-                            context.startActivity(
-                                Intent(
-                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                    Uri.fromParts("package", context.packageName, null),
-                                ),
-                            )
-                        }) { Text("Open app settings") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Tile("Send", "Choose files", true, Modifier.weight(1f)) { pick.launch(arrayOf("*/*")) }
+                        Tile("Receive", "Show my code", false, Modifier.weight(1f)) {
+                            hotspot = false
+                            start(Want.RECEIVE)
+                        }
                     }
                     if (history.isNotEmpty()) {
-                        HorizontalDivider()
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("History", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                            Text("Recent", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                             TextButton({
                                 ShareHistory.clear(context)
                                 history = emptyList()
                             }) { Text("Clear") }
                         }
                         history.forEach { entry ->
-                            Column(Modifier.fillMaxWidth()) {
-                                Text(
-                                    (if (entry.sending) "Sent to " else "Received from ") + entry.peer +
-                                        if (entry.complete) "" else " (stopped)",
-                                )
-                                Text(
-                                    "${files(entry.count)}, ${size(context, entry.total)}, " +
-                                        DateUtils.getRelativeTimeSpanString(entry.time),
-                                    style = MaterialTheme.typography.labelMedium,
-                                )
-                                entry.files.forEach { file ->
-                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                        Text(file.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        TextButton({ openFile(context, file) }) { Text("Open") }
+                            val label = (if (entry.sending) "Sent to " else "Received from ") + entry.peer +
+                                if (entry.complete) "" else " (stopped)"
+                            val detail = "${files(entry.count)}, ${size(context, entry.total)}, " +
+                                DateUtils.getRelativeTimeSpanString(entry.time)
+                            FileCard(label, detail, entry.peer) {
+                                if (entry.files.isNotEmpty()) {
+                                    TextButton({ opened = if (opened == entry.time) null else entry.time }) {
+                                        Text(if (opened == entry.time) "Hide" else "Show")
                                     }
                                 }
                             }
+                            if (opened == entry.time) entry.files.forEach { OpenCard(context, it) }
                         }
                     }
                 }
 
                 session.phase == Phase.SHOWING_CODE -> {
                     val code = remember(session.code) { qrBitmap(session.code).asImageBitmap() }
-                    Text("On the other device, choose files and tap Send", textAlign = TextAlign.Center)
-                    Image(code, "Pairing code", Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)))
-                    Text("Receiving as ${ShareName.get(context)}")
-                    if (session.band.isNotEmpty()) Text(session.band, style = MaterialTheme.typography.labelMedium)
-                    if (session.band != "Hotspot") {
-                        TextButton({ ShareService.receive(context, true) }) { Text("Can't connect? Use hotspot") }
+                    Surface(shape = RoundedCornerShape(24.dp), color = Color.White) {
+                        Image(code, "Pairing code", Modifier.widthIn(max = 300.dp).fillMaxWidth().aspectRatio(1f).padding(8.dp))
                     }
-                    TextButton({ ShareService.cancel(context) }) { Text("Cancel") }
+                    Text("On the other device, tap Send and scan this.", textAlign = TextAlign.Center)
+                    Note("Once this is showing, you can switch apps or lock your phone.")
+                    Note(listOf(ShareName.get(context), session.band).filter { it.isNotEmpty() }.joinToString(", "))
+                    if (session.band != "Hotspot") {
+                        Quiet("Can't connect? Use hotspot") { ShareService.receive(context, true) }
+                    }
+                    Quiet("Cancel") { ShareService.cancel(context) }
                 }
 
                 session.phase == Phase.ASKING -> {
-                    Text(session.peer, style = MaterialTheme.typography.headlineSmall)
-                    Text("wants to send ${files(session.count)}, ${size(context, session.total)}")
-                    Button({ ShareState.answer(true) }, Modifier.fillMaxWidth()) { Text("Accept") }
-                    TextButton({ ShareState.answer(false) }) { Text("Decline") }
+                    Avatar(session.peer, 96.dp)
+                    Text(
+                        "${session.peer} wants to send ${files(session.count)}",
+                        style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center,
+                    )
+                    Note("${size(context, session.total)} in total")
+                    session.offered.take(20).forEach { (name, bytes) -> FileCard(name, size(context, bytes)) }
+                    if (session.offered.size > 20) Note("and ${session.offered.size - 20} more")
+                    Main("Accept") { ShareState.answer(true) }
+                    Quiet("Decline") { ShareState.answer(false) }
                 }
 
                 session.phase == Phase.TRANSFER -> {
-                    Text(
-                        if (session.sending) "Sending to ${session.peer}" else "Receiving from ${session.peer}",
-                        style = MaterialTheme.typography.titleLarge,
-                    )
                     val part = if (session.total > 0) session.moved.toFloat() / session.total else 0f
-                    LinearProgressIndicator(progress = { part }, modifier = Modifier.fillMaxWidth())
-                    Text(session.current, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${size(context, session.moved)} of ${size(context, session.total)}")
+                    val shown by animateFloatAsState(part, tween(500, easing = LinearEasing), label = "transfer")
+                    Panes(shown)
+                    Text("${(part * 100).toInt()}%", style = MaterialTheme.typography.headlineMedium)
                     val left = if (session.speed > 0) (session.total - session.moved) / session.speed else -1
-                    Text(
+                    Note("${size(context, session.moved)} of ${size(context, session.total)}")
+                    Note(
                         listOfNotNull(
                             "%.1f MB/s".format(session.speed / 1_000_000.0),
                             session.band.ifEmpty { null },
                             if (left < 0) null else "%d:%02d left".format(left / 60, left % 60),
-                        ).joinToString("  ·  "),
+                        ).joinToString(", "),
                     )
-                    TextButton({ ShareService.cancel(context) }) { Text("Cancel") }
+                    if (session.current.isNotEmpty()) FileCard(session.current, "Now moving")
+                    Quiet("Cancel") { ShareService.cancel(context) }
                 }
 
                 session.phase == Phase.DONE -> {
+                    Panes(1f)
                     Text(
-                        if (session.sending) "Sent to ${session.peer}" else "Received from ${session.peer}",
+                        "${files(session.count)}, ${size(context, session.total)}",
                         style = MaterialTheme.typography.titleLarge,
                     )
-                    Text("${files(session.count)}, ${size(context, session.total)}")
-                    session.received.forEach { file ->
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(file.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            TextButton({ openFile(context, file) }) { Text("Open") }
-                        }
-                    }
-                    Button({ ShareState.session = Session() }, Modifier.fillMaxWidth()) {
-                        Text(if (session.sending) "Send more" else "Done")
-                    }
+                    Note(if (session.sending) "Sent to ${session.peer}" else "Received from ${session.peer}")
+                    session.received.forEach { OpenCard(context, it) }
+                    Main("Back to Nearby Share") { ShareState.session = Session() }
                 }
 
                 session.phase == Phase.FAILED -> {
                     Text(session.message, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.error)
-                    Button({ ShareState.session = Session() }, Modifier.fillMaxWidth()) { Text("Try again") }
+                    Main("Try again") { ShareState.session = Session() }
                 }
 
                 else -> {
                     CircularProgressIndicator()
-                    Text(
+                    Note(
                         when {
                             session.phase == Phase.AWAITING -> "Connected to ${session.peer}. Waiting for them to accept"
                             session.peer.isNotEmpty() && session.sending -> "Connecting to ${session.peer}"
                             session.peer.isNotEmpty() -> "Connected to ${session.peer}"
                             else -> "Starting"
                         },
-                        textAlign = TextAlign.Center,
                     )
-                    TextButton({ ShareService.cancel(context) }) { Text("Cancel") }
+                    Quiet("Cancel") { ShareService.cancel(context) }
                 }
+            }
+            if (refused && session.phase == Phase.IDLE) {
+                Text("Nearby Share needs those permissions", color = MaterialTheme.colorScheme.error)
+                Quiet("Open app settings") {
+                    context.startActivity(
+                        Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.fromParts("package", context.packageName, null),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    editing?.let { draft ->
+        LumenDialog(
+            title = "Your name",
+            confirmLabel = "Save",
+            onConfirm = {
+                ShareName.set(context, draft.trim())
+                editing = null
+            },
+            onDismiss = { editing = null },
+        ) {
+            OutlinedTextField(draft, { editing = it.take(40) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Composable
+private fun Main(label: String, onClick: () -> Unit) {
+    Button(onClick, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(label) }
+}
+
+@Composable
+private fun Quiet(label: String, onClick: () -> Unit) {
+    FilledTonalButton(onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(label) }
+}
+
+@Composable
+private fun Note(text: String) {
+    Text(
+        text, style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+    )
+}
+
+@Composable
+private fun Avatar(name: String, side: Dp) {
+    Box(
+        Modifier.size(side).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            name.trim().take(1).uppercase(),
+            style = if (side > 48.dp) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
+    }
+}
+
+/** A rounded row for a person or a file, with an optional action at the end. */
+@Composable
+private fun FileCard(title: String, detail: String, person: String? = null, action: @Composable () -> Unit = {}) {
+    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 14.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (person != null) Avatar(person, 40.dp)
+            Column(Modifier.weight(1f)) {
+                Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                Text(detail, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            action()
+        }
+    }
+}
+
+@Composable
+private fun OpenCard(context: Context, file: SharedFile) {
+    FileCard(file.name, size(context, file.size)) { TextButton({ openFile(context, file) }) { Text("Open") } }
+}
+
+@Composable
+private fun Tile(title: String, detail: String, strong: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(28.dp),
+        color = if (strong) scheme.primary else scheme.surfaceContainerHigh,
+        contentColor = if (strong) scheme.onPrimary else scheme.onSurface,
+    ) {
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 28.dp)) {
+            Text(title, style = MaterialTheme.typography.titleLarge)
+            Text(detail, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+/** The three Lumen panes, filling in turn as a transfer moves. */
+@Composable
+private fun Panes(part: Float) {
+    val full = MaterialTheme.colorScheme.primary
+    val empty = MaterialTheme.colorScheme.primaryContainer
+    Canvas(Modifier.size(width = 206.dp, height = 190.dp)) {
+        val wide = 62.dp.toPx()
+        val gap = 10.dp.toPx()
+        listOf(0.5f, 0.72f, 0.96f).forEachIndexed { i, share ->
+            val x = i * (wide + gap)
+            val tall = size.height * share
+            val top = size.height - tall
+            val shape = Path().apply {
+                moveTo(x, top + tall * 0.24f)
+                lineTo(x + wide * 0.38f, top)
+                lineTo(x + wide, top)
+                lineTo(x + wide, size.height)
+                lineTo(x, size.height)
+                close()
+            }
+            clipPath(shape) {
+                drawRect(empty, Offset(x, top), Size(wide, tall))
+                val filled = tall * (part * 3 - i).coerceIn(0f, 1f)
+                drawRect(full, Offset(x, size.height - filled), Size(wide, filled))
             }
         }
     }

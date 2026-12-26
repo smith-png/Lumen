@@ -3,12 +3,6 @@ package com.example.ui.components
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
-import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
-import androidx.compose.material.icons.outlined.AddToQueue
-import androidx.compose.material.icons.outlined.RemoveCircleOutline
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -70,16 +64,16 @@ fun SelectionHeader(viewModel: LumenViewModel, playing: Boolean) {
     }
 
     val queue = if (!playing) emptyList() else listOf(
-        Act("Play next", Icons.AutoMirrored.Outlined.PlaylistPlay) {
+        Act("Play next", Ph.Queue) {
             done { items.asReversed().forEach { viewModel.enqueue(it, next = true) } }
         },
-        Act("Add to queue", Icons.Outlined.AddToQueue) {
+        Act("Add to queue", Ph.ListPlus) {
             done { items.forEach { viewModel.enqueue(it, next = false) } }
         },
     )
     val main = buildList {
-        add(Act("Add to playlist", Icons.AutoMirrored.Outlined.PlaylistAdd) { ItemActions.pickingPlaylist = true })
-        add(Act("Share", Icons.Outlined.Share) { done { files()?.share?.invoke(items) } })
+        add(Act("Add to playlist", Ph.Playlist) { ItemActions.pickingPlaylist = true })
+        add(Act("Share", Ph.ShareNetwork) { done { files()?.share?.invoke(items) } })
         if (files()?.canEdit != false) {
             add(Act("Delete", Ph.Trash) { files()?.delete?.invoke(items) { ItemActions.clear() } })
         }
@@ -104,7 +98,7 @@ fun SelectionHeader(viewModel: LumenViewModel, playing: Boolean) {
         }
     }
     val resume = if (!started) emptyList() else listOf(
-        Act("Remove from Continue Watching", Icons.Outlined.RemoveCircleOutline) {
+        Act("Remove from Continue Watching", Ph.MinusCircle) {
             val ids = items.map { it.id }
             scope.launch {
                 val store = PlaybackPositionStore(context)

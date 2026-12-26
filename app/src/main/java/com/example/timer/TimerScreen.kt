@@ -42,8 +42,6 @@ import androidx.compose.ui.unit.sp
 import com.example.ui.components.LumenChip
 import com.example.ui.components.LumenDialog
 import com.example.ui.icons.Ph
-import com.example.ui.screens.SettingsPage
-import com.example.ui.screens.SettingsScreen
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Date
@@ -83,7 +81,6 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
         }
     }
     val scene = Scene.entries.getOrElse(TimerPrefs.scene) { Scene.OFF }
-    var settings by remember { mutableStateOf<SettingsPage?>(null) }
     var immersive by rememberSaveable { mutableStateOf(false) }
     BackHandler(immersive) { immersive = false }
     // Timer stays awake while counting; Clock and immersive view stay awake while open.
@@ -156,16 +153,6 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
             Row(slide(0f, -2f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onBack) { Icon(Ph.X, "Close") }
                 Text(titles[mode], style = MaterialTheme.typography.titleLarge)
-                IconButton({
-                    settings = when (mode) {
-                        0 -> SettingsPage.POMODORO
-                        1 -> SettingsPage.TIMER
-                        else -> SettingsPage.CLOCK
-                    }
-                }) { Icon(Ph.GearSix, titles[mode] + " settings") }
-                if (mode != 2) {
-                    LumenChip("Alarm", false, { settings = SettingsPage.ALARM })
-                }
                 if (wide) {
                     Spacer(Modifier.weight(1f))
                     tabs()
@@ -229,9 +216,6 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
     if (!resting) ImmersiveView(context, mode, now, shown, { progress }, dialBounds, rootAt) { immersive = false }
     }
     }
-    }
-    settings?.let { page ->
-        SettingsScreen(page, onNavigate = { settings = it }, onClose = { settings = null }, onRescan = {}, single = true)
     }
 }
 

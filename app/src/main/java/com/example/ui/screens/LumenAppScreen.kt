@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.AppMenu
 import android.Manifest
 import android.app.Activity
 import android.content.ComponentName
@@ -457,41 +458,46 @@ fun LumenAppScreen(
                                     }
                                 }
 
-                                if (isTablet) {
-                                    TabletAdaptiveShell(
-                                        uiState = uiState,
-                                        isExpandedTwoPane = isExpandedTwoPane,
-                                        scrollStates = scrollStates,
-                                        onSelectTab = { tab ->
-                                            haptics.tick()
-                                            viewModel.selectTab(tab)
-                                        },
-                                        onRequestFullPermissions = { permissionLauncher.launch(requiredPermissions) },
-                                        onOpenSortSheet = { showSortSheet = true },
-                                        miniPlayerBar = miniBarContent,
-                                        onOpenSettings = { page ->
-                                            haptics.tick()
-                                            settingsPage = page
-                                        },
-                                        viewModel = viewModel,
-                                    )
-                                } else {
-                                    PhoneAdaptiveShell(
-                                        uiState = uiState,
-                                        scrollStates = scrollStates,
-                                        onSelectTab = { tab ->
-                                            haptics.tick()
-                                            viewModel.selectTab(tab)
-                                        },
-                                        onRequestFullPermissions = { permissionLauncher.launch(requiredPermissions) },
-                                        onOpenSortSheet = { showSortSheet = true },
-                                        miniPlayerBar = miniBarContent,
-                                        onOpenSettings = { page ->
-                                            haptics.tick()
-                                            settingsPage = page
-                                        },
-                                        viewModel = viewModel,
-                                    )
+                                AppMenu(onOpenSettings = { page ->
+                                    haptics.tick()
+                                    settingsPage = page
+                                }) {
+                                    if (isTablet) {
+                                        TabletAdaptiveShell(
+                                            uiState = uiState,
+                                            isExpandedTwoPane = isExpandedTwoPane,
+                                            scrollStates = scrollStates,
+                                            onSelectTab = { tab ->
+                                                haptics.tick()
+                                                viewModel.selectTab(tab)
+                                            },
+                                            onRequestFullPermissions = { permissionLauncher.launch(requiredPermissions) },
+                                            onOpenSortSheet = { showSortSheet = true },
+                                            miniPlayerBar = miniBarContent,
+                                            onOpenSettings = { page ->
+                                                haptics.tick()
+                                                settingsPage = page
+                                            },
+                                            viewModel = viewModel,
+                                        )
+                                    } else {
+                                        PhoneAdaptiveShell(
+                                            uiState = uiState,
+                                            scrollStates = scrollStates,
+                                            onSelectTab = { tab ->
+                                                haptics.tick()
+                                                viewModel.selectTab(tab)
+                                            },
+                                            onRequestFullPermissions = { permissionLauncher.launch(requiredPermissions) },
+                                            onOpenSortSheet = { showSortSheet = true },
+                                            miniPlayerBar = miniBarContent,
+                                            onOpenSettings = { page ->
+                                                haptics.tick()
+                                                settingsPage = page
+                                            },
+                                            viewModel = viewModel,
+                                        )
+                                    }
                                 }
                             }
                                 }

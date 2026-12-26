@@ -1,5 +1,6 @@
 package com.example.share
 
+import androidx.compose.runtime.mutableIntStateOf
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -25,6 +26,7 @@ data class Session(
     val band: String = "",
     val message: String = "",
     val received: List<SharedFile> = emptyList(),
+    val offered: List<Pair<String, Long>> = emptyList(), // names and sizes awaiting an answer
 ) {
     val active get() = phase != Phase.IDLE && phase != Phase.DONE && phase != Phase.FAILED
 }
@@ -64,11 +66,18 @@ object ShareName {
         Settings.Global.getString(context.contentResolver, "device_name")?.takeIf { it.isNotBlank() }
             ?: Build.MODEL
 
-    fun saved(context: Context): String = prefs(context).getString("name", "") ?: ""
+    // Bumped on every change, so screens showing the name redraw.
+    private var revision by mutableIntStateOf(0)
+
+    fun saved(context: Context): String {
+        revision
+        return prefs(context).getString("name", "") ?: ""
+    }
 
     fun get(context: Context): String = saved(context).trim().ifEmpty { deviceName(context) }.take(40)
 
     fun set(context: Context, name: String) {
         prefs(context).edit().putString("name", name.take(40)).apply()
+        revision++
     }
 }

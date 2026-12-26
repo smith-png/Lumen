@@ -1,5 +1,9 @@
 package com.example.ui.components
 
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.layout.imePadding
+import com.example.share.ShareName
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -74,6 +78,18 @@ fun PermissionGateScreen(
     fun manages() = Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager()
     var files by remember { mutableStateOf(manages()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { files = manages() }
+    val seen = remember { context.getSharedPreferences("lumen_onboarding", android.content.Context.MODE_PRIVATE) }
+    var askName by remember {
+        mutableStateOf(!seen.getBoolean("named", false) && ShareName.saved(context).isBlank())
+    }
+    if (askName) {
+        NameStep(modifier) { name ->
+            if (name.isNotBlank()) ShareName.set(context, name.trim())
+            seen.edit().putBoolean("named", true).apply()
+            askName = false
+        }
+        return
+    }
 
     Box(
         modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
@@ -83,6 +99,11 @@ fun PermissionGateScreen(
         Column(Modifier.widthIn(max = 420.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             LumenLogoLockup(emblemHeight = 32.dp, contentDescription = stringResource(R.string.cd_lumen_logo))
             Spacer(Modifier.height(32.dp))
+            val name = ShareName.saved(context).trim()
+            if (name.isNotEmpty()) {
+                Text("Hi $name", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground)
+                Spacer(Modifier.height(16.dp))
+            }
             AccessRow(
                 "Media", if (denied) "Turn on in Settings" else "Required", media,
                 if (denied) "Settings" else "Allow", "grant_media_access_button",
@@ -108,6 +129,32 @@ fun PermissionGateScreen(
             PillAction(
                 "Continue", onContinue, Modifier.fillMaxWidth(), primary = true, enabled = media || canSkip,
             )
+        }
+    }
+}
+
+/** Asks what to call the user. An empty result means they skipped. */
+@Composable
+private fun NameStep(modifier: Modifier, onDone: (String) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    Box(
+        modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+            .systemBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(Modifier.widthIn(max = 420.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            LumenLogoLockup(emblemHeight = 32.dp, contentDescription = stringResource(R.string.cd_lumen_logo))
+            Spacer(Modifier.height(32.dp))
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it.take(40) },
+                label = { Text("What should we call you?") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(16.dp))
+            PillAction("Continue", { onDone(name) }, Modifier.fillMaxWidth(), primary = true, enabled = name.isNotBlank())
+            TextButton({ onDone("") }) { Text("Skip") }
         }
     }
 }

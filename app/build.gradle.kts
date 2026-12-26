@@ -3,6 +3,11 @@ plugins {
   alias(libs.plugins.kotlin.compose)
 }
 
+// A release tag such as v3.2.5 sets the version; other builds use the fallback.
+val appVersion = System.getenv("GITHUB_REF_NAME").orEmpty().removePrefix("v")
+  .takeIf { it.matches(Regex("\\d+\\.\\d{1,2}\\.\\d{1,2}")) } ?: "3.2.5"
+val versionParts = appVersion.split(".").map { it.toInt() }
+
 android {
   namespace = "com.example"
   compileSdk { version = release(37) { minorApiLevel = 0 } }
@@ -11,8 +16,8 @@ android {
     applicationId = "com.aistudio.lumen.xkrqmp"
     minSdk = 26
     targetSdk = 37
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = versionParts[0] * 10_000 + versionParts[1] * 100 + versionParts[2]
+    versionName = appVersion
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -72,8 +77,6 @@ android {
 dependencies {
   implementation(platform(libs.androidx.compose.bom))
   implementation(libs.androidx.activity.compose)
-  implementation(libs.androidx.compose.material.icons.core)
-  implementation(libs.androidx.compose.material.icons.extended)
   implementation(libs.androidx.compose.material3)
   implementation(libs.androidx.compose.material3.windowsize)
   implementation(libs.androidx.compose.ui)
@@ -95,7 +98,6 @@ dependencies {
   implementation(libs.androidx.media3.session)
   implementation(libs.androidx.media3.ui.compose)
   implementation(libs.kotlinx.coroutines.android)
-  implementation(libs.kotlinx.coroutines.core)
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)
   testImplementation(libs.androidx.junit)

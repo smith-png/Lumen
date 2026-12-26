@@ -33,7 +33,7 @@
         android:padding="12dp">
 
         <TextView
-            android:id="@+id/widget_title"
+            android:id="@+id/widget_title" android:fontFamily="@font/manrope_bold"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
@@ -42,7 +42,7 @@
             android:textSize="15sp" />
 
         <TextView
-            android:id="@+id/widget_left"
+            android:id="@+id/widget_left" android:fontFamily="@font/manrope_medium"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:textColor="#B3FFFFFF"

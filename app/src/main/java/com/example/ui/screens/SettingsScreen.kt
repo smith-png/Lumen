@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import androidx.compose.material3.OutlinedTextField
+import com.example.ui.components.LumenLogoLockup
+import com.example.share.ShareName
 import androidx.compose.ui.graphics.Color
 import com.example.ui.components.rowDivider
 import kotlinx.coroutines.withContext
@@ -75,6 +78,7 @@ import com.example.ui.theme.AccentStore
 
 enum class SettingsPage(val title: String, val summary: String = "", val group: String = "") {
     ROOT("Settings"),
+    PROFILE("Profile", "Your name", "General"),
     APPEARANCE("Appearance", "Theme and accent", "General"),
     PERMISSIONS("Permissions", "Check and fix access", "General"),
     PLAYBACK("Playback", "Resume, speed, decoder", "Media player"),
@@ -97,16 +101,15 @@ fun SettingsScreen(
     onNavigate: (SettingsPage?) -> Unit,
     onClose: () -> Unit,
     onRescan: () -> Unit,
-    single: Boolean = false, // only this page, as opened from the timers screen
 ) {
     val config = LocalConfiguration.current
-    val wide = !single && config.screenWidthDp >= 840 && config.screenHeightDp >= 480
+    val wide = config.screenWidthDp >= 840 && config.screenHeightDp >= 480
     val back = {
         onNavigate(
             when (page) {
                 SettingsPage.ROOT -> null
                 SettingsPage.ACCENT -> SettingsPage.APPEARANCE
-                else -> if (wide || single) null else SettingsPage.ROOT
+                else -> if (wide) null else SettingsPage.ROOT
             },
         )
     }
@@ -148,6 +151,7 @@ fun SettingsScreen(
                                 haptics.tick()
                                 onNavigate(SettingsPage.ACCENT)
                             })
+                            SettingsPage.PROFILE -> ProfileSection()
                             SettingsPage.PERMISSIONS -> PermissionSection()
                             SettingsPage.PLAYBACK -> PlaybackSection()
                             SettingsPage.GESTURES -> GestureSection()
@@ -261,6 +265,7 @@ private fun FolderList(onOpen: (SettingsPage) -> Unit) {
 @Composable
 private fun FolderPill(folder: SettingsPage, modifier: Modifier, onClick: () -> Unit) {
     val icon = when (folder) {
+        SettingsPage.PROFILE -> Ph.UserCircle
         SettingsPage.APPEARANCE -> Ph.Palette
         SettingsPage.PERMISSIONS -> Ph.ShieldCheck
         SettingsPage.PLAYBACK, SettingsPage.GESTURES -> Ph.PlayFill
@@ -532,39 +537,83 @@ internal fun openPhoneInfo(context: android.content.Context): Boolean = listOf(
 }
 
 @Composable
-private fun AboutSection() {
-    val links = androidx.compose.ui.platform.LocalUriHandler.current
+private fun ProfileSection() {
+    val context = LocalContext.current
+    var name by remember { mutableStateOf(ShareName.saved(context)) }
     SettingsCard {
-        Text("Lumen ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
-        Text(
-            "A clean video and music player for the files on your device.",
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(top = 4.dp),
+        OutlinedTextField(
+            value = name,
+            onValueChange = {
+                name = it.take(40)
+                ShareName.set(context, name)
+            },
+            label = { Text("Your name") },
+            placeholder = { Text(ShareName.get(context)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
         )
         Text(
-            "• Plays videos and music, with background audio\n" +
-                "• Gestures for seeking, volume and brightness\n" +
-                "• Subtitles, playlists and a sleep timer\n" +
-                "• AMOLED black and accent colours",
+            "Stays on this device. Others see it when you use Nearby Share.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp),
         )
     }
-    SettingsCard(onClick = { runCatching { links.openUri("https://github.com/smith-png") } }) {
+}
+
+@Composable
+private fun AboutSection() {
+    val links = androidx.compose.ui.platform.LocalUriHandler.current
+    SettingsCard {
+        LumenLogoLockup(emblemHeight = 40.dp)
+        Text(
+            "Version ${BuildConfig.VERSION_NAME}",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(top = 12.dp),
+        )
+        Text("A clean video and music player for the files on your device.", style = MaterialTheme.typography.bodyMedium)
+    }
+    AboutCard(
+        "What's new",
+        "• A redesigned Nearby Share, with Accept in the notification\n" +
+            "• A menu for Nearby Share, Phone info and About\n" +
+            "• Your own profile name\n" +
+            "• A simpler time page\n" +
+            "• Cleaner icon and widget fonts",
+    )
+    AboutCard(
+        "Features",
+        "• Video and music, with background audio\n" +
+            "• Gestures for seeking, volume and brightness\n" +
+            "• Subtitles, playlists and bookmarks\n" +
+            "• Pomodoro, timer, clock and widgets\n" +
+            "• Nearby Share between devices",
+    )
+    SettingsCard(onClick = { runCatching { links.openUri("https://github.com/smith-png/Lumen") } }) {
         Text("Made by smith-png", style = MaterialTheme.typography.titleMedium)
         Text(
-            "github.com/smith-png",
+            "github.com/smith-png/Lumen",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.primary,
         )
     }
+    AboutCard(
+        "Licences",
+        "Phosphor icons (MIT)\nFFmpeg (LGPL), via io.put:media3-ffmpeg-decoder\n" +
+            "AndroidX, Media3, Coil, Haze and ZXing (Apache 2.0)\n" +
+            "DM Sans, Manrope, Syne and Big Shoulders fonts (OFL)",
+    )
+}
+
+@Composable
+private fun AboutCard(title: String, body: String) {
     SettingsCard {
-        Text("Licences", style = MaterialTheme.typography.titleMedium)
+        Text(title, style = MaterialTheme.typography.titleMedium)
         Text(
-            "Icons by Phosphor (MIT licence)\nAudio decoding by FFmpeg (LGPL), via io.put:media3-ffmpeg-decoder",
-            style = MaterialTheme.typography.labelMedium,
+            body,
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp),
         )
     }
 }
