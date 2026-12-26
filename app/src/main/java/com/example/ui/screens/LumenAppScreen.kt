@@ -130,6 +130,18 @@ fun LumenAppScreen(
         onboarded = true
     }
     var showSortSheet by remember { mutableStateOf(false) }
+    // A file, widget or running playback goes straight to its page.
+    val external = remember {
+        val intent = activity?.intent
+        intent?.action == android.content.Intent.ACTION_VIEW &&
+            intent.flags and android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
+    }
+    val defaultModule = remember { HomeStore.defaultModule(context) }
+    var showHome by rememberSaveable {
+        mutableStateOf(defaultModule == null && !external && !com.example.playback.PlayerTools.isPlaying)
+    }
+    var defaultOpened by rememberSaveable { mutableStateOf(external) }
+    var moduleDialog by rememberSaveable { mutableStateOf<HomeModule?>(null) }
     var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     // Saveable, so the splash plays on a fresh launch and not when the activity is recreated.
     var splashDismissed by rememberSaveable { mutableStateOf(false) }
@@ -372,6 +384,7 @@ fun LumenAppScreen(
                     LocalAnimatedVisibilityScope provides this@AnimatedContent,
                 ) {
                     if (activeSession != null) {
+                        LaunchedEffect(Unit) { showHome = false }
                         LumenPlayerOverlay(
                             session = activeSession,
                             player = mediaController,
@@ -458,7 +471,31 @@ fun LumenAppScreen(
                                     }
                                 }
 
-                                AppMenu(onOpenSettings = { page ->
+                                if (showHome) {
+                                    HomeScreen(
+                                        status = "${uiState.videos.size} videos · ${uiState.audios.size} songs",
+                                        onModule = { module ->
+                                            haptics.tick()
+                                            when (module) {
+                                                HomeModule.MEDIA -> showHome = false
+                                                HomeModule.TIMERS -> {
+                                                    showHome = false
+                                                    openTimers(context)
+                                                }
+                                                else -> moduleDialog = module
+                                            }
+                                        },
+                                        onResumeVideo = { uri, id ->
+                                            showHome = false
+                                            viewModel.openExternal(uri, "video/*", id)
+                                        },
+                                        onResumeTimer = { mode ->
+                                            showHome = false
+                                            openTimers(context, mode)
+                                        },
+                                        bottomBar = miniBarContent,
+                                    )
+                                } else AppMenu(onHome = { showHome = true }, onOpenSettings = { page ->
                                     haptics.tick()
                                     settingsPage = page
                                 }) {
@@ -593,6 +630,18 @@ fun LumenAppScreen(
                 }
             }
         }
+
+        LaunchedEffect(splashDismissed, onboarded) {
+            if (splashDismissed && onboarded && !defaultOpened) {
+                defaultOpened = true
+                when (defaultModule) {
+                    HomeModule.TIMERS -> openTimers(context)
+                    HomeModule.NOTES, HomeModule.MISC -> moduleDialog = defaultModule
+                    else -> Unit
+                }
+            }
+        }
+        moduleDialog?.let { ModuleDialog(it) { moduleDialog = null } }
 
         AnimatedVisibility(
             visible = !splashDismissed && fullScreenSession == null,

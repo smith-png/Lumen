@@ -396,6 +396,12 @@ private fun LibrarySection(onRescan: () -> Unit) {
     val scope = rememberCoroutineScope()
     var confirm by remember { mutableStateOf<String?>(null) }
     var done by remember { mutableStateOf("") }
+    var opensOn by remember { mutableStateOf(HomeStore.defaultModule(context)) }
+    ActionRow("Open Lumen to: ${opensOn?.title ?: "Welcome screen"}") {
+        // Steps through the welcome screen and each module.
+        opensOn = HomeModule.entries.getOrNull((opensOn?.ordinal ?: -1) + 1)
+        HomeStore.setDefault(context, opensOn)
+    }
     // Both destructive actions need a second tap.
     val backupContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val backupScope = rememberCoroutineScope()

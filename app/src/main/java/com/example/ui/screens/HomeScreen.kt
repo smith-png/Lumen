@@ -1,0 +1,239 @@
+package com.example.ui.screens
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.games.GamesActivity
+import com.example.share.ShareActivity
+import com.example.share.ShareName
+import com.example.timer.CountdownTimer
+import com.example.timer.Pomodoro
+import com.example.timer.PomodoroActivity
+import com.example.ui.components.LumenDialog
+import com.example.ui.components.LumenEmblem
+import com.example.ui.components.rememberLumenHaptics
+import com.example.ui.icons.Ph
+import kotlinx.coroutines.delay
+
+internal enum class HomeModule(val title: String, val detail: String) {
+    NOTES("Notes", "Coming later"),
+    MEDIA("Media Player", "Videos and music"),
+    TIMERS("Timers", "Pomodoro, timer, clock"),
+    MISC("Miscellaneous", "Games and sharing"),
+}
+
+/** The module Lumen opens straight into; null shows the welcome screen. */
+internal object HomeStore {
+    private fun prefs(context: Context) = context.getSharedPreferences("lumen_home", Context.MODE_PRIVATE)
+
+    fun defaultModule(context: Context): HomeModule? {
+        val saved = prefs(context).getString("default", null)
+        return HomeModule.entries.firstOrNull { it.name == saved }
+    }
+
+    fun setDefault(context: Context, module: HomeModule?) {
+        prefs(context).edit().putString("default", module?.name).apply()
+    }
+}
+
+private fun moduleIcon(module: HomeModule): ImageVector = when (module) {
+    HomeModule.NOTES -> Ph.Notebook
+    HomeModule.MEDIA -> Ph.FilmStrip
+    HomeModule.TIMERS -> Ph.Timer
+    HomeModule.MISC -> Ph.SquaresFour
+}
+
+private class LastVideo(val id: Long, val uri: Uri, val title: String)
+
+private fun lastVideo(context: Context): LastVideo? {
+    val saved = context.getSharedPreferences("lumen_widget", Context.MODE_PRIVATE)
+    val uri = saved.getString("uri", null)?.let(Uri::parse) ?: return null
+    // A deleted file has no row left, so it is not offered.
+    val exists = runCatching {
+        context.contentResolver.query(uri, arrayOf("_id"), null, null, null)?.use { it.moveToFirst() }
+    }.getOrNull() == true
+    return if (exists) LastVideo(saved.getLong("id", 0L), uri, saved.getString("title", null) ?: "Video") else null
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun HomeScreen(
+    status: String,
+    onModule: (HomeModule) -> Unit,
+    onResumeVideo: (Uri, Long) -> Unit,
+    onResumeTimer: (Int) -> Unit,
+    bottomBar: @Composable () -> Unit,
+) {
+    val context = LocalContext.current
+    val haptics = rememberLumenHaptics()
+    var default by remember { mutableStateOf(HomeStore.defaultModule(context)) }
+    val name = ShareName.saved(context).trim()
+    val hi = if (name.isEmpty()) "Hi" else "Hi $name"
+    val greetings = listOf("$hi, what’s cooking?", "$hi, ready when you are", "$hi, what shall we open?")
+    var greeting by remember { mutableIntStateOf(0) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val video = remember { lastVideo(context) }
+    LaunchedEffect(Unit) {
+        Pomodoro.load(context)
+        CountdownTimer.load(context)
+        var seconds = 0
+        while (true) {
+            delay(1000L)
+            now = System.currentTimeMillis()
+            if (++seconds % 6 == 0) greeting = (greeting + 1) % 3
+        }
+    }
+
+    Column(Modifier.fillMaxSize().systemBarsPadding()) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val columns = if (maxWidth >= 700.dp) 4 else 2
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                Spacer(Modifier.height(16.dp))
+                LumenEmblem(height = 64.dp, contentDescription = "Lumen")
+                AnimatedContent(
+                    greetings[greeting],
+                    transitionSpec = {
+                        (slideInVertically { it / 2 } + fadeIn()) togetherWith
+                            (slideOutVertically { -it / 2 } + fadeOut())
+                    },
+                    label = "greeting",
+                ) {
+                    Text(it, style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
+                }
+                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainer) {
+                    Text(status, Modifier.padding(16.dp, 6.dp), style = MaterialTheme.typography.labelLarge)
+                }
+                Column(Modifier.widthIn(max = 880.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    HomeModule.entries.chunked(columns).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            row.forEach { module ->
+                                Column(
+                                    Modifier.weight(1f)
+                                        .clip(RoundedCornerShape(24.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                                        .combinedClickable(
+                                            onClick = { onModule(module) },
+                                            onLongClickLabel = "Set as default",
+                                            onLongClick = {
+                                                haptics.click()
+                                                default = if (default == module) null else module
+                                                HomeStore.setDefault(context, default)
+                                            },
+                                        )
+                                        .padding(20.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(
+                                        moduleIcon(module), null, Modifier.size(32.dp),
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                    Text(module.title, style = MaterialTheme.typography.titleMedium, maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        if (default == module) "Default" else module.detail,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (default == module) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        minLines = 2,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Text(
+                    "Hold a card to make it your default",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                val timers = listOf(
+                    Triple("Pomodoro", Pomodoro.endAt, 0),
+                    Triple("Timer", CountdownTimer.endAt, 1),
+                ).filter { it.second > now }
+                if (video != null || timers.isNotEmpty()) {
+                    Column(Modifier.widthIn(max = 880.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Continue", style = MaterialTheme.typography.titleMedium)
+                        if (video != null) {
+                            ContinueRow(Ph.FilmStrip, video.title, "Last video") { onResumeVideo(video.uri, video.id) }
+                        }
+                        timers.forEach { (label, endAt, mode) ->
+                            val left = (endAt - now) / 1000L
+                            ContinueRow(Ph.Timer, label, "%d:%02d left".format(left / 60, left % 60)) {
+                                onResumeTimer(mode)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        bottomBar()
+    }
+}
+
+@Composable
+private fun ContinueRow(icon: ImageVector, title: String, detail: String, onClick: () -> Unit) {
+    Surface(onClick, shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+        Row(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+            Column(Modifier.weight(1f)) {
+                Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(detail, style = MaterialTheme.typography.bodySmall)
+            }
+            Icon(Ph.CaretRight, null)
+        }
+    }
+}
+
+internal fun openTimers(context: Context, mode: Int = 0) {
+    context.startActivity(Intent(context, PomodoroActivity::class.java).putExtra("mode", mode))
+}
+
+/** Notes and Miscellaneous until they have pages of their own. */
+@Composable
+internal fun ModuleDialog(module: HomeModule, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    LumenDialog(module.title, "Close", onDismiss, onDismiss) {
+        if (module == HomeModule.NOTES) {
+            Text("Notes is not built yet.")
+        } else {
+            TextButton({ onDismiss(); context.startActivity(Intent(context, GamesActivity::class.java)) }) {
+                Text("Games")
+            }
+            if (ShareActivity.supported) {
+                TextButton({ onDismiss(); ShareActivity.open(context) }) { Text("Nearby Share") }
+            }
+        }
+    }
+}

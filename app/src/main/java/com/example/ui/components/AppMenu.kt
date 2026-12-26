@@ -39,7 +39,11 @@ fun AppMenuButton(modifier: Modifier = Modifier) {
 
 /** The side menu for extras, drawn over the library. */
 @Composable
-fun AppMenu(onOpenSettings: (SettingsPage) -> Unit, content: @Composable () -> Unit) {
+fun AppMenu(
+    onOpenSettings: (SettingsPage) -> Unit,
+    onHome: () -> Unit = {},
+    content: @Composable () -> Unit,
+) {
     val context = LocalContext.current
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -67,6 +71,7 @@ fun AppMenu(onOpenSettings: (SettingsPage) -> Unit, content: @Composable () -> U
                     }
                     HorizontalDivider(Modifier.padding(vertical = 8.dp))
                     LaunchedEffect(Unit) { Pomodoro.load(context) }
+                    MenuRow(Ph.House, "Home") { close(onHome) }
                     MenuRow(Ph.Timer, "Timer", if (Pomodoro.endAt > 0L) "Running" else null) {
                         close { context.startActivity(Intent(context, PomodoroActivity::class.java)) }
                     }
