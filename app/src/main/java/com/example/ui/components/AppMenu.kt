@@ -1,6 +1,5 @@
 package com.example.ui.components
 
-import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.Alignment
@@ -16,15 +15,21 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.games.GamesActivity
-import com.example.share.ShareActivity
 import com.example.share.ShareName
 import com.example.timer.Pomodoro
-import com.example.timer.PomodoroActivity
+import com.example.timer.CountdownTimer
+import com.example.ui.screens.HomeModule
+import com.example.ui.screens.moduleIcon
+import androidx.compose.foundation.clickable
 import com.example.ui.icons.Ph
 import com.example.ui.screens.SettingsPage
 import com.example.ui.theme.AccentStore
 import kotlinx.coroutines.launch
+
+/** Set while a full-screen view should not be swiped into the menu. */
+internal object MenuLock {
+    var locked by mutableStateOf(false)
+}
 
 /** Opens the side menu; null where there is no menu. */
 val LocalOpenMenu = staticCompositionLocalOf<(() -> Unit)?> { null }
@@ -39,9 +44,11 @@ fun AppMenuButton(modifier: Modifier = Modifier) {
 
 /** The side menu for extras, drawn over the library. */
 @Composable
-fun AppMenu(
+internal fun AppMenu(
+    current: HomeModule,
+    onModule: (HomeModule) -> Unit,
+    onHome: () -> Unit,
     onOpenSettings: (SettingsPage) -> Unit,
-    onHome: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -54,33 +61,41 @@ fun AppMenu(
     ModalNavigationDrawer(
         drawerState = drawer,
         // Swipe right to open. Rows that scroll sideways keep their own swipes.
-        gesturesEnabled = true,
+        gesturesEnabled = !MenuLock.locked || drawer.isOpen,
         drawerContent = {
             ModalDrawerSheet(Modifier.width(300.dp)) {
-                // The wordmark and theme switch stay put; only the rows scroll.
-                LumenLogoLockup(
-                    // The emblem draws at 1.25x, so this is 30dp, sitting where the rail's button is.
-                    Modifier.padding(start = 25.dp, top = 21.dp, bottom = 8.dp),
-                    emblemHeight = 24.dp,
-                    contentDescription = "Lumen",
-                )
+                val name = ShareName.saved(context).trim()
+                // Who you are at the top, the modules in the middle, the rest at the bottom.
+                Row(
+                    Modifier.fillMaxWidth()
+                        .clickable { close { onOpenSettings(SettingsPage.PROFILE) } }
+                        .padding(24.dp, 20.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    LumenEmblem(height = 28.dp, contentDescription = "Lumen")
+                    Text(name.ifEmpty { "Set your name" }, style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                HorizontalDivider(Modifier.padding(horizontal = 12.dp))
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(12.dp)) {
-                    val name = ShareName.saved(context).trim()
-                    MenuRow(Ph.UserCircle, name.ifEmpty { "Set your name" }) {
-                        close { onOpenSettings(SettingsPage.PROFILE) }
+                    LaunchedEffect(Unit) {
+                        Pomodoro.load(context)
+                        CountdownTimer.load(context)
                     }
-                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                    LaunchedEffect(Unit) { Pomodoro.load(context) }
                     MenuRow(Ph.House, "Home") { close(onHome) }
-                    MenuRow(Ph.Timer, "Timer", if (Pomodoro.endAt > 0L) "Running" else null) {
-                        close { context.startActivity(Intent(context, PomodoroActivity::class.java)) }
+                    HomeModule.entries.forEach { module ->
+                        val running = module == HomeModule.TIMERS &&
+                            (Pomodoro.endAt > 0L || CountdownTimer.endAt > 0L)
+                        MenuRow(
+                            moduleIcon(module), module.title,
+                            status = if (running) "Running" else null,
+                            selected = module == current,
+                        ) { close { onModule(module) } }
                     }
-                    MenuRow(Ph.GameController, "Games") {
-                        close { context.startActivity(Intent(context, GamesActivity::class.java)) }
-                    }
-                    if (ShareActivity.supported) {
-                        MenuRow(Ph.ShareNetwork, "Nearby Share") { close { ShareActivity.open(context) } }
-                    }
+                }
+                HorizontalDivider(Modifier.padding(horizontal = 12.dp))
+                Column(Modifier.padding(horizontal = 12.dp)) {
                     MenuRow(Ph.GearSix, "Settings") { close { onOpenSettings(SettingsPage.ROOT) } }
                     MenuRow(Ph.Info, "About") { close { onOpenSettings(SettingsPage.ABOUT) } }
                 }
@@ -94,7 +109,13 @@ fun AppMenu(
 }
 
 @Composable
-private fun MenuRow(icon: ImageVector, label: String, status: String? = null, onClick: () -> Unit) {
+private fun MenuRow(
+    icon: ImageVector,
+    label: String,
+    status: String? = null,
+    selected: Boolean = false,
+    onClick: () -> Unit,
+) {
     NavigationDrawerItem(
         label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         icon = {
@@ -104,7 +125,7 @@ private fun MenuRow(icon: ImageVector, label: String, status: String? = null, on
             }
         },
         badge = status?.let { { Text(it, color = MaterialTheme.colorScheme.primary) } },
-        selected = false,
+        selected = selected,
         onClick = onClick,
     )
 }

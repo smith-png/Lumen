@@ -1,5 +1,7 @@
 package com.example.timer
 
+import com.example.ui.components.AppMenuButton
+import com.example.ui.components.MenuLock
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -123,7 +125,11 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
             bars?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             bars?.hide(WindowInsetsCompat.Type.systemBars())
         }
-        onDispose { bars?.show(WindowInsetsCompat.Type.systemBars()) }
+        MenuLock.locked = immersive
+        onDispose {
+            MenuLock.locked = false
+            bars?.show(WindowInsetsCompat.Type.systemBars())
+        }
     }
 
     val titles = listOf("Pomodoro", "Timer", "Clock")
@@ -214,6 +220,7 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
         val header: @Composable () -> Unit = {
             Row(slide(0f, -2f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onBack) { Icon(Ph.X, "Close") }
+                AppMenuButton()
                 AnimatedContent(titles[mode], transitionSpec = { modeChange() }, label = "title") {
                     Text(it, style = MaterialTheme.typography.titleLarge)
                 }

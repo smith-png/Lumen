@@ -1,5 +1,9 @@
 package com.example.timer
 
+import android.content.Intent
+import com.example.MainActivity
+import com.example.ui.components.AppMenu
+import com.example.ui.screens.HomeModule
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
@@ -27,7 +31,21 @@ class PomodoroActivity : ComponentActivity() {
         setContent {
             LumenTheme {
                 Surface(Modifier.fillMaxSize()) {
-                    TimeScreen(start, onBack = ::finish)
+                    // Other pages live in the main screen, so the menu hands over to it.
+                    fun go(extras: Intent.() -> Unit) {
+                        startActivity(
+                            Intent(this@PomodoroActivity, MainActivity::class.java)
+                                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                                .apply(extras),
+                        )
+                        finish()
+                    }
+                    AppMenu(
+                        current = HomeModule.TIMERS,
+                        onModule = { module -> if (module != HomeModule.TIMERS) go { putExtra("module", module.name) } },
+                        onHome = { go { putExtra("home", true) } },
+                        onOpenSettings = { page -> go { putExtra("settings", page.name) } },
+                    ) { TimeScreen(start, onBack = ::finish) }
                 }
             }
         }

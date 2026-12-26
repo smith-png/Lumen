@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import com.example.ui.components.AppMenu
 import android.Manifest
 import android.app.Activity
@@ -130,6 +131,7 @@ fun LumenAppScreen(
         onboarded = true
     }
     var showSortSheet by remember { mutableStateOf(false) }
+    var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     // A file, widget or running playback goes straight to its page.
     val external = remember {
         val intent = activity?.intent
@@ -141,8 +143,31 @@ fun LumenAppScreen(
         mutableStateOf(defaultModule == null && !external && !com.example.playback.PlayerTools.isPlaying)
     }
     var defaultOpened by rememberSaveable { mutableStateOf(external) }
-    var moduleDialog by rememberSaveable { mutableStateOf<HomeModule?>(null) }
-    var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+    var section by rememberSaveable {
+        mutableStateOf(defaultModule?.takeIf { it == HomeModule.NOTES || it == HomeModule.MISC } ?: HomeModule.MEDIA)
+    }
+    val openModule: (HomeModule) -> Unit = { module ->
+        showHome = false
+        if (module == HomeModule.TIMERS) openTimers(context) else section = module
+    }
+    LaunchedEffect(HomeRoute.module, HomeRoute.settings, HomeRoute.home) {
+        HomeRoute.module?.let {
+            defaultOpened = true
+            openModule(it)
+            HomeRoute.module = null
+        }
+        HomeRoute.settings?.let {
+            defaultOpened = true
+            showHome = false
+            settingsPage = it
+            HomeRoute.settings = null
+        }
+        if (HomeRoute.home) {
+            defaultOpened = true
+            showHome = true
+            HomeRoute.home = false
+        }
+    }
     // Saveable, so the splash plays on a fresh launch and not when the activity is recreated.
     var splashDismissed by rememberSaveable { mutableStateOf(false) }
     var splashPlayed by remember { mutableStateOf(false) }
@@ -476,17 +501,11 @@ fun LumenAppScreen(
                                         status = "${uiState.videos.size} videos · ${uiState.audios.size} songs",
                                         onModule = { module ->
                                             haptics.tick()
-                                            when (module) {
-                                                HomeModule.MEDIA -> showHome = false
-                                                HomeModule.TIMERS -> {
-                                                    showHome = false
-                                                    openTimers(context)
-                                                }
-                                                else -> moduleDialog = module
-                                            }
+                                            openModule(module)
                                         },
                                         onResumeVideo = { uri, id ->
                                             showHome = false
+                                            section = HomeModule.MEDIA
                                             viewModel.openExternal(uri, "video/*", id)
                                         },
                                         onResumeTimer = { mode ->
@@ -495,11 +514,19 @@ fun LumenAppScreen(
                                         },
                                         bottomBar = miniBarContent,
                                     )
-                                } else AppMenu(onHome = { showHome = true }, onOpenSettings = { page ->
-                                    haptics.tick()
-                                    settingsPage = page
-                                }) {
-                                    if (isTablet) {
+                                } else AppMenu(
+                                    current = section,
+                                    onModule = openModule,
+                                    onHome = { showHome = true },
+                                    onOpenSettings = { page ->
+                                        haptics.tick()
+                                        settingsPage = page
+                                    },
+                                ) {
+                                    if (section != HomeModule.MEDIA) {
+                                        BackHandler { section = HomeModule.MEDIA }
+                                        ModulePage(section, miniBarContent)
+                                    } else if (isTablet) {
                                         TabletAdaptiveShell(
                                             uiState = uiState,
                                             isExpandedTwoPane = isExpandedTwoPane,
@@ -634,14 +661,9 @@ fun LumenAppScreen(
         LaunchedEffect(splashDismissed, onboarded) {
             if (splashDismissed && onboarded && !defaultOpened) {
                 defaultOpened = true
-                when (defaultModule) {
-                    HomeModule.TIMERS -> openTimers(context)
-                    HomeModule.NOTES, HomeModule.MISC -> moduleDialog = defaultModule
-                    else -> Unit
-                }
+                if (defaultModule == HomeModule.TIMERS) openTimers(context)
             }
         }
-        moduleDialog?.let { ModuleDialog(it) { moduleDialog = null } }
 
         AnimatedVisibility(
             visible = !splashDismissed && fullScreenSession == null,

@@ -33,7 +33,7 @@ import com.example.share.ShareName
 import com.example.timer.CountdownTimer
 import com.example.timer.Pomodoro
 import com.example.timer.PomodoroActivity
-import com.example.ui.components.LumenDialog
+import com.example.ui.components.AppMenuButton
 import com.example.ui.components.LumenEmblem
 import com.example.ui.components.rememberLumenHaptics
 import com.example.ui.icons.Ph
@@ -60,7 +60,7 @@ internal object HomeStore {
     }
 }
 
-private fun moduleIcon(module: HomeModule): ImageVector = when (module) {
+internal fun moduleIcon(module: HomeModule): ImageVector = when (module) {
     HomeModule.NOTES -> Ph.Notebook
     HomeModule.MEDIA -> Ph.FilmStrip
     HomeModule.TIMERS -> Ph.Timer
@@ -220,20 +220,51 @@ internal fun openTimers(context: Context, mode: Int = 0) {
     context.startActivity(Intent(context, PomodoroActivity::class.java).putExtra("mode", mode))
 }
 
-/** Notes and Miscellaneous until they have pages of their own. */
+/** A request from another screen's menu to show a page here. */
+internal object HomeRoute {
+    var module by mutableStateOf<HomeModule?>(null)
+    var settings by mutableStateOf<SettingsPage?>(null)
+    var home by mutableStateOf(false)
+
+    fun read(intent: Intent?) {
+        if (intent == null) return
+        intent.getStringExtra("module")?.let { name -> module = HomeModule.entries.firstOrNull { it.name == name } }
+        intent.getStringExtra("settings")?.let { name -> settings = SettingsPage.entries.firstOrNull { it.name == name } }
+        if (intent.getBooleanExtra("home", false)) home = true
+    }
+}
+
+/** The Notes placeholder and the Miscellaneous tools. */
 @Composable
-internal fun ModuleDialog(module: HomeModule, onDismiss: () -> Unit) {
+internal fun ModulePage(module: HomeModule, bottomBar: @Composable () -> Unit) {
     val context = LocalContext.current
-    LumenDialog(module.title, "Close", onDismiss, onDismiss) {
-        if (module == HomeModule.NOTES) {
-            Text("Notes is not built yet.")
-        } else {
-            TextButton({ onDismiss(); context.startActivity(Intent(context, GamesActivity::class.java)) }) {
-                Text("Games")
-            }
-            if (ShareActivity.supported) {
-                TextButton({ onDismiss(); ShareActivity.open(context) }) { Text("Nearby Share") }
+    Column(Modifier.fillMaxSize().systemBarsPadding()) {
+        Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            AppMenuButton()
+            Spacer(Modifier.width(8.dp))
+            Text(module.title, style = MaterialTheme.typography.headlineMedium)
+        }
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (module == HomeModule.NOTES) {
+                Icon(Ph.Notebook, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
+                Text("Notes is coming later", style = MaterialTheme.typography.titleMedium)
+            } else {
+                Column(Modifier.widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ContinueRow(Ph.GameController, "Games", "2048 and cube") {
+                        context.startActivity(Intent(context, GamesActivity::class.java))
+                    }
+                    if (ShareActivity.supported) {
+                        ContinueRow(Ph.ShareNetwork, "Nearby Share", "Send files to nearby devices") {
+                            ShareActivity.open(context)
+                        }
+                    }
+                }
             }
         }
+        bottomBar()
     }
 }
