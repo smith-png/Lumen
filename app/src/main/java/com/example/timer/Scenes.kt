@@ -76,6 +76,8 @@ internal fun SceneBackground(scene: Scene, progress: () -> Float, modifier: Modi
     LaunchedEffect(still) {
         if (still) return@LaunchedEffect
         var setting = false
+        var jumping = false // gliding to a new place, e.g. after a preset change
+        var previous = target().coerceIn(0f, 1f)
         val start = withFrameNanos { it }
         var last = start
         while (true) withFrameNanos { frame ->
@@ -84,6 +86,8 @@ internal fun SceneBackground(scene: Scene, progress: () -> Float, modifier: Modi
             last = frame
             val goal = target().coerceIn(0f, 1f)
             val gap = goal - shown
+            if (abs(goal - previous) > 0.01f) jumping = true
+            previous = goal
             if (gap < -0.02f) setting = true
             if (setting) {
                 dip = (dip + step / 0.8f).coerceAtMost(1f)
@@ -93,7 +97,9 @@ internal fun SceneBackground(scene: Scene, progress: () -> Float, modifier: Modi
                 }
             } else {
                 dip = (dip - step / 1.1f).coerceAtLeast(0f)
-                shown = if (abs(gap) < 0.003f) goal else shown + gap * (1f - exp(-4f * step))
+                // Normal running follows the timer exactly; only jumps are smoothed.
+                if (abs(gap) < 0.003f) jumping = false
+                shown = if (jumping) shown + gap * (1f - exp(-4f * step)) else goal
             }
         }
     }
@@ -194,12 +200,15 @@ internal fun SceneBackground(scene: Scene, progress: () -> Float, modifier: Modi
                 lineTo(w, h)
                 close()
             }
+            // A new ridge fades in over about 9 s instead of popping up.
+            val appear = if (still) 1f else ((42f - z) / 8f).coerceIn(0f, 1f)
             drawPath(
                 ridge,
                 Brush.verticalGradient(
                     listOf(colour, lerp(colour, scene.low, 0.5f)),
                     startY = horizon + 0.8f * k, endY = horizon + 2.8f * k,
                 ),
+                alpha = appear,
             )
             n -= spacing
         }
