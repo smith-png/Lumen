@@ -84,7 +84,7 @@ enum class SettingsPage(val title: String, val summary: String = "", val group: 
     SUBTITLES("Captions", "Language and style", "Media player"),
     AUDIO("Audio", "Background audio, effects", "Media player"),
     POMODORO("Pomodoro", "Lengths and auto-start", "Time"),
-    TIMER("Timer", "Presets and step", "Time"),
+    TIMER("Timer", "Presets", "Time"),
     CLOCK("Clock", "Format, style, scene", "Time"),
     ALARM("Alarm", "Sound, snooze, full screen", "Time"),
     LIBRARY("Library", "Folders, backup, rescan", "Library & system"),
@@ -676,7 +676,7 @@ internal fun <T> ChoiceRow(
 
 /** The one container every settings block sits in. */
 @Composable
-private fun SettingsCard(onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsCard(onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()

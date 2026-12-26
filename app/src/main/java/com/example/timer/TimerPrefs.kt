@@ -25,8 +25,7 @@ object TimerPrefs {
 
     var presets by mutableStateOf(defaultPresets)
         private set
-    var stepMin by mutableIntStateOf(1)
-        private set
+    const val stepMin = 5
     var keepAwake by mutableStateOf(true)
         private set
 
@@ -72,7 +71,6 @@ object TimerPrefs {
         pauseMedia = p.getBoolean("pause_media", true)
         presets = p.getString("presets", null)?.split(",")?.mapNotNull { it.toIntOrNull() }
             ?.takeIf { it.isNotEmpty() } ?: defaultPresets
-        stepMin = p.getInt("step", 1)
         keepAwake = p.getBoolean("keep_awake", true)
         hourFormat = p.getString("hour_format", null) ?: "System"
         seconds = p.getBoolean("seconds", true)
@@ -105,7 +103,6 @@ object TimerPrefs {
         presets = v.distinct().sorted().ifEmpty { defaultPresets }
         edit { putString("presets", presets.joinToString(",")) }
     }
-    fun updateStep(v: Int) { stepMin = v; edit { putInt("step", v) } }
     fun updateKeepAwake(v: Boolean) { keepAwake = v; edit { putBoolean("keep_awake", v) } }
     fun updateHourFormat(v: String) { hourFormat = v; edit { putString("hour_format", v) } }
     fun updateSeconds(v: Boolean) { seconds = v; edit { putBoolean("seconds", v) } }
