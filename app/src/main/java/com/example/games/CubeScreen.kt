@@ -36,11 +36,11 @@ import kotlin.math.sin
 import kotlin.random.Random
 import kotlinx.coroutines.delay
 
-private val faceColors = listOf(
+internal val cubeFaceColors = listOf(
     Color(0xFFF4F4F1), Color(0xFFFFD23C), Color(0xFF25B366),
     Color(0xFF2C6FE0), Color(0xFFE23B36), Color(0xFFFF8A26),
 )
-private val body = Color(0xFF2A2A30)
+internal val cubeBody = Color(0xFF2A2A30)
 
 internal fun cubeTime(millis: Long): String {
     val hundredths = millis / 10
@@ -312,7 +312,7 @@ private fun DrawScope.drawCube(cube: CubeController) {
         )
     }
     shapes.forEach { shape ->
-        val base = if (shape.color < 0) body else faceColors[shape.color]
+        val base = if (shape.color < 0) cubeBody else cubeFaceColors[shape.color]
         var lit = Color(
             (base.red * shape.light).coerceAtMost(1f),
             (base.green * shape.light).coerceAtMost(1f),
@@ -368,7 +368,7 @@ private fun DrawScope.confetti(progress: Float) {
         val y = center.y + sin(direction) * speed * progress + reach * 0.7f * progress * progress
         rotate(direction * 57f + progress * 720f, Offset(x, y)) {
             drawRect(
-                faceColors[i % faceColors.size].copy(alpha = (2f - 2f * progress).coerceIn(0f, 1f)),
+                cubeFaceColors[i % cubeFaceColors.size].copy(alpha = (2f - 2f * progress).coerceIn(0f, 1f)),
                 Offset(x, y),
                 Size(9.dp.toPx(), 5.dp.toPx()),
             )
