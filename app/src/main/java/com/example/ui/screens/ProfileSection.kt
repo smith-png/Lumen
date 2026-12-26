@@ -48,8 +48,12 @@ internal fun ProfileSection() {
         Box(Modifier.height(200.dp), contentAlignment = Alignment.Center) {
             LumenEmblem(height = 200.dp, color = scheme.primary.copy(alpha = 0.3f))
             Box(
-                Modifier.size(120.dp).clip(CircleShape)
-                    .background(scheme.primary).border(6.dp, scheme.background, CircleShape),
+                // Ring, gap, then fill: the accent never touches the outer edge, so nothing bleeds.
+                Modifier.size(120.dp)
+                    .background(scheme.background, CircleShape)
+                    .border(1.5.dp, scheme.onBackground.copy(alpha = 0.8f), CircleShape)
+                    .padding(5.dp)
+                    .background(scheme.primary, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(

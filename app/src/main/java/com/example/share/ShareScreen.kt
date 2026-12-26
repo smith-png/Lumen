@@ -1,5 +1,8 @@
 package com.example.share
 
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
 import com.example.ui.components.LumenDialog
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -256,7 +259,7 @@ internal fun ShareScreen(onBack: () -> Unit) {
                 session.phase == Phase.TRANSFER -> {
                     val part = if (session.total > 0) session.moved.toFloat() / session.total else 0f
                     val shown by animateFloatAsState(part, tween(500, easing = LinearEasing), label = "transfer")
-                    Panes(shown)
+                    TransferBar(shown)
                     Text("${(part * 100).toInt()}%", style = MaterialTheme.typography.headlineMedium)
                     val left = if (session.speed > 0) (session.total - session.moved) / session.speed else -1
                     Note("${size(context, session.moved)} of ${size(context, session.total)}")
@@ -272,7 +275,7 @@ internal fun ShareScreen(onBack: () -> Unit) {
                 }
 
                 session.phase == Phase.DONE -> {
-                    Panes(1f)
+                    TransferBar(1f)
                     Text(
                         "${files(session.count)}, ${size(context, session.total)}",
                         style = MaterialTheme.typography.titleLarge,
@@ -402,31 +405,21 @@ private fun Tile(title: String, detail: String, strong: Boolean, modifier: Modif
     }
 }
 
-/** The three Lumen panes, filling in turn as a transfer moves. */
+/** A single rounded bar in the accent gradient, filling as a transfer moves. */
 @Composable
-private fun Panes(part: Float) {
-    val full = MaterialTheme.colorScheme.primary
-    val empty = MaterialTheme.colorScheme.primaryContainer
-    Canvas(Modifier.size(width = 206.dp, height = 190.dp)) {
-        val wide = 62.dp.toPx()
-        val gap = 10.dp.toPx()
-        listOf(0.5f, 0.72f, 0.96f).forEachIndexed { i, share ->
-            val x = i * (wide + gap)
-            val tall = size.height * share
-            val top = size.height - tall
-            val shape = Path().apply {
-                moveTo(x, top + tall * 0.24f)
-                lineTo(x + wide * 0.38f, top)
-                lineTo(x + wide, top)
-                lineTo(x + wide, size.height)
-                lineTo(x, size.height)
-                close()
-            }
-            clipPath(shape) {
-                drawRect(empty, Offset(x, top), Size(wide, tall))
-                val filled = tall * (part * 3 - i).coerceIn(0f, 1f)
-                drawRect(full, Offset(x, size.height - filled), Size(wide, filled))
-            }
+private fun TransferBar(part: Float) {
+    val accent = MaterialTheme.colorScheme.primary
+    val track = MaterialTheme.colorScheme.primaryContainer
+    Canvas(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(14.dp)) {
+        val corner = CornerRadius(size.height / 2)
+        drawRoundRect(track, cornerRadius = corner)
+        val filled = size.width * part.coerceIn(0f, 1f)
+        if (filled > 0f) {
+            drawRoundRect(
+                Brush.horizontalGradient(listOf(lerp(accent, Color.White, 0.45f), accent), endX = filled),
+                size = Size(filled.coerceAtLeast(size.height), size.height),
+                cornerRadius = corner,
+            )
         }
     }
 }
