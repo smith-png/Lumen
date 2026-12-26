@@ -64,7 +64,10 @@ private fun noise(a: Int, b: Int): Float {
  * With [still] nothing moves and the sun sits exactly at [progress].
  */
 @Composable
-internal fun SceneBackground(scene: Scene, progress: () -> Float, modifier: Modifier = Modifier, still: Boolean = false) {
+internal fun SceneBackground(scene: Scene, progress: () -> Float, modifier: Modifier = Modifier,
+    still: Boolean = false,
+    lift: () -> Float = { 0f }, // 1 keeps the sun above the immersive digits
+) {
     var time by remember { mutableFloatStateOf(0f) }
     // The sun is read every frame, so it moves evenly. After a reset it sets, then rises from the start.
     val target by rememberUpdatedState(progress)
@@ -117,7 +120,9 @@ internal fun SceneBackground(scene: Scene, progress: () -> Float, modifier: Modi
         }
         val p = if (still) target().coerceIn(0f, 1f) else shown
         val r = minOf(w, h) * 0.055f
-        val arc = horizon * (1f - 0.72f * sin(PI.toFloat() * (0.08f + 0.84f * p)))
+        val rise = sin(PI.toFloat() * (0.08f + 0.84f * p))
+        val low = horizon * (1f - 0.72f * rise)
+        val arc = low + (h * (0.17f - 0.09f * rise) - low) * lift()
         val eased = dip * dip * (3f - 2f * dip)
         val sun = Offset(w * (0.1f + 0.8f * p), arc + (horizon + r * 3.2f - arc) * eased)
         // Clipped at the horizon, so it disappears behind the land.

@@ -23,7 +23,6 @@ import com.example.timer.Pomodoro
 import com.example.timer.PomodoroActivity
 import com.example.ui.icons.Ph
 import com.example.ui.screens.SettingsPage
-import com.example.ui.screens.openPhoneInfo
 import com.example.ui.theme.AccentStore
 import kotlinx.coroutines.launch
 
@@ -71,14 +70,11 @@ fun AppMenu(onOpenSettings: (SettingsPage) -> Unit, content: @Composable () -> U
                     MenuRow(Ph.Timer, "Timer", if (Pomodoro.endAt > 0L) "Running" else null) {
                         close { context.startActivity(Intent(context, PomodoroActivity::class.java)) }
                     }
-                    MenuRow(Ph.SquaresFour, "Games") {
+                    MenuRow(Ph.GameController, "Games") {
                         close { context.startActivity(Intent(context, GamesActivity::class.java)) }
                     }
                     if (ShareActivity.supported) {
                         MenuRow(Ph.ShareNetwork, "Nearby Share") { close { ShareActivity.open(context) } }
-                    }
-                    MenuRow(Ph.DeviceMobile, "Phone info") {
-                        close { if (!openPhoneInfo(context)) onOpenSettings(SettingsPage.NETWORK) }
                     }
                     MenuRow(Ph.GearSix, "Settings") { close { onOpenSettings(SettingsPage.ROOT) } }
                     MenuRow(Ph.Info, "About") { close { onOpenSettings(SettingsPage.ABOUT) } }

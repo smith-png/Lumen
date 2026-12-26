@@ -464,19 +464,11 @@ private fun sortFieldLabel(field: SortField): String = when (field) {
     SortField.SIZE -> stringResource(R.string.sort_size)
 }
 
-/** Settings. Holding Settings opens Phone info. */
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun HeaderTools(onOpenSettings: () -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.foundation.layout.Box(
         Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape)
-            .combinedClickable(
-                onLongClick = {
-                    if (!com.example.ui.screens.openPhoneInfo(context)) onOpenSettings()
-                },
-                onClick = onOpenSettings,
-            )
+            .clickable(onClick = onOpenSettings)
             .testTag("settings_button"),
         contentAlignment = Alignment.Center,
     ) {

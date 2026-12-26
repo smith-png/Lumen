@@ -1,5 +1,8 @@
 package com.example.timer
 
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import android.app.Activity
 import android.content.*
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -87,6 +90,7 @@ private fun lengthLabel(millis: Long): String {
     ).joinToString(" ")
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TimeScreen(start: Int, onBack: () -> Unit) {
     val context = LocalContext.current.applicationContext
@@ -111,6 +115,15 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
     DisposableEffect(view, awake) {
         view.keepScreenOn = awake
         onDispose { view.keepScreenOn = false }
+    }
+
+    DisposableEffect(view, immersive) {
+        val bars = (view.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, view) }
+        if (immersive) {
+            bars?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            bars?.hide(WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose { bars?.show(WindowInsetsCompat.Type.systemBars()) }
     }
 
     val titles = listOf("Pomodoro", "Timer", "Clock")
@@ -180,11 +193,17 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
                     .toNanoOfDay() / 86_400e9f
             }
         }
-        SceneBackground(shownScene, sunAt, Modifier.fillMaxSize())
+        SceneBackground(shownScene, sunAt, Modifier.fillMaxSize(), lift = { progress })
     }
     }
     Box(Modifier.fillMaxSize().onGloballyPositioned { rootAt = it.positionInRoot() }) {
-    if (!covered) BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding()) {
+    // Stays composed under the immersive view, so the ticks and digit positions survive.
+    BoxWithConstraints(
+        Modifier.fillMaxSize()
+            .windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility)
+            .graphicsLayer { alpha = if (covered) 0f else 1f }
+            .then(if (covered) Modifier.clearAndSetSemantics {} else Modifier),
+    ) {
         val wide = maxWidth >= 720.dp
         val roomyHeader = maxWidth >= 960.dp
         val tabs: @Composable () -> Unit = {
@@ -427,14 +446,16 @@ private fun ImmersiveView(
         else -> clockNow(context, now)
     }
     val exit by rememberUpdatedState(onExit)
+    // A long, deliberate pull that starts below the status bar area.
     val swipeDown = Modifier.pointerInput(Unit) {
         var pulled = 0f
+        var armed = false
         detectVerticalDragGestures(
-            onDragStart = { pulled = 0f },
-            onDragEnd = { if (pulled > 80.dp.toPx()) exit() },
+            onDragStart = { pulled = 0f; armed = it.y > 64.dp.toPx() },
+            onDragEnd = { if (armed && pulled > maxOf(160.dp.toPx(), size.height * 0.25f)) exit() },
         ) { _, amount -> pulled += amount }
     }
-    BoxWithConstraints(Modifier.fillMaxSize().then(swipeDown).clickable { controls = !controls }) {
+    BoxWithConstraints(Modifier.fillMaxSize().then(swipeDown).clickable(interactionSource = null, indication = null) { controls = !controls }) {
         val byWidth = maxWidth * 0.9f / clockEms(text)
         val size = with(LocalDensity.current) { minOf(byWidth, maxHeight * 0.6f).toSp() }
         val flip = mode == 2 && scene == Scene.OFF && TimerPrefs.clockStyle == "Flip"
@@ -465,7 +486,7 @@ private fun ImmersiveView(
             exit = fadeOut() + slideOutVertically { -it / 2 },
         ) {
             Row(
-                Modifier.fillMaxWidth().systemBarsPadding().padding(12.dp)
+                Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility).padding(12.dp)
                     .graphicsLayer { alpha = ((progress() - 0.5f) * 2f).coerceIn(0f, 1f) },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -490,7 +511,7 @@ private fun ImmersiveView(
             exit = fadeOut() + slideOutVertically { it / 2 },
         ) {
             FlowRow(
-                Modifier.systemBarsPadding().padding(24.dp)
+                Modifier.windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility).padding(24.dp)
                     .graphicsLayer { alpha = ((progress() - 0.5f) * 2f).coerceIn(0f, 1f) },
                 horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                 verticalArrangement = Arrangement.spacedBy(12.dp),

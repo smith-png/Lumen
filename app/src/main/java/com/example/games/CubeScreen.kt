@@ -1,5 +1,6 @@
 package com.example.games
 
+import com.example.ui.theme.DmSansFontFamily
 import android.content.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -49,6 +50,7 @@ internal fun cubeTime(millis: Long): String {
 
 private fun now() = System.currentTimeMillis()
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CubeScreen(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -84,30 +86,43 @@ internal fun CubeScreen(onBack: () -> Unit) {
     val actions: @Composable () -> Unit = {
         ui // read so that changes show
         val ready = !cube.busy
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            RoundButton(Ph.Shuffle, "Scramble", ready, primary = true) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+        Button(
+            onClick = {
                 haptics.click()
                 cube.startScramble(now(), LocalDate.now().toEpochDay())
-            }
+            },
+            modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth().height(52.dp),
+            enabled = ready,
+        ) {
+            Icon(Ph.Shuffle, null)
+            Spacer(Modifier.width(8.dp))
+            Text("Scramble")
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             RoundButton(Ph.ArrowCounterClockwise, "Undo", cube.canUndo) { cube.undo(now()) }
             RoundButton(Ph.Lightbulb, "Teach me", ready, primary = cube.guide) { cube.toggleGuide() }
             RoundButton(Ph.ArrowClockwise, "Reset", ready) { cube.reset(now()) }
         }
+        }
     }
     val options: @Composable () -> Unit = {
         ui
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             ScrambleKind.entries.forEach { kind ->
                 LumenChip(kind.label, cube.kind == kind, { cube.choose(kind) })
             }
         }
         if (cube.kind == ScrambleKind.PRACTICE) {
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Stage.entries.forEach { stage ->
                     LumenChip(stage.title, cube.stage == stage, { cube.choose(stage) })
@@ -115,9 +130,9 @@ internal fun CubeScreen(onBack: () -> Unit) {
             }
         }
         if (cube.kind == ScrambleKind.PATTERN) {
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 CubePattern.entries.forEach { pattern ->
                     LumenChip(pattern.label, cube.pattern == pattern, { cube.choose(pattern) })
@@ -143,7 +158,12 @@ internal fun CubeScreen(onBack: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            DotDigits(cubeTime(time), 44.dp)
+            Text(
+                cubeTime(time),
+                style = MaterialTheme.typography.displayMedium.copy(
+                    fontFamily = DmSansFontFamily, fontFeatureSettings = "tnum",
+                ),
+            )
             val hint = cube.hint
             val status = when {
                 cube.offCourse -> "Not that one. Tap Undo, or follow the arrow back"
@@ -197,39 +217,40 @@ internal fun CubeScreen(onBack: () -> Unit) {
                 cube.height = size.height
                 drawCube(cube)
             }
-            Column(
-                Modifier.align(Alignment.CenterStart),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                RoundButton(Ph.Crosshair, "Recentre", true) { cube.recentre(now()) }
-                RoundButton(Ph.Plus, "Zoom in", true) { cube.zoomBy(1.1f) }
-                RoundButton(Ph.Minus, "Zoom out", true) { cube.zoomBy(1 / 1.1f) }
-            }
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding().padding(16.dp)) {
-        if (maxWidth > maxHeight) {
-            Row(Modifier.fillMaxSize()) {
-                Column(
-                    Modifier.width(300.dp).fillMaxHeight().verticalScroll(rememberScrollState()),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    GameTopBar("Cube", onBack)
-                    actions()
-                    options()
-                    readout()
+    val topBar: @Composable () -> Unit = {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.weight(1f)) { GameTopBar("Cube", onBack) }
+            RoundButton(Ph.Crosshair, "Recentre", true) { cube.recentre(now()) }
+            RoundButton(Ph.Minus, "Zoom out", true) { cube.zoomBy(1 / 1.1f) }
+            RoundButton(Ph.Plus, "Zoom in", true) { cube.zoomBy(1.1f) }
+        }
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding().padding(16.dp).padding(top = 12.dp)) {
+        val wide = maxWidth > maxHeight
+        Column(
+            Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            topBar()
+            if (wide) {
+                Row(Modifier.weight(1f).fillMaxWidth()) {
+                    Column(
+                        Modifier.width(300.dp).fillMaxHeight().verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        actions()
+                        options()
+                        readout()
+                    }
+                    stage(Modifier.weight(1f).fillMaxHeight())
                 }
-                stage(Modifier.weight(1f).fillMaxHeight())
-            }
-        } else {
-            Column(
-                Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                GameTopBar("Cube", onBack)
+            } else {
                 actions()
                 options()
                 stage(Modifier.weight(1f).fillMaxWidth())

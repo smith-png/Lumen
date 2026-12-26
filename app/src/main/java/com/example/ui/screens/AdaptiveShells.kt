@@ -226,7 +226,6 @@ private fun RailPill(
     label: String,
     selected: Boolean,
     tag: String,
-    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     Box(
@@ -234,18 +233,7 @@ private fun RailPill(
             .size(width = 56.dp, height = 46.dp)
             .clip(RoundedCornerShape(50))
             .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else Color.Transparent)
-            .then(
-                if (onLongClick == null) {
-                    Modifier.selectable(selected = selected, role = Role.Tab, onClick = onClick)
-                } else {
-                    Modifier.combinedClickable(
-                        role = Role.Button,
-                        onLongClickLabel = "Phone info",
-                        onLongClick = onLongClick,
-                        onClick = onClick,
-                    )
-                },
-            )
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
             .testTag(tag),
         contentAlignment = Alignment.Center,
     ) {
@@ -257,17 +245,9 @@ private fun RailPill(
     }
 }
 
-/** Settings button. Press and hold opens Phone info. */
 @Composable
 private fun SettingsPill(onOpenSettings: (SettingsPage) -> Unit) {
-    val context = LocalContext.current
-    RailPill(
-        Ph.GearSix, "Settings", false, "settings_button",
-        onLongClick = {
-            if (!openPhoneInfo(context)) onOpenSettings(SettingsPage.NETWORK)
-        },
-        onClick = { onOpenSettings(SettingsPage.ROOT) },
-    )
+    RailPill(Ph.GearSix, "Settings", false, "settings_button") { onOpenSettings(SettingsPage.ROOT) }
 }
 
 private fun tabIcon(tab: LibraryTab, selected: Boolean): ImageVector = when (tab) {

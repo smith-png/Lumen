@@ -85,7 +85,6 @@ enum class SettingsPage(val title: String, val summary: String = "", val group: 
     CLOCK("Clock", "Format, style, scene", "Time"),
     ALARM("Alarm", "Sound, snooze, full screen", "Time"),
     LIBRARY("Library", "Folders, backup, rescan", "Library & system"),
-    NETWORK("Network", "NR only or auto", "Library & system"),
     ABOUT("About", "Version and licences", "Library & system"),
 }
 
@@ -148,7 +147,6 @@ fun SettingsScreen(
                             SettingsPage.SUBTITLES -> CaptionSection()
                             SettingsPage.AUDIO -> AudioSection()
                             SettingsPage.LIBRARY -> LibrarySection(onRescan)
-                            SettingsPage.NETWORK -> NetworkSection()
                             SettingsPage.ABOUT -> AboutSection()
                         }
                         }
@@ -261,7 +259,6 @@ private fun FolderPill(folder: SettingsPage, modifier: Modifier, onClick: () -> 
         SettingsPage.SUBTITLES -> Ph.ClosedCaptioning
         SettingsPage.AUDIO -> Ph.Headphones
         SettingsPage.LIBRARY -> Ph.FolderOpen
-        SettingsPage.NETWORK -> Ph.CellSignal
         SettingsPage.ABOUT -> Ph.Info
         else -> Ph.ShieldCheck
     }
@@ -451,24 +448,6 @@ private fun LibrarySection(onRescan: () -> Unit) {
 }
 
 @Composable
-private fun NetworkSection() {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    var failed by remember { mutableStateOf(false) }
-    ActionRow("Open Phone info") { failed = !openPhoneInfo(context) }
-    if (failed) Text("This phone blocks the Phone info screen", modifier = Modifier.padding(24.dp, 12.dp), style = MaterialTheme.typography.labelMedium)
-}
-
-/** Android's hidden radio screen. Its class has moved between versions, so try each. */
-internal fun openPhoneInfo(context: android.content.Context): Boolean = listOf(
-    "com.android.phone" to "com.android.phone.settings.RadioInfo",
-    "com.android.settings" to "com.android.settings.RadioInfo",
-).any { (pkg, cls) ->
-    runCatching {
-        context.startActivity(android.content.Intent().setClassName(pkg, cls))
-    }.isSuccess
-}
-
-@Composable
 private fun AboutSection() {
     val links = androidx.compose.ui.platform.LocalUriHandler.current
     SettingsCard {
@@ -483,7 +462,7 @@ private fun AboutSection() {
     AboutCard(
         "What's new",
         "• A redesigned Nearby Share, with Accept in the notification\n" +
-            "• A menu for Nearby Share, Phone info and About\n" +
+            "• A menu for Nearby Share and About\n" +
             "• Your own profile name\n" +
             "• A simpler time page\n" +
             "• Cleaner icon and widget fonts",
