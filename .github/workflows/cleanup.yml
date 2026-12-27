@@ -1,0 +1,21 @@
+name: Cleanup releases
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      KEEP: v1.0.0
+    steps:
+      - run: |
+          set -euo pipefail
+          gh release view "$KEEP" > /dev/null
+          for t in $(gh release list -L 500 --json tagName -q '.[].tagName'); do
+            [ "$t" = "$KEEP" ] || gh release delete "$t" --cleanup-tag --yes
+          done
+          for t in $(gh api --paginate "repos/$GH_REPO/tags" -q '.[].name'); do
+            [ "$t" = "$KEEP" ] || gh api -X DELETE "repos/$GH_REPO/git/refs/tags/$t"
+          done
