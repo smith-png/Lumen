@@ -10,6 +10,7 @@ import org.json.JSONObject
 const val ARCHIVE = ".archive"
 const val TRASH = ".trash"
 const val RECENT = ".recent"
+const val INK = "ink"
 
 /** Notes are plain .md files. A folder is a label; archive and trash are hidden folders. */
 object NoteStore {
@@ -22,7 +23,7 @@ object NoteStore {
     val shared = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), "Lumen Notes")
     shared.mkdirs()
     // Move notes written before access was granted; never overwrite.
-    own.walkTopDown().filter { it.isFile && it.extension == "md" }.toList().forEach {
+    own.walkTopDown().filter { it.isFile && (it.extension == "md" || it.extension == INK) }.toList().forEach {
       val target = free(File(shared, it.relativeTo(own).path))
       if (runCatching { it.copyTo(target) }.isSuccess) it.delete()
     }
@@ -32,11 +33,14 @@ object NoteStore {
   fun all(context: Context): List<File> =
     root(context).walkTopDown().filter { it.isFile && it.extension == "md" }.sortedByDescending { it.lastModified() }.toList()
 
+  fun handwritten(context: Context): List<File> =
+    root(context).walkTopDown().filter { it.isFile && it.extension == INK }.sortedByDescending { it.lastModified() }.toList()
+
   /** The first path based on [wanted] that no file uses yet. */
   fun free(wanted: File): File {
     var file = wanted
     var n = 2
-    while (file.exists()) file = File(wanted.parentFile, "${wanted.nameWithoutExtension} ${n++}.md")
+    while (file.exists()) file = File(wanted.parentFile, "${wanted.nameWithoutExtension} ${n++}.${wanted.extension}")
     return file
   }
 
@@ -112,7 +116,7 @@ object NoteStore {
 
   fun export(context: Context): JSONObject {
     val base = root(context)
-    return JSONObject().apply { all(context).forEach { put(it.relativeTo(base).path, it.readText()) } }
+    return JSONObject().apply { (all(context) + handwritten(context)).forEach { put(it.relativeTo(base).path, it.readText()) } }
   }
 
   /** Restores without overwriting a note that differs, and refuses paths outside the folder. */
@@ -120,7 +124,7 @@ object NoteStore {
     val base = root(context).canonicalFile
     notes.keys().forEach { path ->
       val target = File(base, path).canonicalFile
-      if (!target.path.startsWith(base.path + File.separator) || target.extension != "md") return@forEach
+      if (!target.path.startsWith(base.path + File.separator) || (target.extension != "md" && target.extension != INK)) return@forEach
       val text = notes.getString(path)
       if (target.exists() && target.readText() == text) return@forEach
       write(free(target), text)

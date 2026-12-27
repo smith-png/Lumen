@@ -145,6 +145,10 @@
             android:exported="false"
             android:theme="@style/Theme.Lumen" />
         <activity
+            android:name=".notes.HandActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden"
+            android:exported="false" />
+        <activity
             android:name=".notes.NotesTestActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="false"

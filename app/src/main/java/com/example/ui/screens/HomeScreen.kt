@@ -328,6 +328,23 @@ private fun RecentNotes() {
     }
 }
 
+private fun openHandwriting(context: Context, file: java.io.File) {
+    context.startActivity(
+        Intent(context, com.example.notes.HandActivity::class.java).putExtra("file", file.path),
+    )
+}
+
+@Composable
+private fun HandwrittenNotes() {
+    val context = LocalContext.current
+    var version by remember { mutableIntStateOf(0) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { version++ }
+    val files = remember(version) { com.example.notes.NoteStore.handwritten(context) }
+    files.forEach { file ->
+        ContinueRow(Ph.Notebook, file.nameWithoutExtension, "Handwritten") { openHandwriting(context, file) }
+    }
+}
+
 /** The Notes and Miscellaneous pages. */
 @Composable
 internal fun ModulePage(module: HomeModule, bottomBar: @Composable () -> Unit) {
@@ -354,7 +371,17 @@ internal fun ModulePage(module: HomeModule, bottomBar: @Composable () -> Unit) {
                         ContinueRow(Ph.Notebook, "Notes test", "PDF, highlight and stylus check") {
                             context.startActivity(Intent(context, com.example.notes.NotesTestActivity::class.java))
                         }
+                        ContinueRow(Ph.Notebook, "New handwritten note", "Full-screen pages for the stylus") {
+                            val root = com.example.notes.NoteStore.root(context)
+                            val name = java.text.SimpleDateFormat("d MMM yyyy HH.mm", java.util.Locale.getDefault())
+                                .format(java.util.Date())
+                            openHandwriting(
+                                context,
+                                com.example.notes.NoteStore.free(java.io.File(root, "Handwriting/$name.ink")),
+                            )
+                        }
                         RecentNotes()
+                        HandwrittenNotes()
                     }
                 } else {
                     Column(Modifier.widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

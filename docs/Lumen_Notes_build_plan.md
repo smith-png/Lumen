@@ -140,7 +140,7 @@ Handoff entry format:
 | 0: groundwork and risk test | Compiles (Build Check #4), awaiting tablet test |
 | 1: library and Markdown | Core compiles; part of 1b built including live preview; awaiting Build Check and tablet test |
 | 2: links and backlinks | Built, awaiting Build Check and tablet test |
-| 3: handwritten notes | Not started |
+| 3: handwritten notes | Core built, awaiting Build Check and tablet test |
 | 4: PDF reading and marking | Not started |
 | 5: sticky notes and editing tools | Not started |
 | 6: media integration | Not started |
@@ -148,6 +148,22 @@ Handoff entry format:
 | 8: polish | Not started |
 
 ## Handoffs
+
+### Batch 3 (rename, delete, zoom) · 27 December 2026
+
+- **Built:** rename and delete for handwritten notes, two-finger zoom up to 4x.
+- **Files changed:** `notes/HandView.kt`, `notes/HandActivity.kt`, this plan. The update.zip also carries Batch 3 core.
+- **Tested:** not compiled.
+- **Open issues:** delete is permanent. No covers, quick note, partial eraser or extra smoothing.
+- **Next:** Build Check, then the Batch 3 check: ten minutes of real lecture writing.
+
+### Batch 3 (core) · 27 December 2026
+
+- **Built:** handwritten notes with pages, four paper styles, pen, highlighter, stroke eraser, colours, widths, undo, finger scroll, autosave, backup.
+- **Files changed:** added `notes/HandView.kt`, `notes/HandActivity.kt`; edited `notes/NoteStore.kt`, `ui/screens/HomeScreen.kt`, `AndroidManifest.xml`, this plan.
+- **Tested:** not compiled. Stylus test in Notes test passed on the tablet.
+- **Open issues:** no rename, delete, covers, quick note, partial eraser, zoom or extra smoothing yet. Undo history ends when the note is closed.
+- **Next:** Build Check, then ten minutes of real lecture writing; reopen and check nothing is lost.
 
 ### Batch 0 change: finger highlighting · 27 December 2026
 
@@ -164,6 +180,14 @@ Handoff entry format:
 - **Tested:** previous update runs on the tablet (Smit's screenshot). This one is not compiled.
 - **Open issues:** stylus and highlight test not reported; Batch 3 waits on it. Rest of 1b pending.
 - **Next:** Build Check, tablet check, Notes test result.
+
+### README and About · 27 December 2026
+
+- **Built:** README covers current features and permissions; About has "What's inside" and "Privacy".
+- **Files changed:** `README.md`, `ui/screens/SettingsScreen.kt`.
+- **Tested:** not compiled when delivered. Entry added later.
+- **Open issues:** none noted.
+- **Next:** Build Check.
 
 ### Batch 1b (recents, callouts) · 27 December 2026
 
