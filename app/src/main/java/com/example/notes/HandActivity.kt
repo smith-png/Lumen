@@ -1,6 +1,24 @@
 package com.example.notes
 
 import android.os.Bundle
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
+import android.net.Uri
+import android.util.Base64
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import java.io.ByteArrayOutputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.text.KeyboardOptions
@@ -79,6 +97,17 @@ private fun HandScreen(file: File, pdf: File?, reveal: String?, onBack: () -> Un
   var sticky by remember { mutableStateOf<Sticky?>(null) }
   var selected by remember { mutableStateOf(false) }
 
+  val scope = rememberCoroutineScope()
+  val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    if (uri != null) scope.launch {
+      val picture = withContext(Dispatchers.IO) { loadPicture(context, uri) }
+      if (picture == null) toast(context, "Could not add that picture")
+      else {
+        tool = LASSO
+        view?.addImage(picture.first, picture.second, picture.third)
+      }
+    }
+  }
   val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
     val out = uri?.let { runCatching { context.contentResolver.openOutputStream(it) }.getOrNull() }
     if (out != null) view?.export(out) { ok -> toast(context, if (ok) "Copy saved" else "Could not save the copy") }
@@ -95,6 +124,8 @@ private fun HandScreen(file: File, pdf: File?, reveal: String?, onBack: () -> Un
         FilterChip(tool == i, { tool = i }, { Text(name) })
       }
       FilterChip(tool == STICKY, { tool = STICKY }, { Text("Sticky note") })
+      FilterChip(tool == TEXTBOX, { tool = TEXTBOX }, { Text("Text box") })
+      TextButton({ pick.launch("image/*") }) { Text("Image") }
       FilterChip(tool == LASSO, { tool = LASSO }, { Text("Lasso") })
       if (selected) {
         TextButton({ view?.deleteSelected() }) { Text("Delete selection") }
@@ -176,24 +207,29 @@ private fun HandScreen(file: File, pdf: File?, reveal: String?, onBack: () -> Un
   sticky?.let { note ->
     var text by remember(note.id) { mutableStateOf(note.text) }
     var open by remember(note.id) { mutableStateOf(note.open) }
+    var lines by remember(note.id) { mutableStateOf(note.lines) }
     fun done() {
       // An empty note is dropped.
-      if (text.isBlank()) view?.remove(note)
-      else if (text != note.text || open != note.open) view?.keep(note.copy(text = text, open = open))
+      val next = note.copy(text = text, open = open, lines = lines)
+      if (text.isBlank() && lines.isEmpty()) view?.remove(note)
+      else if (next != note) view?.keep(next)
       sticky = null
     }
     AlertDialog(
       onDismissRequest = ::done,
-      title = { Text("Sticky note") },
+      title = { Text(if (note.plain) "Text box" else "Sticky note") },
       text = {
-        Column {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
           OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 260.dp))
+          if (!note.plain) {
+          WritingPad(lines) { lines = it }
           FilterChip(open, { open = !open }, { Text("Show text on page") })
           TextButton({
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             clipboard.setPrimaryClip(ClipData.newPlainText("Sticky link", "[[$name#^${note.id}]]"))
             toast(context, "Link copied. Paste it into a note.")
-          }, enabled = text.isNotBlank()) { Text("Copy link") }
+          }, enabled = text.isNotBlank() || lines.isNotEmpty()) { Text("Copy link") }
+          }
         }
       },
       confirmButton = { TextButton(::done) { Text("Done") } },
@@ -250,5 +286,73 @@ private fun HandScreen(file: File, pdf: File?, reveal: String?, onBack: () -> Un
     dismissButton = { TextButton({ deleting = false }) { Text("Cancel") } },
   )
 }
+
+/** Handwriting inside a sticky note, saved in page points: 150 wide, 100 tall. */
+@Composable
+private fun WritingPad(lines: List<List<Float>>, onChange: (List<List<Float>>) -> Unit) {
+  var current by remember { mutableStateOf<List<Float>>(emptyList()) }
+  val saved by rememberUpdatedState(lines)
+  val ink = MaterialTheme.colorScheme.onSurface
+  Canvas(
+    Modifier.padding(vertical = 8.dp).fillMaxWidth().aspectRatio(1.5f)
+      .border(1.dp, MaterialTheme.colorScheme.outline)
+      .clipToBounds()
+      .pointerInput(Unit) {
+        awaitEachGesture {
+          val down = awaitFirstDown()
+          down.consume()
+          val scale = size.width / 150f
+          current = listOf(down.position.x / scale, down.position.y / scale)
+          drag(down.id) {
+            it.consume()
+            current = current + listOf(
+              (it.position.x / scale).coerceIn(0f, 150f), (it.position.y / scale).coerceIn(0f, 100f),
+            )
+          }
+          if (current.size >= 4) onChange(saved + listOf(current))
+          current = emptyList()
+        }
+      },
+  ) {
+    val scale = size.width / 150f
+    (lines + listOf(current)).forEach { line ->
+      for (i in 2 until line.size step 2) {
+        drawLine(ink, Offset(line[i - 2] * scale, line[i - 1] * scale), Offset(line[i] * scale, line[i + 1] * scale), 2.dp.toPx())
+      }
+    }
+  }
+  Row {
+    TextButton({ onChange(lines.dropLast(1)) }, enabled = lines.isNotEmpty()) { Text("Undo line") }
+    TextButton({ onChange(emptyList()) }, enabled = lines.isNotEmpty()) { Text("Clear writing") }
+  }
+}
+
+/** The picture turned upright, at most 1200 pixels a side, as JPEG text with its size. */
+private fun loadPicture(context: Context, uri: Uri): Triple<String, Int, Int>? = runCatching {
+  fun open() = context.contentResolver.openInputStream(uri)!!
+  val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+  open().use { BitmapFactory.decodeStream(it, null, bounds) }
+  var sample = 1
+  while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1200) sample *= 2
+  val raw = open().use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }!!
+  val turn = open().use {
+    when (ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, 0)) {
+      ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+      ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+      ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+      else -> 0f
+    }
+  }
+  val upright = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postRotate(turn) }, true)
+  // JPEG has no transparency, so see-through areas are made white.
+  val flat = Bitmap.createBitmap(upright.width, upright.height, Bitmap.Config.ARGB_8888)
+  android.graphics.Canvas(flat).apply {
+    drawColor(android.graphics.Color.WHITE)
+    drawBitmap(upright, 0f, 0f, null)
+  }
+  val out = ByteArrayOutputStream()
+  flat.compress(Bitmap.CompressFormat.JPEG, 85, out)
+  Triple(Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP), flat.width, flat.height)
+}.getOrNull()
 
 private fun toast(context: Context, message: String) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()

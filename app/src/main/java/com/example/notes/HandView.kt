@@ -3,6 +3,7 @@ package com.example.notes
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorMatrixColorFilter
@@ -18,6 +19,7 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.text.StaticLayout
 import android.text.TextPaint
+import android.util.Base64
 import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
@@ -43,6 +45,9 @@ const val ERASER = 2
 const val TEXT = 3
 const val STICKY = 4
 const val LASSO = 5
+const val TEXTBOX = 6
+private const val IMAGE = 7
+private const val PAD = 100f
 private const val PIN = 18f
 private const val CARD = 162f
 
@@ -58,8 +63,32 @@ private val highlight = Paint().apply { color = 0x66FFD54F }
 private val match = Paint().apply { color = 0x553D8BFF }
 private val writer = Executors.newSingleThreadExecutor()
 
-/** A typed note pinned to a spot on a page. [open] shows its text on the page. */
-data class Sticky(val id: String, val x: Float, val y: Float, val text: String = "", val open: Boolean = false)
+/**
+ * A note pinned to a spot on a page, with typed text and handwriting. [open] shows it on the page.
+ * A [plain] one is a text box: no background and always shown, at [scale] size.
+ */
+data class Sticky(
+  val id: String,
+  val x: Float,
+  val y: Float,
+  val text: String = "",
+  val open: Boolean = false,
+  val lines: List<List<Float>> = emptyList(),
+  val plain: Boolean = false,
+  val scale: Float = 1f,
+)
+
+/** A picture placed on a page, kept inside the note file so backup and rename carry it. */
+private class Picture(val box: RectF, val data: String) {
+  val bitmap: Bitmap? by lazy {
+    runCatching {
+      val bytes = Base64.decode(data, Base64.NO_WRAP)
+      BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+    }.getOrNull()
+  }
+}
+
+private fun textHeight(sticky: Sticky) = if (sticky.text.isBlank()) 0f else stickyLayout(sticky.text).height.toFloat()
 
 private val pinFill = Paint().apply { color = 0xFFFFE082.toInt() }
 private val pinLine = Paint().apply { color = 0xFF8D6E00.toInt(); strokeWidth = 1f }
@@ -73,17 +102,24 @@ private class Mark(
   val json: String,
   val rects: List<RectF> = emptyList(),
   val sticky: Sticky? = null,
+  val picture: Picture? = null,
 ) {
   /** x, y pairs used to decide what a lasso caught and how big the selection is. */
   fun points(): List<Float> = when {
     stroke != null -> (0 until stroke.inputs.size).flatMap { stroke.inputs.get(it).let { at -> listOf(at.x, at.y) } }
+    picture != null -> listOf(picture.box.centerX(), picture.box.centerY())
     sticky != null -> listOf(sticky.x + PIN / 2, sticky.y + PIN / 2)
     else -> rects.flatMap { listOf(it.centerX(), it.centerY()) }
   }
 
   fun bounds(): RectF {
+    if (picture != null) return RectF(picture.box)
     if (sticky != null) {
-      return if (sticky.open) RectF(sticky.x, sticky.y, sticky.x + CARD, sticky.y + stickyLayout(sticky.text).height + 12f)
+      if (sticky.plain) {
+        return RectF(sticky.x, sticky.y, sticky.x + CARD * sticky.scale, sticky.y + textHeight(sticky) * sticky.scale)
+      }
+      val tall = textHeight(sticky) + (if (sticky.lines.isEmpty()) 0f else PAD) + 12f
+      return if (sticky.open) RectF(sticky.x, sticky.y, sticky.x + CARD, sticky.y + tall)
       else RectF(sticky.x, sticky.y, sticky.x + PIN, sticky.y + PIN)
     }
     if (stroke == null) return RectF(rects.first()).also { all -> rects.forEach { all.union(it) } }
@@ -102,14 +138,33 @@ private class Mark(
 private fun mark(sticky: Sticky): Mark {
   val json = JSONObject().put("tool", STICKY).put("id", sticky.id).put("x", sticky.x.toDouble())
     .put("y", sticky.y.toDouble()).put("text", sticky.text).put("open", sticky.open)
+    .put("plain", sticky.plain).put("scale", sticky.scale.toDouble())
+    .put("lines", JSONArray().also { all ->
+      sticky.lines.forEach { line -> all.put(JSONArray().also { one -> line.forEach { one.put(it.toDouble()) } }) }
+    })
   return Mark(null, json.toString(), sticky = sticky)
 }
+
+private fun mark(picture: Picture): Mark {
+  val box = picture.box
+  val json = JSONObject().put("tool", IMAGE).put("x", box.left.toDouble()).put("y", box.top.toDouble())
+    .put("w", box.width().toDouble()).put("h", box.height().toDouble()).put("data", picture.data)
+  return Mark(null, json.toString(), picture = picture)
+}
+
+/** Pictures are drawn first, so writing sits on top of them. */
+private fun ordered(marks: List<Mark>) = marks.sortedBy { it.picture == null }
 
 /** A copy moved by dx, dy after scaling about cx, cy, and optionally recoloured. */
 private fun changed(old: Mark, dx: Float, dy: Float, scale: Float, cx: Float, cy: Float, color: Int?): Mark {
   fun x(value: Float) = cx + (value - cx) * scale + dx
   fun y(value: Float) = cy + (value - cy) * scale + dy
-  old.sticky?.let { return mark(it.copy(x = x(it.x), y = y(it.y))) }
+  old.sticky?.let {
+    return mark(it.copy(x = x(it.x), y = y(it.y), scale = if (it.plain) it.scale * scale else it.scale))
+  }
+  old.picture?.let {
+    return mark(Picture(RectF(x(it.box.left), y(it.box.top), x(it.box.right), y(it.box.bottom)), it.data))
+  }
   if (old.stroke == null) return mark(old.rects.map { RectF(x(it.left), y(it.top), x(it.right), y(it.bottom)) })
   val json = JSONObject(old.json)
   val points = json.getJSONArray("points")
@@ -123,45 +178,20 @@ private fun changed(old: Mark, dx: Float, dy: Float, scale: Float, cx: Float, cy
   return read(json)
 }
 
-/** The same stroke as a straight line, or unchanged if it was not close to one. */
+/** The same stroke as a neat line or shape, or unchanged if it was not close to one. */
 private fun snapped(old: Mark): Mark {
-  val points = old.points()
-  if (!Shapes.straight(points)) return old
+  val shape = Shapes.fit(old.points()) ?: return old
   val json = JSONObject(old.json)
   val from = json.getJSONArray("points")
   val count = from.length() / 4
   val pressure = (0 until count).map { from.getDouble(it * 4 + 3) }.average()
-  val time = from.getLong((count - 1) * 4 + 2).coerceAtLeast(20L)
-  val line = JSONArray()
-  for (i in 0..20) {
-    val t = i / 20f
-    line.put((points[0] + (points[points.size - 2] - points[0]) * t).toDouble())
-      .put((points[1] + (points[points.size - 1] - points[1]) * t).toDouble())
-      .put(time * i / 20).put(pressure)
-  }
-  return read(json.put("points", line))
-}
-
-private fun brush(tool: Int, color: Int, size: Float) = Brush.createWithColorIntArgb(
-  if (tool == MARKER) StockBrushes.marker() else StockBrushes.pressurePen(), color, size, 0.05f,
-)
-
-private fun mark(tool: Int, stroke: Stroke): Mark {
+  val last = shape.size / 2 - 1
+  val time = from.getLong((count - 1) * 4 + 2).coerceAtLeast(last.toLong())
   val points = JSONArray()
-  for (i in 0 until stroke.inputs.size) {
-    val input = stroke.inputs.get(i)
-    points.put(input.x.toDouble()).put(input.y.toDouble()).put(input.elapsedTimeMillis).put(input.pressure.toDouble())
+  for (i in 0..last) {
+    points.put(shape[i * 2].toDouble()).put(shape[i * 2 + 1].toDouble()).put(time * i / last).put(pressure)
   }
-  val json = JSONObject().put("tool", tool).put("color", stroke.brush.colorIntArgb)
-    .put("size", stroke.brush.size.toDouble()).put("points", points)
-  return Mark(stroke, json.toString())
-}
-
-/** A text highlight: boxes in page points. */
-private fun mark(rects: List<RectF>): Mark {
-  val values = JSONArray()
-  rects.forEach { values.put(it.left.toDouble()).put(it.top.toDouble()).put(it.right.toDouble()).put(it.bottom.toDouble()) }
-  return Mark(null, JSONObject().put("tool", TEXT).put("rects", values).toString(), rects)
+  return read(json.put("points", points))
 }
 
 private fun read(json: JSONObject): Mark {
@@ -169,7 +199,17 @@ private fun read(json: JSONObject): Mark {
     return mark(Sticky(
       json.getString("id"), json.getDouble("x").toFloat(), json.getDouble("y").toFloat(),
       json.optString("text"), json.optBoolean("open"),
+      json.optJSONArray("lines")?.let { all ->
+        (0 until all.length()).map { i -> all.getJSONArray(i).let { one -> (0 until one.length()).map { one.getDouble(it).toFloat() } } }
+      }.orEmpty(),
+      json.optBoolean("plain"), json.optDouble("scale", 1.0).toFloat(),
     ))
+  }
+  if (json.getInt("tool") == IMAGE) {
+    val x = json.getDouble("x").toFloat()
+    val y = json.getDouble("y").toFloat()
+    val box = RectF(x, y, x + json.getDouble("w").toFloat(), y + json.getDouble("h").toFloat())
+    return mark(Picture(box, json.getString("data")))
   }
   if (json.getInt("tool") == TEXT) {
     val values = json.getJSONArray("rects")
@@ -342,7 +382,7 @@ class HandView(
         }
         canvas.drawRect(area, sheet)
         drawPaper(canvas, area)
-        pages.getOrNull(index)?.forEach { drawEditable(canvas, it, viewMatrix) }
+        ordered(pages.getOrNull(index).orEmpty()).forEach { drawEditable(canvas, it, viewMatrix) }
         drawSelection(canvas)
         pending.forEach { canvas.drawRect(it, highlight) }
         canvas.restore()
@@ -359,7 +399,7 @@ class HandView(
     canvas.save()
     canvas.concat(matrix)
     canvas.drawBitmap(picture, null, area, picturePaint)
-    pages.getOrNull(number)?.forEach { drawEditable(canvas, it, matrix) }
+    ordered(pages.getOrNull(number).orEmpty()).forEach { drawEditable(canvas, it, matrix) }
     if (number == index) drawSelection(canvas)
     found[number]?.forEach { canvas.drawRect(it, match) }
     if (number == index) pending.forEach { canvas.drawRect(it, highlight) }
@@ -492,13 +532,26 @@ class HandView(
   private fun drawMark(canvas: Canvas, mark: Mark, transform: Matrix) {
     mark.rects.forEach { canvas.drawRect(it, highlight) }
     mark.stroke?.let { renderer.draw(canvas, it, transform) }
-    mark.sticky?.let {
+    mark.picture?.let { picture -> picture.bitmap?.let { canvas.drawBitmap(it, null, picture.box, picturePaint) } }
+    mark.sticky?.let { note ->
       val box = mark.bounds()
+      if (note.plain) {
+        canvas.save()
+        canvas.translate(box.left, box.top)
+        canvas.scale(note.scale, note.scale)
+        stickyLayout(note.text).draw(canvas)
+        canvas.restore()
+        return@let
+      }
       canvas.drawRect(box, pinFill)
-      if (it.open) {
+      if (note.open) {
         canvas.save()
         canvas.translate(box.left + 6f, box.top + 6f)
-        stickyLayout(it.text).draw(canvas)
+        if (note.text.isNotBlank()) stickyLayout(note.text).draw(canvas)
+        canvas.translate(0f, textHeight(note))
+        note.lines.forEach { line ->
+          for (i in 2 until line.size step 2) canvas.drawLine(line[i - 2], line[i - 1], line[i], line[i + 1], pinLine)
+        }
         canvas.restore()
       } else for (row in 1..3) {
         canvas.drawLine(box.left + 4f, box.top + row * 4.5f, box.right - 4f, box.top + row * 4.5f, pinLine)
@@ -575,6 +628,36 @@ class HandView(
     replaceSelected { changed(it, 0f, 0f, scale, box.centerX(), box.centerY(), null) }
   }
 
+  /** Places a picture in the middle of the screen and selects it. */
+  fun addImage(data: String, width: Int, height: Int) {
+    if (width <= 0 || height <= 0) return
+    target(index)
+    val point = floatArrayOf(this.width / 2f, this.height / 2f)
+    viewToPage.mapPoints(point)
+    var wide = pageW * 0.6f
+    var tall = wide * height / width
+    if (tall > pageH * 0.6f) {
+      tall = pageH * 0.6f
+      wide = tall * width / height
+    }
+    var left = point[0] - wide / 2
+    var top = point[1] - tall / 2
+    if (!endless) {
+      val (w, h) = if (pdf == null) pageW to pageH else sizeOf(index)
+      left = left.coerceIn(0f, (w - wide).coerceAtLeast(0f))
+      top = top.coerceIn(0f, (h - tall).coerceAtLeast(0f))
+    }
+    tool = LASSO
+    val list = pages[index]
+    val added = mark(Picture(RectF(left, top, left + wide, top + tall), data))
+    list.add(added)
+    history.add { list.remove(added) }
+    selected = listOf(added)
+    onSelected(true)
+    save()
+    page.invalidate()
+  }
+
   /** Adds a sticky note to the current page, or replaces the one with the same id. */
   fun keep(sticky: Sticky) {
     val list = pages.firstOrNull { marks -> marks.any { it.sticky?.id == sticky.id } } ?: pages[index]
@@ -628,12 +711,12 @@ class HandView(
     }
     val existing = stickyAt(x, y)
     if (existing != null) return onSticky(existing)
-    if (tool != STICKY) return
+    if (tool != STICKY && tool != TEXTBOX) return
     val point = floatArrayOf(x, y)
     viewToPage.mapPoints(point)
     if (pdf == null && !endless && !RectF(0f, 0f, pageW, pageH).contains(point[0], point[1])) return
     val id = java.util.UUID.randomUUID().toString().take(8)
-    onSticky(Sticky(id, point[0], point[1]))
+    onSticky(Sticky(id, point[0], point[1], plain = tool == TEXTBOX))
   }
 
   private fun startLasso(x: Float, y: Float) {
@@ -706,7 +789,7 @@ class HandView(
               val canvas = Canvas(picture)
               canvas.scale(2f, 2f)
               val twice = Matrix().apply { setScale(2f, 2f) }
-              marks.getOrNull(number)?.forEach { drawMark(canvas, it, twice) }
+              ordered(marks.getOrNull(number).orEmpty()).forEach { drawMark(canvas, it, twice) }
               val target = result.startPage(PdfDocument.PageInfo.Builder(one.width, one.height, number + 1).create())
               target.canvas.drawBitmap(picture, null, RectF(0f, 0f, one.width.toFloat(), one.height.toFloat()), null)
               result.finishPage(target)
@@ -913,7 +996,7 @@ class HandView(
         if (pointer == -1) {
           // Marking goes to whichever page is under the pen or highlighting finger.
           val rubber = type == MotionEvent.TOOL_TYPE_ERASER
-          if (pdf != null && ((pen && (tool != STICKY || rubber)) || tool == TEXT)) {
+          if (pdf != null && ((pen && ((tool != STICKY && tool != TEXTBOX) || rubber)) || tool == TEXT)) {
             val hit = visible().firstOrNull { onScreen(it).contains(event.getX(at), event.getY(at)) }
               ?: return true
             target(hit)
@@ -933,7 +1016,7 @@ class HandView(
             requestUnbufferedDispatch(event)
             if (erasing) erase(event.getX(at), event.getY(at))
             else if (tool == LASSO) startLasso(event.getX(at), event.getY(at))
-            else if (tool != STICKY) {
+            else if (tool != STICKY && tool != TEXTBOX) {
               restX = downX
               restY = downY
               restSince = event.eventTime
@@ -988,7 +1071,7 @@ class HandView(
             if (cancelled || second != -1) deselect() else endLasso()
           }
           val tapped = !moved && !cancelled && second == -1 && current == null && !erasing && tool != TEXT && tool != LASSO
-          if (tapped && (!stylus || tool == STICKY)) tap(event.getX(at), event.getY(at))
+          if (tapped && (!stylus || tool == STICKY || tool == TEXTBOX)) tap(event.getX(at), event.getY(at))
           if (selectFrom != null && event.flags and MotionEvent.FLAG_CANCELED == 0) keepHighlight()
           release()
         }

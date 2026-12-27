@@ -142,12 +142,20 @@ Handoff entry format:
 | 2: links and backlinks | Built, awaiting Build Check and tablet test |
 | 3: handwritten notes | Compiles (Build Check #6), awaiting tablet test |
 | 4: PDF reading and marking | Core built, awaiting Build Check and tablet test |
-| 5: sticky notes and editing tools | Core built, awaiting Build Check and tablet test |
+| 5: sticky notes and editing tools | Built, awaiting Build Check and tablet test |
 | 6: media integration | Not started |
 | 7: revision | Not started |
 | 8: polish | Not started |
 
 ## Handoffs
+
+### Batch 5 (rest) · 27 December 2026
+
+- **Built:** handwriting inside sticky notes; text boxes; images; hold to snap rectangles and ellipses.
+- **Files changed:** `notes/Shapes.kt`, `notes/HandView.kt`, `notes/HandActivity.kt`, this plan.
+- **Tested:** `Shapes.kt` passed off-device checks (inside, line, rectangle, ellipse, zigzag). The app is not compiled.
+- **Open issues:** rectangles snap upright only. Sticky handwriting has no pressure or colours. Images make the note file and backup larger, turn negative with dark pages, and can't be cropped or rotated.
+- **Next:** Build Check and the Batch 5 check (a link jumps to the exact sticky note), then Batch 6: media.
 
 ### Batch 5 (core) · 27 December 2026
 
