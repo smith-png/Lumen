@@ -9,7 +9,7 @@ val appVersion = System.getenv("GITHUB_REF_NAME").orEmpty().removePrefix("v")
   // A manual release run has the branch as its ref name, so read the tag typed into the form.
   ?: System.getenv("GITHUB_EVENT_PATH")?.let { File(it) }?.takeIf { it.isFile }?.readText()
     ?.let { Regex("\"tag\"\\s*:\\s*\"v(\\d+\\.\\d{1,2}\\.\\d{1,2})\"").find(it)?.groupValues?.get(1) }
-  ?: "3.4.2"
+  ?: "1.0.0"
 val versionParts = appVersion.split(".").map { it.toInt() }
 
 android {
@@ -20,7 +20,8 @@ android {
     applicationId = "com.aistudio.lumen.xkrqmp"
     minSdk = 26
     targetSdk = 37
-    versionCode = versionParts[0] * 10_000 + versionParts[1] * 100 + versionParts[2]
+    // The offset keeps 1.x installable over the earlier 3.x builds.
+    versionCode = 100_000 + versionParts[0] * 10_000 + versionParts[1] * 100 + versionParts[2]
     versionName = appVersion
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
