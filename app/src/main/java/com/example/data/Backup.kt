@@ -32,6 +32,7 @@ object Backup {
             root.put(name, saved)
         }
         root.put("history", PlaybackPositionStore(context).export())
+        root.put("notes", com.example.notes.NoteStore.export(context))
         context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(root.toString().toByteArray()) }
         true
     }.getOrDefault(false)
@@ -62,6 +63,7 @@ object Backup {
             editor.commit()
         }
         PlaybackPositionStore(context).restore(root.getJSONObject("history"))
+        root.optJSONObject("notes")?.let { com.example.notes.NoteStore.restore(context, it) }
         com.example.ui.theme.AccentStore.load(context)
         com.example.data.PlayerPrefs.load(context)
         com.example.timer.Alarms.restore(context)

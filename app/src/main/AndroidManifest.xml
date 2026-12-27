@@ -139,6 +139,17 @@
             android:foregroundServiceType="connectedDevice" />
 
         <activity
+            android:name=".notes.NotesActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="false"
+            android:theme="@style/Theme.Lumen" />
+        <activity
+            android:name=".notes.NotesTestActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:exported="false"
+            android:theme="@style/Theme.Lumen" />
+        <activity
             android:name=".games.GamesActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="false"

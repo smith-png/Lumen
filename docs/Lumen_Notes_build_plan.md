@@ -1,0 +1,177 @@
+# Lumen Notes: build plan
+
+Prepared for Smit · 27 December 2026 · Planning only, no code until a batch is approved
+
+## Goal
+
+One place in Lumen to read PDFs, write by hand and in Markdown, link it all together, revise it, and keep a video or song playing alongside. Obsidian’s look, Lumen’s fonts and accent. Target device: OnePlus Pad 2 with the OnePlus Stylo (2nd gen).
+
+## What you get
+
+| Area | Features |
+| --- | --- |
+| Library | Icon rail, folder tree, tabs, find-or-create search, recents, favourites, trash, grid or list |
+| Markdown | Live preview, headings, lists, checklists, tables, callouts, images, tags, formatting toolbar |
+| Linking | \[\[note\]\] links with suggestions, links to a PDF page, sticky note or video time, backlinks panel, unlinked mentions |
+| PDFs | Import, highlights that snap to text, handwriting on top, contents and page thumbnails, search, export |
+| Sticky notes | Pinned to an exact spot on a PDF page or handwritten page, collapsible, linkable |
+| Handwriting | Full-screen pages, paper templates, covers, pen, highlighter, stroke and partial erasers, lasso, undo |
+| Neatening | Stroke smoothing, hold to snap lines and shapes, optional handwriting-to-text |
+| Revision | Masking tape, flashcards, review schedule, highlight and sticky note digest |
+| Media | Note beside player, timestamp links, save a video frame and draw on it |
+
+## Phone and tablet
+
+Phones get a smaller feature set, decided 27 December 2026. The full plan above applies to tablets.
+
+| Phone feature | What it includes | Batch |
+| --- | --- | --- |
+| Simple notes | Google Keep style: cards in grid or list, search bar, add button, text and checklists, labels, archive, deleted | 1 |
+| PDFs | Import and view, contents and page search | 4 |
+| Simple annotation | Highlight, pen with finger or stylus, eraser, undo | 4 |
+| Export | Annotated copy of the PDF | 4 |
+
+- Not on phones: backlinks panel, full-screen handwritten notebooks, sticky notes, lasso and shape tools, split view with media, revision tools.
+- Assumed: a phone opens tablet-made notes without losing anything, and shows handwriting and sticky notes read-only.
+- Assumed: layout follows screen width, so an unfolded foldable gets the tablet set.
+- Notes do not sync between devices, because cloud sync is not planned.
+- Open: are reminders wanted on phones?
+
+## How it works
+
+- **Your files stay yours.** Typed notes are plain .md files. Handwriting, highlights and sticky notes are saved in a companion file, so the original PDF is never changed. Export makes an annotated copy.
+- **Links** are indexed on the tablet, so backlinks work offline.
+- **Pen input** uses Google’s Jetpack Ink library, which has a stable 1.0 release. Its partial eraser is still experimental.
+- **PDFs** use Google’s Jetpack PDF library, which is in beta. It offers text-snapping highlights, but we must test this on your tablet before relying on it. It needs Android 9 or later, while Lumen supports Android 8, so PDF notes would be hidden on Android 8.
+- **Handwriting beautification** means smoother, steadier strokes. It will not redraw your letters in a neater style. Converting handwriting to typed text is possible offline with Google’s ML Kit after a model download of about 20 MB per language.
+
+## Batches
+
+Each batch is one update.zip. You run Build Check, try it on the tablet, and approve the next.
+
+### Batch 0: groundwork and risk test
+
+- Run Build Check on the current app and fix any errors.
+- Small test screen: open a PDF, snap a highlight to text, write with the stylus.
+- **Pass when** highlights snap correctly, writing feels immediate and your palm leaves no marks. If it fails, we pick another PDF approach before building further.
+
+### Batch 1: library and Markdown
+
+- Obsidian-style shell, folders, tabs, search, trash.
+- Markdown editor with live preview and autosave.
+- Backup and restore include notes.
+- **Check:** notes survive restart and rotation.
+
+### Batch 2: links and backlinks
+
+- &#91;\[links\]\], suggestions, create from a link, rename without breaking links.
+- Backlinks and unlinked mentions panel, tags.
+- **Check:** renaming a note updates every link to it.
+
+### Batch 3: handwritten notes
+
+- Full-screen pages, templates, covers, quick note.
+- Pen, highlighter, both erasers, colours, widths, undo.
+- Stroke smoothing, palm rejection, finger scrolls and zooms.
+- **Check:** ten minutes of real lecture writing without lag or lost strokes.
+
+### Batch 4: PDF reading and marking
+
+- Import, thumbnails, contents, search, page layouts and dark colours.
+- Snapping highlights and underlines, handwriting over pages, export.
+- **Check:** a large textbook PDF opens and scrolls smoothly.
+
+### Batch 5: sticky notes and editing tools
+
+- Sticky notes with typed or handwritten content, linkable from Markdown.
+- Lasso move, resize and recolour; shape and line snapping; text boxes and images.
+- **Check:** a link jumps to the exact sticky note.
+
+### Batch 6: media integration
+
+- Split view with a draggable divider: note on one side, video or music on the other.
+- One-tap timestamp link; tapping it seeks the player.
+- Save a video frame into a note and draw on it.
+- **Check:** playback continues while you write, switch notes or rotate.
+
+### Batch 7: revision
+
+- Masking tape over diagrams and text, tap to reveal.
+- Flashcards from highlights, sticky notes or selected text.
+- Daily review queue with spaced repetition.
+- One digest of all highlights and sticky notes per subject, linked to source.
+- **Check:** a card opens the page it came from.
+
+### Batch 8: polish
+
+- Handwriting-to-text and handwriting search.
+- Performance, tablet layout and backup checks.
+
+## Later, not planned
+
+Cloud sync, lecture audio recording with replay, pen gesture mode, graph view, dictionary lookup, laser pointer.
+
+## Decisions for you
+
+1. Should notes live in a visible folder on the tablet (recommended) or inside the app?
+2. Is batch order right, or should media split view come before PDFs?
+3. Is smoothing enough for beautification, with handwriting-to-text in Batch 8?
+
+## Update rule
+
+After every batch build, before the batch counts as delivered:
+
+1. Update this plan: batch status, and any change to features, scope or decisions.
+2. Add a new handoff entry under **Handoffs**, newest first. Keep the older entries.
+
+Handoff entry format:
+
+- **Batch and date**
+- **Built:** what is in the update.zip
+- **Files changed:** added, edited, removed
+- **Tested:** Build Check result and tablet check, or "not yet tested"
+- **Open issues:** bugs, shortcuts, anything left out
+- **Next:** the next batch and what it needs from Smit
+
+## Batch status
+
+| Batch | Status |
+| --- | --- |
+| 0: groundwork and risk test | Built, awaiting Build Check and tablet test |
+| 1: library and Markdown | Core built, awaiting Build Check and tablet test |
+| 2: links and backlinks | Not started |
+| 3: handwritten notes | Not started |
+| 4: PDF reading and marking | Not started |
+| 5: sticky notes and editing tools | Not started |
+| 6: media integration | Not started |
+| 7: revision | Not started |
+| 8: polish | Not started |
+
+## Handoffs
+
+### Batch 1 (core) · 27 December 2026
+
+- **Built:** Notes screen with cards, search, labels (folders), archive, trash, autosave, checklists, heading and bold styling. Phone shows one pane, tablet two. Backup and restore include notes.
+- **Storage:** Documents/Lumen Notes with all-files access, otherwise inside the app.
+- **Files changed:** added `notes/NoteStore.kt`, `notes/NotesActivity.kt`; edited `Backup.kt`, `HomeScreen.kt`, `AndroidManifest.xml`. The update.zip also carries Batch 0.
+- **Not yet built (Batch 1b):** icon rail, folder tree, tabs, recents, favourites, list view toggle, live preview that hides Markdown marks, tables, callouts, images, tags, full formatting toolbar.
+- **Tested:** not compiled or run.
+- **Open issues:** Batch 0 tablet test still pending. Notes load on the main thread, so a very large library may be slow. Restore keeps both copies when a note differs.
+- **Next:** Build Check, check notes survive restart and rotation, then Batch 1b.
+
+### Batch 0 · 27 December 2026
+
+- **Built:** "Notes test" screen under Notes: open a PDF, page through it, stylus pen (Jetpack Ink 1.0.0), snapping highlighter, undo. Fingers and palm are ignored. Marks are not saved.
+- **Files changed:** added `notes/InkPage.kt`, `notes/NotesTestActivity.kt`; edited `HomeScreen.kt`, `AndroidManifest.xml`, `build.gradle.kts`, `libs.versions.toml`.
+- **Change from plan:** highlighting uses Android's built-in PDF text selection (Android 15+), not Jetpack PDF. Choose the library for Batch 4 after this test; older Android support depends on it.
+- **Tested:** not compiled or run. Past Build Checks #1–#3 passed; run it again on this update.
+- **Open issues:** pages render on the main thread, so large pages may pause on turning. No zoom. The three "Decisions for you" are still open.
+- **Next:** pass the tablet test, then approve Batch 1 and answer where notes are stored.
+
+### Planning · 27 December 2026
+
+- **Built:** nothing yet; this is the plan only.
+- **Files changed:** none in the app.
+- **Tested:** not applicable.
+- **Open issues:** the three questions under "Decisions for you". PDF text-snapping highlights are unproven on the OnePlus Pad 2. PDF notes would be hidden on Android 8.
+- **Next:** approve Batch 0.

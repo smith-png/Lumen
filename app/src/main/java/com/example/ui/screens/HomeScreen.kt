@@ -321,7 +321,15 @@ internal fun ModulePage(module: HomeModule, bottomBar: @Composable () -> Unit) {
             ) {
                 if (module == HomeModule.NOTES) {
                     Icon(Ph.Notebook, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
-                    Text("Notes is coming later", style = MaterialTheme.typography.titleMedium)
+                    Text("Your notes, saved as Markdown", style = MaterialTheme.typography.titleMedium)
+                    Column(Modifier.widthIn(max = 720.dp)) {
+                        ContinueRow(Ph.Notebook, "Open notes", "Write, tick off and search") {
+                            context.startActivity(Intent(context, com.example.notes.NotesActivity::class.java))
+                        }
+                        ContinueRow(Ph.Notebook, "Notes test", "PDF, highlight and stylus check") {
+                            context.startActivity(Intent(context, com.example.notes.NotesTestActivity::class.java))
+                        }
+                    }
                 } else {
                     Column(Modifier.widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         ContinueRow(Ph.GameController, "Games", "2048 and cube") {
