@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorMatrixColorFilter
+import android.graphics.DashPathEffect
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Point
@@ -15,6 +16,8 @@ import android.graphics.pdf.PdfRenderer
 import android.graphics.pdf.models.selection.SelectionBoundary
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.text.StaticLayout
+import android.text.TextPaint
 import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
@@ -38,6 +41,10 @@ const val PEN = 0
 const val MARKER = 1
 const val ERASER = 2
 const val TEXT = 3
+const val STICKY = 4
+const val LASSO = 5
+private const val PIN = 18f
+private const val CARD = 162f
 
 // PDF view options, in menu order.
 const val SINGLE = 0
@@ -51,8 +58,89 @@ private val highlight = Paint().apply { color = 0x66FFD54F }
 private val match = Paint().apply { color = 0x553D8BFF }
 private val writer = Executors.newSingleThreadExecutor()
 
+/** A typed note pinned to a spot on a page. [open] shows its text on the page. */
+data class Sticky(val id: String, val x: Float, val y: Float, val text: String = "", val open: Boolean = false)
+
+private val pinFill = Paint().apply { color = 0xFFFFE082.toInt() }
+private val pinLine = Paint().apply { color = 0xFF8D6E00.toInt(); strokeWidth = 1f }
+private val pinText = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF222222.toInt(); textSize = 10f }
+
+private fun stickyLayout(text: String) = StaticLayout.Builder.obtain(text, 0, text.length, pinText, (CARD - 12f).toInt()).build()
+
 /** A stroke with its saved form, built once so saving stays quick. */
-private class Mark(val stroke: Stroke?, val json: String, val rects: List<RectF> = emptyList())
+private class Mark(
+  val stroke: Stroke?,
+  val json: String,
+  val rects: List<RectF> = emptyList(),
+  val sticky: Sticky? = null,
+) {
+  /** x, y pairs used to decide what a lasso caught and how big the selection is. */
+  fun points(): List<Float> = when {
+    stroke != null -> (0 until stroke.inputs.size).flatMap { stroke.inputs.get(it).let { at -> listOf(at.x, at.y) } }
+    sticky != null -> listOf(sticky.x + PIN / 2, sticky.y + PIN / 2)
+    else -> rects.flatMap { listOf(it.centerX(), it.centerY()) }
+  }
+
+  fun bounds(): RectF {
+    if (sticky != null) {
+      return if (sticky.open) RectF(sticky.x, sticky.y, sticky.x + CARD, sticky.y + stickyLayout(sticky.text).height + 12f)
+      else RectF(sticky.x, sticky.y, sticky.x + PIN, sticky.y + PIN)
+    }
+    if (stroke == null) return RectF(rects.first()).also { all -> rects.forEach { all.union(it) } }
+    val points = points()
+    val all = RectF(points[0], points[1], points[0], points[1])
+    for (i in 0 until points.size step 2) {
+      all.left = minOf(all.left, points[i])
+      all.right = maxOf(all.right, points[i])
+      all.top = minOf(all.top, points[i + 1])
+      all.bottom = maxOf(all.bottom, points[i + 1])
+    }
+    return all
+  }
+}
+
+private fun mark(sticky: Sticky): Mark {
+  val json = JSONObject().put("tool", STICKY).put("id", sticky.id).put("x", sticky.x.toDouble())
+    .put("y", sticky.y.toDouble()).put("text", sticky.text).put("open", sticky.open)
+  return Mark(null, json.toString(), sticky = sticky)
+}
+
+/** A copy moved by dx, dy after scaling about cx, cy, and optionally recoloured. */
+private fun changed(old: Mark, dx: Float, dy: Float, scale: Float, cx: Float, cy: Float, color: Int?): Mark {
+  fun x(value: Float) = cx + (value - cx) * scale + dx
+  fun y(value: Float) = cy + (value - cy) * scale + dy
+  old.sticky?.let { return mark(it.copy(x = x(it.x), y = y(it.y))) }
+  if (old.stroke == null) return mark(old.rects.map { RectF(x(it.left), y(it.top), x(it.right), y(it.bottom)) })
+  val json = JSONObject(old.json)
+  val points = json.getJSONArray("points")
+  for (i in 0 until points.length() step 4) {
+    points.put(i, x(points.getDouble(i).toFloat()).toDouble())
+    points.put(i + 1, y(points.getDouble(i + 1).toFloat()).toDouble())
+  }
+  json.put("size", json.getDouble("size") * scale)
+  // A recoloured highlighter stays see-through.
+  if (color != null) json.put("color", (json.getInt("color") and 0xFF000000.toInt()) or (color and 0x00FFFFFF))
+  return read(json)
+}
+
+/** The same stroke as a straight line, or unchanged if it was not close to one. */
+private fun snapped(old: Mark): Mark {
+  val points = old.points()
+  if (!Shapes.straight(points)) return old
+  val json = JSONObject(old.json)
+  val from = json.getJSONArray("points")
+  val count = from.length() / 4
+  val pressure = (0 until count).map { from.getDouble(it * 4 + 3) }.average()
+  val time = from.getLong((count - 1) * 4 + 2).coerceAtLeast(20L)
+  val line = JSONArray()
+  for (i in 0..20) {
+    val t = i / 20f
+    line.put((points[0] + (points[points.size - 2] - points[0]) * t).toDouble())
+      .put((points[1] + (points[points.size - 1] - points[1]) * t).toDouble())
+      .put(time * i / 20).put(pressure)
+  }
+  return read(json.put("points", line))
+}
 
 private fun brush(tool: Int, color: Int, size: Float) = Brush.createWithColorIntArgb(
   if (tool == MARKER) StockBrushes.marker() else StockBrushes.pressurePen(), color, size, 0.05f,
@@ -77,6 +165,12 @@ private fun mark(rects: List<RectF>): Mark {
 }
 
 private fun read(json: JSONObject): Mark {
+  if (json.getInt("tool") == STICKY) {
+    return mark(Sticky(
+      json.getString("id"), json.getDouble("x").toFloat(), json.getDouble("y").toFloat(),
+      json.optString("text"), json.optBoolean("open"),
+    ))
+  }
   if (json.getInt("tool") == TEXT) {
     val values = json.getJSONArray("rects")
     fun at(i: Int) = values.getDouble(i).toFloat()
@@ -110,6 +204,34 @@ class HandView(
   private val onPage: (Int, Int) -> Unit,
 ) : FrameLayout(context) {
   var tool = PEN
+    set(value) {
+      if (field == value) return
+      field = value
+      deselect()
+    }
+  var onSticky: (Sticky) -> Unit = {}
+  var onSelected: (Boolean) -> Unit = {}
+
+  private var selected: List<Mark> = emptyList()
+  private val loop = mutableListOf<Float>()
+  private var looping = false
+  private var dragging = false
+  private var dragX = 0f
+  private var dragY = 0f
+  private var erasing = false
+  private var downX = 0f
+  private var downY = 0f
+  private var moved = false
+  private var restX = 0f
+  private var restY = 0f
+  private var restSince = 0L
+  private val snap = mutableSetOf<InProgressStrokeId>()
+  private val dashes = Paint().apply {
+    style = Paint.Style.STROKE
+    color = 0xFF3D8BFF.toInt()
+    strokeWidth = 1f
+    pathEffect = DashPathEffect(floatArrayOf(5f, 4f), 0f)
+  }
   var color = 0xFF1A237E.toInt()
   var width2 = 2f
   var paper = 1
@@ -160,6 +282,7 @@ class HandView(
       val next = if (pdf == null) SINGLE else value
       if (field == next) return
       field = next
+      deselect()
       zoom = 1f
       pictures.clear()
       show(index)
@@ -219,7 +342,8 @@ class HandView(
         }
         canvas.drawRect(area, sheet)
         drawPaper(canvas, area)
-        pages.getOrNull(index)?.forEach { drawMark(canvas, it, viewMatrix) }
+        pages.getOrNull(index)?.forEach { drawEditable(canvas, it, viewMatrix) }
+        drawSelection(canvas)
         pending.forEach { canvas.drawRect(it, highlight) }
         canvas.restore()
       } else visible().forEach { drawPdfPage(canvas, it) }
@@ -235,7 +359,8 @@ class HandView(
     canvas.save()
     canvas.concat(matrix)
     canvas.drawBitmap(picture, null, area, picturePaint)
-    pages.getOrNull(number)?.forEach { drawMark(canvas, it, matrix) }
+    pages.getOrNull(number)?.forEach { drawEditable(canvas, it, matrix) }
+    if (number == index) drawSelection(canvas)
     found[number]?.forEach { canvas.drawRect(it, match) }
     if (number == index) pending.forEach { canvas.drawRect(it, highlight) }
     canvas.restore()
@@ -367,6 +492,196 @@ class HandView(
   private fun drawMark(canvas: Canvas, mark: Mark, transform: Matrix) {
     mark.rects.forEach { canvas.drawRect(it, highlight) }
     mark.stroke?.let { renderer.draw(canvas, it, transform) }
+    mark.sticky?.let {
+      val box = mark.bounds()
+      canvas.drawRect(box, pinFill)
+      if (it.open) {
+        canvas.save()
+        canvas.translate(box.left + 6f, box.top + 6f)
+        stickyLayout(it.text).draw(canvas)
+        canvas.restore()
+      } else for (row in 1..3) {
+        canvas.drawLine(box.left + 4f, box.top + row * 4.5f, box.right - 4f, box.top + row * 4.5f, pinLine)
+      }
+    }
+  }
+
+  /** Draws a mark, shifted while it is being dragged. */
+  private fun drawEditable(canvas: Canvas, mark: Mark, transform: Matrix) {
+    if (!dragging || mark !in selected) return drawMark(canvas, mark, transform)
+    canvas.save()
+    canvas.translate(dragX, dragY)
+    drawMark(canvas, mark, Matrix(transform).apply { preTranslate(dragX, dragY) })
+    canvas.restore()
+  }
+
+  private fun selection(): RectF? {
+    val first = selected.firstOrNull() ?: return null
+    return first.bounds().also { all -> selected.forEach { all.union(it.bounds()) } }.apply { inset(-6f, -6f) }
+  }
+
+  private fun drawSelection(canvas: Canvas) {
+    for (i in 2 until loop.size step 2) canvas.drawLine(loop[i - 2], loop[i - 1], loop[i], loop[i + 1], dashes)
+    selection()?.let {
+      if (dragging) it.offset(dragX, dragY)
+      canvas.drawRect(it, dashes)
+    }
+  }
+
+  fun deselect() {
+    loop.clear()
+    looping = false
+    dragging = false
+    if (selected.isNotEmpty()) {
+      selected = emptyList()
+      onSelected(false)
+    }
+    invalidate()
+    page.invalidate()
+  }
+
+  /** Replaces the selected marks as one undoable step. */
+  private fun replaceSelected(change: (Mark) -> Mark?) {
+    val list = pages[index]
+    val before = list.toList()
+    val next = mutableListOf<Mark>()
+    for (i in list.indices) {
+      val old = list[i]
+      if (old !in selected) continue
+      val new = change(old)
+      if (new != null) next.add(new)
+    }
+    val rest = before.filter { it !in selected }
+    list.clear()
+    list.addAll(rest + next)
+    history.add {
+      list.clear()
+      list.addAll(before)
+    }
+    selected = next
+    onSelected(next.isNotEmpty())
+    save()
+    page.invalidate()
+  }
+
+  fun deleteSelected() = replaceSelected { null }
+
+  fun recolorSelected(color: Int) = replaceSelected {
+    if (it.stroke == null) it else changed(it, 0f, 0f, 1f, 0f, 0f, color)
+  }
+
+  fun resizeSelected(scale: Float) {
+    val box = selection() ?: return
+    replaceSelected { changed(it, 0f, 0f, scale, box.centerX(), box.centerY(), null) }
+  }
+
+  /** Adds a sticky note to the current page, or replaces the one with the same id. */
+  fun keep(sticky: Sticky) {
+    val list = pages.firstOrNull { marks -> marks.any { it.sticky?.id == sticky.id } } ?: pages[index]
+    val before = list.toList()
+    val at = list.indexOfFirst { it.sticky?.id == sticky.id }
+    if (at < 0) list.add(mark(sticky)) else list[at] = mark(sticky)
+    history.add {
+      list.clear()
+      list.addAll(before)
+    }
+    save()
+    page.invalidate()
+  }
+
+  fun remove(sticky: Sticky) {
+    val list = pages.firstOrNull { marks -> marks.any { it.sticky?.id == sticky.id } } ?: return
+    val before = list.toList()
+    list.removeAll { it.sticky?.id == sticky.id }
+    history.add {
+      list.clear()
+      list.addAll(before)
+    }
+    save()
+    page.invalidate()
+  }
+
+  /** Goes to the page holding a sticky note and opens it. */
+  fun reveal(id: String) {
+    val number = pages.indexOfFirst { marks -> marks.any { it.sticky?.id == id } }
+    if (number < 0) return onStatus("That sticky note is no longer here.")
+    index = number
+    val found = pages[number].first { it.sticky?.id == id }.sticky ?: return
+    post {
+      show(number)
+      onSticky(found)
+    }
+  }
+
+  private fun stickyAt(x: Float, y: Float): Sticky? {
+    val point = floatArrayOf(x, y)
+    viewToPage.mapPoints(point)
+    return pages[index].lastOrNull { it.sticky != null && it.bounds().contains(point[0], point[1]) }?.sticky
+  }
+
+  /** A tap opens the sticky note there, or starts one when the sticky tool is chosen. */
+  private fun tap(x: Float, y: Float) {
+    if (pdf != null) {
+      val hit = visible().firstOrNull { onScreen(it).contains(x, y) } ?: return
+      target(hit)
+      onPage(index + 1, pages.size)
+    }
+    val existing = stickyAt(x, y)
+    if (existing != null) return onSticky(existing)
+    if (tool != STICKY) return
+    val point = floatArrayOf(x, y)
+    viewToPage.mapPoints(point)
+    if (pdf == null && !endless && !RectF(0f, 0f, pageW, pageH).contains(point[0], point[1])) return
+    val id = java.util.UUID.randomUUID().toString().take(8)
+    onSticky(Sticky(id, point[0], point[1]))
+  }
+
+  private fun startLasso(x: Float, y: Float) {
+    val point = floatArrayOf(x, y)
+    viewToPage.mapPoints(point)
+    if (selection()?.contains(point[0], point[1]) == true) {
+      dragging = true
+      dragX = 0f
+      dragY = 0f
+      downX = point[0]
+      downY = point[1]
+    } else {
+      deselect()
+      looping = true
+      loop.add(point[0])
+      loop.add(point[1])
+    }
+  }
+
+  private fun moveLasso(x: Float, y: Float) {
+    val point = floatArrayOf(x, y)
+    viewToPage.mapPoints(point)
+    if (dragging) {
+      dragX = point[0] - downX
+      dragY = point[1] - downY
+    } else {
+      loop.add(point[0])
+      loop.add(point[1])
+    }
+    page.invalidate()
+  }
+
+  private fun endLasso() {
+    if (dragging) {
+      dragging = false
+      if (dragX != 0f || dragY != 0f) replaceSelected { changed(it, dragX, dragY, 1f, 0f, 0f, null) }
+    } else if (looping) {
+      // A mark is caught when more than half of it is inside the loop.
+      selected = pages[index].filter { mark ->
+        val points = mark.points()
+        val within = (0 until points.size step 2).count { Shapes.inside(points[it], points[it + 1], loop) }
+        within * 4 > points.size
+      }
+      loop.clear()
+      looping = false
+      onSelected(selected.isNotEmpty())
+    }
+    page.invalidate()
   }
 
   override fun onDetachedFromWindow() {
@@ -421,7 +736,8 @@ class HandView(
         strokes.forEach { (id, done) ->
           val (number, used) = pageOfStroke.remove(id) ?: (index to PEN)
           val list = pages[number]
-          val added = mark(used, done)
+          val drawn = mark(used, done)
+          val added = if (snap.remove(id)) snapped(drawn) else drawn
           list.add(added)
           history.add { list.remove(added) }
         }
@@ -481,6 +797,7 @@ class HandView(
   }
 
   fun undo() {
+    deselect()
     history.removeLastOrNull()?.invoke()
     save()
     page.invalidate()
@@ -489,6 +806,7 @@ class HandView(
   /** Moves [by] pages or rows; going past the last page of a handwritten note adds one. */
   fun turn(by: Int) {
     if (stroke != null) return
+    deselect()
     val last = if (source != null) source.pageCount - 1 else pages.size
     val next = (index + by * if (twoUp()) 2 else 1).coerceIn(0, last)
     if (next == pages.size) {
@@ -500,7 +818,9 @@ class HandView(
   }
 
   fun go(number: Int) {
-    if (stroke == null) show(number.coerceIn(0, pages.size - 1))
+    if (stroke != null) return
+    deselect()
+    show(number.coerceIn(0, pages.size - 1))
   }
 
   override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -592,7 +912,8 @@ class HandView(
         }
         if (pointer == -1) {
           // Marking goes to whichever page is under the pen or highlighting finger.
-          if (pdf != null && (pen || tool == TEXT)) {
+          val rubber = type == MotionEvent.TOOL_TYPE_ERASER
+          if (pdf != null && ((pen && (tool != STICKY || rubber)) || tool == TEXT)) {
             val hit = visible().firstOrNull { onScreen(it).contains(event.getX(at), event.getY(at)) }
               ?: return true
             target(hit)
@@ -602,12 +923,20 @@ class HandView(
           stylus = pen
           lastX = event.getX(at)
           lastY = event.getY(at)
-          if (tool == TEXT && type != MotionEvent.TOOL_TYPE_ERASER && second == -1) {
+          downX = event.getX(at)
+          downY = event.getY(at)
+          moved = false
+          erasing = pen && (tool == ERASER || rubber)
+          if (tool == TEXT && !rubber && second == -1) {
             selectFrom = pagePoint(event.getX(at), event.getY(at))
           } else if (pen) {
             requestUnbufferedDispatch(event)
-            if (tool == ERASER || type == MotionEvent.TOOL_TYPE_ERASER) erase(event.getX(at), event.getY(at))
-            else {
+            if (erasing) erase(event.getX(at), event.getY(at))
+            else if (tool == LASSO) startLasso(event.getX(at), event.getY(at))
+            else if (tool != STICKY) {
+              restX = downX
+              restY = downY
+              restSince = event.eventTime
               val id = wet.startStroke(event, pointer, brush(tool, color, width2), viewToPage)
               stroke = id
               pageOfStroke[id] = index to tool
@@ -621,10 +950,19 @@ class HandView(
         if (second != -1) pinch(event)
         else if (moving >= 0) {
           val current = stroke
-          if (current != null) wet.addToStroke(event, pointer, current)
-          else if (selectFrom != null) select(event.getX(moving), event.getY(moving))
-          else if (stylus) erase(event.getX(moving), event.getY(moving))
-          else {
+          val slop = 8f * resources.displayMetrics.density
+          if (kotlin.math.hypot(event.getX(moving) - downX, event.getY(moving) - downY) > slop && !dragging) moved = true
+          if (current != null) {
+            wet.addToStroke(event, pointer, current)
+            if (kotlin.math.hypot(event.getX(moving) - restX, event.getY(moving) - restY) > slop) {
+              restX = event.getX(moving)
+              restY = event.getY(moving)
+              restSince = event.eventTime
+            }
+          } else if (selectFrom != null) select(event.getX(moving), event.getY(moving))
+          else if (erasing) erase(event.getX(moving), event.getY(moving))
+          else if (looping || dragging) moveLasso(event.getX(moving), event.getY(moving))
+          else if (!stylus) {
             scrollX2 += lastX - event.getX(moving)
             lastX = event.getX(moving)
             scroll += lastY - event.getY(moving)
@@ -639,8 +977,18 @@ class HandView(
           val current = stroke
           if (current != null) {
             if (event.flags and MotionEvent.FLAG_CANCELED != 0) cancel(event)
-            else wet.finishStroke(event, pointer, current)
+            else {
+              // Holding still at the end of a stroke asks for a straight line.
+              if (event.eventTime - restSince >= 500) snap.add(current)
+              wet.finishStroke(event, pointer, current)
+            }
           }
+          val cancelled = event.flags and MotionEvent.FLAG_CANCELED != 0
+          if (looping || dragging) {
+            if (cancelled || second != -1) deselect() else endLasso()
+          }
+          val tapped = !moved && !cancelled && second == -1 && current == null && !erasing && tool != TEXT && tool != LASSO
+          if (tapped && (!stylus || tool == STICKY)) tap(event.getX(at), event.getY(at))
           if (selectFrom != null && event.flags and MotionEvent.FLAG_CANCELED == 0) keepHighlight()
           release()
         }
@@ -728,6 +1076,8 @@ class HandView(
   }
 
   private fun release() {
+    if (looping || dragging) deselect()
+    erasing = false
     pointer = -1
     second = -1
     stylus = false

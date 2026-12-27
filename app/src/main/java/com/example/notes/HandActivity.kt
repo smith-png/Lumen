@@ -8,6 +8,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import android.widget.Toast
 import android.os.Build
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.RectF
 import androidx.activity.ComponentActivity
@@ -42,7 +44,10 @@ class HandActivity : ComponentActivity() {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
           val given = File(path)
           val pdf = given.takeIf { it.extension.equals("pdf", true) }
-          HandScreen(if (pdf == null) given else File(given.parentFile, "${given.nameWithoutExtension}.$INK"), pdf, ::finish)
+          HandScreen(
+            if (pdf == null) given else File(given.parentFile, "${given.nameWithoutExtension}.$INK"),
+            pdf, intent.getStringExtra("sticky"), ::finish,
+          )
         }
       }
     }
@@ -50,7 +55,7 @@ class HandActivity : ComponentActivity() {
 }
 
 @Composable
-private fun HandScreen(file: File, pdf: File?, onBack: () -> Unit) {
+private fun HandScreen(file: File, pdf: File?, reveal: String?, onBack: () -> Unit) {
   val context = LocalContext.current
   var jumping by remember { mutableStateOf<String?>(null) }
   val prefs = remember { NoteStore.prefs(context) }
@@ -71,6 +76,8 @@ private fun HandScreen(file: File, pdf: File?, onBack: () -> Unit) {
   var renaming by remember { mutableStateOf<String?>(null) }
   var deleting by remember { mutableStateOf(false) }
   var endless by remember { mutableStateOf<Boolean?>(null) }
+  var sticky by remember { mutableStateOf<Sticky?>(null) }
+  var selected by remember { mutableStateOf(false) }
 
   val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
     val out = uri?.let { runCatching { context.contentResolver.openOutputStream(it) }.getOrNull() }
@@ -86,6 +93,14 @@ private fun HandScreen(file: File, pdf: File?, onBack: () -> Unit) {
       TextButton({ renaming = name }, enabled = pdf == null) { Text(name) }
       listOf("Pen", "Highlighter", "Eraser").forEachIndexed { i, name ->
         FilterChip(tool == i, { tool = i }, { Text(name) })
+      }
+      FilterChip(tool == STICKY, { tool = STICKY }, { Text("Sticky note") })
+      FilterChip(tool == LASSO, { tool = LASSO }, { Text("Lasso") })
+      if (selected) {
+        TextButton({ view?.deleteSelected() }) { Text("Delete selection") }
+        TextButton({ view?.resizeSelected(1.2f) }) { Text("Bigger") }
+        TextButton({ view?.resizeSelected(1f / 1.2f) }) { Text("Smaller") }
+        TextButton({ pen = (pen + 1) % PENS.size; view?.recolorSelected(PENS[pen].second.toInt()) }) { Text("Recolour") }
       }
       if (pdf != null && Build.VERSION.SDK_INT >= 35) FilterChip(tool == TEXT, { tool = TEXT }, { Text("Text highlight") })
       if (tool == PEN || tool == MARKER) {
@@ -131,6 +146,9 @@ private fun HandScreen(file: File, pdf: File?, onBack: () -> Unit) {
         HandView(ctx, file, pdf, { toast(ctx, it) }) { at, of -> page = at to of }.also {
           view = it
           endless = it.endless
+          it.onSticky = { note -> sticky = note }
+          it.onSelected = { any -> selected = any }
+          reveal?.let(it::reveal)
         }
       },
       update = {
@@ -155,6 +173,38 @@ private fun HandScreen(file: File, pdf: File?, onBack: () -> Unit) {
     view?.go(it)
     searching = false
   }) { searching = false }
+  sticky?.let { note ->
+    var text by remember(note.id) { mutableStateOf(note.text) }
+    var open by remember(note.id) { mutableStateOf(note.open) }
+    fun done() {
+      // An empty note is dropped.
+      if (text.isBlank()) view?.remove(note)
+      else if (text != note.text || open != note.open) view?.keep(note.copy(text = text, open = open))
+      sticky = null
+    }
+    AlertDialog(
+      onDismissRequest = ::done,
+      title = { Text("Sticky note") },
+      text = {
+        Column {
+          OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 260.dp))
+          FilterChip(open, { open = !open }, { Text("Show text on page") })
+          TextButton({
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("Sticky link", "[[$name#^${note.id}]]"))
+            toast(context, "Link copied. Paste it into a note.")
+          }, enabled = text.isNotBlank()) { Text("Copy link") }
+        }
+      },
+      confirmButton = { TextButton(::done) { Text("Done") } },
+      dismissButton = {
+        TextButton({
+          view?.remove(note)
+          sticky = null
+        }) { Text("Delete") }
+      },
+    )
+  }
   jumping?.let { typed ->
     AlertDialog(
       onDismissRequest = { jumping = null },

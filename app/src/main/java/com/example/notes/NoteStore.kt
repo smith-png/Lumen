@@ -106,6 +106,15 @@ object NoteStore {
   fun find(context: Context, name: String): File? =
     all(context).firstOrNull { it.parentFile?.name != TRASH && it.nameWithoutExtension.equals(name, true) }
 
+  /** The handwritten note or PDF holding a sticky note. Found by id, so renames don't break links. */
+  fun sticky(context: Context, id: String): File? {
+    val ink = handwritten(context).firstOrNull {
+      it.parentFile?.name != TRASH && it.readText().contains("\"id\":\"$id\"")
+    } ?: return null
+    val pdf = File(ink.parentFile, "${ink.nameWithoutExtension}.pdf")
+    return if (pdf.exists()) pdf else ink
+  }
+
   /** Rewrites links after a rename, unless another note still has the old name. */
   fun renameLinks(context: Context, old: String, new: String): Boolean {
     if (find(context, old) != null) return false

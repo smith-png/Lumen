@@ -142,12 +142,20 @@ Handoff entry format:
 | 2: links and backlinks | Built, awaiting Build Check and tablet test |
 | 3: handwritten notes | Compiles (Build Check #6), awaiting tablet test |
 | 4: PDF reading and marking | Core built, awaiting Build Check and tablet test |
-| 5: sticky notes and editing tools | Not started |
+| 5: sticky notes and editing tools | Core built, awaiting Build Check and tablet test |
 | 6: media integration | Not started |
 | 7: revision | Not started |
 | 8: polish | Not started |
 
 ## Handoffs
+
+### Batch 5 (core) · 27 December 2026
+
+- **Built:** typed sticky notes on handwritten and PDF pages (show or hide text, copy link, open from a Markdown note); lasso move, resize, recolour and delete; hold still at the end of a stroke to straighten a line.
+- **Files changed:** added `notes/Shapes.kt`; edited `notes/HandView.kt`, `notes/HandActivity.kt`, `notes/NotesActivity.kt`, `notes/NoteStore.kt`, this plan.
+- **Tested:** `Shapes.kt` passed a few off-device checks. The app is not compiled. No Build Check result reported for Batch 4.
+- **Open issues:** left in Batch 5: handwritten sticky content, text boxes, images, shapes other than straight lines. Lasso needs the stylus. Recolour does not change text highlights. A sticky link must be opened with the button shown when the cursor is in it.
+- **Next:** Build Check, then on the tablet: add a sticky note, paste its link into a note and open it; lasso and move some writing; hold to straighten a line.
 
 ### Batch 4 (pages and search) · 27 December 2026
 

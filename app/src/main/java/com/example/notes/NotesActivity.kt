@@ -1,6 +1,8 @@
 package com.example.notes
 
+import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -359,7 +361,16 @@ private fun Editor(
     val here = LINK.findAll(body.text).firstOrNull { cursor > it.range.first && cursor <= it.range.last }
     if (here != null) {
       val name = here.groupValues[1].trim()
-      TextButton({ follow(name) }) { Text("Open $name") }
+      val sticky = STICKY_ID.find(here.value)?.groupValues?.get(1)
+      if (sticky == null) TextButton({ follow(name) }) { Text("Open $name") }
+      else TextButton({
+        save()
+        val target = NoteStore.sticky(context, sticky)
+        if (target == null) Toast.makeText(context, "That sticky note is gone.", Toast.LENGTH_SHORT).show()
+        else context.startActivity(
+          Intent(context, HandActivity::class.java).putExtra("file", target.path).putExtra("sticky", sticky),
+        )
+      }) { Text("Open sticky note in $name") }
     }
     // Ticks or unticks the checkbox on the cursor's line.
     val at = body.selection.start
@@ -418,6 +429,7 @@ private fun Editor(
 
 private val LINK = Regex("\\[\\[([^\\[\\]|#\n]+)[^\\[\\]\n]*\\]\\]")
 private val OPEN_LINK = Regex("\\[\\[([^\\[\\]|#\n]*)$")
+private val STICKY_ID = Regex("#\\^([0-9a-f]{8})")
 private val TAG = Regex("(?<![\\w#/])#\\p{L}[\\w/-]*")
 
 /** Puts [mark] on both sides of the selection, leaving the cursor inside. */
