@@ -48,6 +48,7 @@ const val ACROSS = 4
 private const val GAP = 12f
 
 private val highlight = Paint().apply { color = 0x66FFD54F }
+private val match = Paint().apply { color = 0x553D8BFF }
 private val writer = Executors.newSingleThreadExecutor()
 
 /** A stroke with its saved form, built once so saving stays quick. */
@@ -163,6 +164,13 @@ class HandView(
       pictures.clear()
       show(index)
     }
+  /** Search matches by page, drawn in blue and never saved. */
+  var found: Map<Int, List<RectF>> = emptyMap()
+    set(value) {
+      if (field == value) return
+      field = value
+      page.invalidate()
+    }
   var dark = false
     set(value) {
       if (field == value) return
@@ -228,6 +236,7 @@ class HandView(
     canvas.concat(matrix)
     canvas.drawBitmap(picture, null, area, picturePaint)
     pages.getOrNull(number)?.forEach { drawMark(canvas, it, matrix) }
+    found[number]?.forEach { canvas.drawRect(it, match) }
     if (number == index) pending.forEach { canvas.drawRect(it, highlight) }
     canvas.restore()
   }

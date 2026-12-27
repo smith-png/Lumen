@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import android.widget.Toast
 import android.os.Build
 import android.content.Context
+import android.graphics.RectF
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -56,6 +57,9 @@ private fun HandScreen(file: File, pdf: File?, onBack: () -> Unit) {
   var layout by remember { mutableIntStateOf(prefs.getInt("pdfView", SCROLL)) }
   var dark by remember { mutableStateOf(prefs.getBoolean("pdfDark", false)) }
   var views by remember { mutableStateOf(false) }
+  var thumbnails by remember { mutableStateOf(false) }
+  var searching by remember { mutableStateOf(false) }
+  var found by remember { mutableStateOf<Map<Int, List<RectF>>>(emptyMap()) }
   var tool by remember { mutableIntStateOf(PEN) }
   var pen by remember { mutableIntStateOf(0) }
   var marker by remember { mutableIntStateOf(0) }
@@ -97,6 +101,9 @@ private fun HandScreen(file: File, pdf: File?, onBack: () -> Unit) {
       if (pdf == null) TextButton({ view?.let { paper = (it.paper + 1) % PAPERS.size } }) {
         Text(if (paper < 0) "Paper" else PAPERS[paper])
       } else TextButton({ save.launch("$name (marked).pdf") }) { Text("Export") }
+      if (pdf != null) TextButton({ thumbnails = true }) { Text("Pages") }
+      if (pdf != null && Build.VERSION.SDK_INT >= 35) TextButton({ searching = true }) { Text("Search") }
+      if (found.isNotEmpty()) TextButton({ found = emptyMap() }) { Text("Clear search") }
       if (pdf != null) Box {
         TextButton({ views = true }) { Text("View") }
         DropdownMenu(views, { views = false }) {
@@ -134,11 +141,20 @@ private fun HandScreen(file: File, pdf: File?, onBack: () -> Unit) {
         endless?.let { on -> it.endless = on }
         it.viewMode = layout
         it.dark = dark
+        it.found = found
       },
       modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds(),
     )
   }
 
+  if (thumbnails && pdf != null) ThumbnailsDialog(pdf, page.first - 1, {
+    view?.go(it)
+    thumbnails = false
+  }) { thumbnails = false }
+  if (searching && pdf != null && Build.VERSION.SDK_INT >= 35) SearchDialog(pdf, { found = it }, {
+    view?.go(it)
+    searching = false
+  }) { searching = false }
   jumping?.let { typed ->
     AlertDialog(
       onDismissRequest = { jumping = null },

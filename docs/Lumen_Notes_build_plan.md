@@ -149,6 +149,14 @@ Handoff entry format:
 
 ## Handoffs
 
+### Batch 4 (pages and search) · 27 December 2026
+
+- **Built:** page thumbnails; whole-PDF search with matches shaded (Android 15+).
+- **Files changed:** added `notes/PdfPanels.kt`; edited `notes/HandView.kt`, `notes/HandActivity.kt`, this plan.
+- **Tested:** not compiled. The view options update is applied but has no Build Check yet.
+- **Open issues:** contents list is left out (Android's built-in PDF reader gives none here). No underline or flick momentum.
+- **Next:** Build Check, then test Batch 4 with a large textbook.
+
 ### Batch 4 (view options) · 27 December 2026
 
 - **Built:** PDF views: single page, continuous scroll, two pages, booklet (cover alone), side scroll; dark pages. The choice is remembered.
