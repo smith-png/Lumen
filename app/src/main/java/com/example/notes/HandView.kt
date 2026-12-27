@@ -94,7 +94,10 @@ private val pinFill = Paint().apply { color = 0xFFFFE082.toInt() }
 private val pinLine = Paint().apply { color = 0xFF8D6E00.toInt(); strokeWidth = 1f }
 private val pinText = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF222222.toInt(); textSize = 10f }
 
-private fun stickyLayout(text: String) = StaticLayout.Builder.obtain(text, 0, text.length, pinText, (CARD - 12f).toInt()).build()
+private fun stickyLayout(text: String): StaticLayout {
+  val shown = labels(text)
+  return StaticLayout.Builder.obtain(shown, 0, shown.length, pinText, (CARD - 12f).toInt()).build()
+}
 
 /** A stroke with its saved form, built once so saving stays quick. */
 private class Mark(
@@ -626,6 +629,21 @@ class HandView(
   fun resizeSelected(scale: Float) {
     val box = selection() ?: return
     replaceSelected { changed(it, 0f, 0f, scale, box.centerX(), box.centerY(), null) }
+  }
+
+  /** Adds a sticky note holding [text] in the middle of the screen. */
+  fun stickyHere(text: String) {
+    target(index)
+    val point = floatArrayOf(width / 2f, height / 2f)
+    viewToPage.mapPoints(point)
+    var x = point[0]
+    var y = point[1]
+    if (!endless) {
+      val (w, h) = if (pdf == null) pageW to pageH else sizeOf(index)
+      x = x.coerceIn(0f, w - PIN)
+      y = y.coerceIn(0f, h - PIN)
+    }
+    keep(Sticky(java.util.UUID.randomUUID().toString().take(8), x, y, text))
   }
 
   /** Places a picture in the middle of the screen and selects it. */

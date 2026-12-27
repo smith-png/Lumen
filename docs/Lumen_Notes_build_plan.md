@@ -143,11 +143,27 @@ Handoff entry format:
 | 3: handwritten notes | Compiles (Build Check #6), awaiting tablet test |
 | 4: PDF reading and marking | Core built, awaiting Build Check and tablet test |
 | 5: sticky notes and editing tools | Built, awaiting Build Check and tablet test |
-| 6: media integration | Not started |
+| 6: media integration | Built, awaiting Build Check and tablet test |
 | 7: revision | Not started |
 | 8: polish | Not started |
 
 ## Handoffs
+
+### Batch 6 (typed timestamps) · 27 December 2026
+
+- **Built:** type a time such as 4:05 or 1:02:30 and link it to the video or song in split view: in Markdown notes, sticky notes and text boxes.
+- **Files changed:** `notes/Marks.kt`, `notes/MediaPanel.kt`, `notes/NotesActivity.kt`, `notes/HandActivity.kt`, `notes/HandView.kt`, this plan.
+- **Tested:** time reading and link labels passed off-device checks. The app is not compiled.
+- **Open issues:** hand-drawn times are not recognised; type them in a text box or sticky note. The media panel must be open to link. A sticky note or text box links the first time only.
+- **Next:** Build Check, then link a typed time in both kinds of note and tap Play.
+
+### Batch 6 · 27 December 2026
+
+- **Built:** media panel beside Markdown and handwritten notes (tablets), draggable divider, timestamp links that seek the player, save a video frame onto a handwritten page.
+- **Files changed:** added `notes/MediaPanel.kt`; edited `notes/NotesActivity.kt`, `notes/HandActivity.kt`, `notes/HandView.kt`, `notes/Marks.kt`, this plan.
+- **Tested:** link hiding in `Marks.kt` passed an off-device check. The app is not compiled.
+- **Open issues:** frames can be saved only into handwritten notes and PDFs. In handwritten notes a timestamp is a sticky note. Video pauses when you leave the notes screen. Changing media from the panel is not reflected in the main player's title and queue.
+- **Next:** Build Check, then the Batch 6 check (playback continues while you write, switch notes or rotate), and check the main player's video still shows after using the panel. Then Batch 7: revision.
 
 ### Batch 5 (rest) · 27 December 2026
 

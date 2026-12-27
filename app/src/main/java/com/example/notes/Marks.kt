@@ -3,7 +3,19 @@ package com.example.notes
 private val HEADING = Regex("(?m)^(#{1,3}) .*$")
 private val BOLD = Regex("\\*\\*[^*\\n]+\\*\\*")
 private val ITALIC = Regex("(?<![*\\w])\\*(?![*\\s])[^*\\n]*?(?<![*\\s])\\*(?![*\\w])")
+// The address part of a sticky note or timestamp link.
+private val TARGET = Regex("#[@^][^\\[\\]\\n]*(?=\\]\\])")
 private val WIKI = Regex("\\[\\[[^\\[\\]\\n]+\\]\\]")
+
+/** A typed time such as 4:05 or 1:02:30. */
+val TYPED_TIME = Regex("(?<![\\d:.@])\\d{1,3}(:[0-5]\\d){1,2}(?![\\d:])")
+
+fun timeMs(time: String): Long = time.split(':').fold(0L) { total, part -> total * 60 + part.toLong() } * 1000
+
+private val LABELLED = Regex("\\[\\[([^\\[\\]#\\n]*)#[@^][^\\[\\]\\n]*\\]\\]")
+
+/** Text as shown on a page: sticky and timestamp links are cut down to their labels. */
+fun labels(text: String): String = LABELLED.replace(text) { it.groupValues[1] }
 
 /** A styled range of the source text. [kind] 1..3 is a heading level. */
 data class Span(val start: Int, val end: Int, val kind: Int)
@@ -50,6 +62,7 @@ class Preview(text: String, from: Int, to: Int) {
     mark(BOLD, BOLD_SPAN, 2)
     mark(ITALIC, ITALIC_SPAN, 1)
     mark(WIKI, LINK_SPAN, 2)
+    TARGET.findAll(text).forEach { hide(it.range.first, it.value.length) }
 
     val out = StringBuilder()
     val back = IntArray(text.length + 1)

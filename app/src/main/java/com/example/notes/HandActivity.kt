@@ -21,6 +21,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -96,6 +98,10 @@ private fun HandScreen(file: File, pdf: File?, reveal: String?, onBack: () -> Un
   var endless by remember { mutableStateOf<Boolean?>(null) }
   var sticky by remember { mutableStateOf<Sticky?>(null) }
   var selected by remember { mutableStateOf(false) }
+  val tablet = LocalConfiguration.current.smallestScreenWidthDp >= 600
+  var media by rememberSaveable { mutableStateOf(false) }
+  var play by remember { mutableStateOf<MediaRef?>(null) }
+  var playing by remember { mutableStateOf<MediaRef?>(null) }
 
   val scope = rememberCoroutineScope()
   val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -170,8 +176,24 @@ private fun HandScreen(file: File, pdf: File?, reveal: String?, onBack: () -> Un
       TextButton({ view?.turn(-1) }) { Text("Prev") }
       TextButton({ jumping = "" }) { Text("${page.first}/${page.second}") }
       TextButton({ view?.turn(1) }) { Text("Next") }
+      if (tablet) FilterChip(media, { media = !media }, { Text("Media") })
       TextButton({ deleting = true }) { Text("Delete") }
     }
+    SplitView(
+      media, Modifier.weight(1f).fillMaxWidth(),
+      panel = {
+        MediaPanel(
+          play, { play = null },
+          onStamp = { view?.stickyHere(it); toast(context, "Timestamp added as a sticky note") },
+          onFrame = { data, w, h ->
+            tool = LASSO
+            view?.addImage(data, w, h)
+          },
+          onClose = { media = false },
+          onPlaying = { playing = it },
+        )
+      },
+    ) {
     AndroidView(
       factory = { ctx ->
         HandView(ctx, file, pdf, { toast(ctx, it) }) { at, of -> page = at to of }.also {
@@ -192,8 +214,9 @@ private fun HandScreen(file: File, pdf: File?, reveal: String?, onBack: () -> Un
         it.dark = dark
         it.found = found
       },
-      modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds(),
+      modifier = Modifier.fillMaxSize().clipToBounds(),
     )
+    }
   }
 
   if (thumbnails && pdf != null) ThumbnailsDialog(pdf, page.first - 1, {
@@ -221,6 +244,17 @@ private fun HandScreen(file: File, pdf: File?, reveal: String?, onBack: () -> Un
       text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
           OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 260.dp))
+          val on = playing
+          val time = TYPED_TIME.find(labels(text).takeIf { mediaRef(text) == null }.orEmpty())?.value
+          if (on != null && time != null) TextButton({
+            text = text.replaceFirst(time, timeLink(time, on))
+          }) { Text("Link $time to ${if (on.video) "video" else "song"}") }
+          val moment = mediaRef(text)
+          if (moment != null && tablet) TextButton({
+            play = moment
+            media = true
+            done()
+          }) { Text("Play from ${clock(moment.ms)}") }
           if (!note.plain) {
           WritingPad(lines) { lines = it }
           FilterChip(open, { open = !open }, { Text("Show text on page") })

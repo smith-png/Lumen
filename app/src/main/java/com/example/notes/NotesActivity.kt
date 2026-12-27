@@ -67,6 +67,17 @@ private fun Notes(onExit: () -> Unit, start: String?) {
   var folder by rememberSaveable { mutableStateOf("") }
   var query by rememberSaveable { mutableStateOf("") }
   var version by remember { mutableIntStateOf(0) }
+  val tablet = LocalConfiguration.current.smallestScreenWidthDp >= 600
+  var media by rememberSaveable { mutableStateOf(false) }
+  var play by remember { mutableStateOf<MediaRef?>(null) }
+  var stamp by remember { mutableStateOf<String?>(null) }
+  var playing by remember { mutableStateOf<MediaRef?>(null) }
+  val insert: (String) -> Unit = { stamp = it }
+  val playFrom: (MediaRef) -> Unit = {
+    play = it
+    media = true
+  }
+  val toggle: () -> Unit = { media = !media }
   var tabList by rememberSaveable { mutableStateOf(start.orEmpty()) }
   var asList by remember { mutableStateOf(NoteStore.prefs(context).getBoolean("list", false)) }
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { version++ }
@@ -170,28 +181,46 @@ private fun Notes(onExit: () -> Unit, start: String?) {
         notes = notes.filter { it.first.parentFile?.name != TRASH },
         version = version,
         onOpen = ::show,
+        stamp = stamp,
+        playing = playing,
+        onStamped = { stamp = null },
+        onPlay = playFrom.takeIf { tablet },
+        onMedia = toggle.takeIf { tablet },
       )
     }
   }
 
   BackHandler(open != null) { open = null }
   val current = open
-  if (wide) {
-    Row(Modifier.fillMaxSize()) {
-      list(Modifier.width(320.dp).fillMaxHeight())
-      VerticalDivider()
-      Column(Modifier.weight(1f).fillMaxHeight()) {
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
-          tabs.forEach { path ->
-            FilterChip(path == current, { open = path }, { Text(File(path).nameWithoutExtension) }, Modifier.padding(end = 6.dp))
+  SplitView(
+    media, Modifier.fillMaxSize(),
+    panel = {
+      MediaPanel(
+        play, { play = null },
+        onStamp = insert.takeIf { current != null },
+        onFrame = null,
+        onClose = { media = false },
+        onPlaying = { playing = it },
+      )
+    },
+  ) {
+    if (wide) {
+      Row(Modifier.fillMaxSize()) {
+        list(Modifier.width(320.dp).fillMaxHeight())
+        VerticalDivider()
+        Column(Modifier.weight(1f).fillMaxHeight()) {
+          Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
+            tabs.forEach { path ->
+              FilterChip(path == current, { open = path }, { Text(File(path).nameWithoutExtension) }, Modifier.padding(end = 6.dp))
+            }
           }
+          if (current != null) editor(current, Modifier.weight(1f))
+          else Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) { Text("Pick a note or make a new one") }
         }
-        if (current != null) editor(current, Modifier.weight(1f))
-        else Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) { Text("Pick a note or make a new one") }
       }
-    }
-  } else if (current != null) editor(current, Modifier.fillMaxSize())
-  else list(Modifier.fillMaxSize())
+    } else if (current != null) editor(current, Modifier.fillMaxSize())
+    else list(Modifier.fillMaxSize())
+  }
 }
 
 @Composable
@@ -206,6 +235,11 @@ private fun Editor(
   notes: List<Pair<File, String>>,
   version: Int,
   onOpen: (String) -> Unit,
+  stamp: String?,
+  playing: MediaRef?,
+  onStamped: () -> Unit,
+  onPlay: ((MediaRef) -> Unit)?,
+  onMedia: (() -> Unit)?,
 ) {
   val context = LocalContext.current
   var pinned by remember { mutableStateOf(start.relativeTo(root).path in NoteStore.pins(context)) }
@@ -269,6 +303,13 @@ private fun Editor(
     }
   }
 
+  LaunchedEffect(stamp) {
+    val link = stamp ?: return@LaunchedEffect
+    val from = body.selection.min
+    body = TextFieldValue(body.text.replaceRange(from, body.selection.max, link), TextRange(from + link.length))
+    onStamped()
+  }
+
   // Picks up link rewrites made by a rename elsewhere, if nothing is unsaved here.
   LaunchedEffect(version) {
     if (!gone && body.text == saved && file.exists()) {
@@ -300,6 +341,7 @@ private fun Editor(
         pinned = !pinned
         onChanged()
       }) { Text(if (pinned) "Unpin" else "Pin") }
+      if (onMedia != null) TextButton(onMedia) { Text("Media") }
       TextButton({ menu = true }) { Text("Move") }
       if (inTrash) {
         TextButton({
@@ -362,7 +404,10 @@ private fun Editor(
     if (here != null) {
       val name = here.groupValues[1].trim()
       val sticky = STICKY_ID.find(here.value)?.groupValues?.get(1)
-      if (sticky == null) TextButton({ follow(name) }) { Text("Open $name") }
+      val moment = mediaRef(here.value)
+      if (moment != null) {
+        if (onPlay != null) TextButton({ onPlay(moment) }) { Text("Play from ${clock(moment.ms)}") }
+      } else if (sticky == null) TextButton({ follow(name) }) { Text("Open $name") }
       else TextButton({
         save()
         val target = NoteStore.sticky(context, sticky)
@@ -371,6 +416,16 @@ private fun Editor(
           Intent(context, HandActivity::class.java).putExtra("file", target.path).putExtra("sticky", sticky),
         )
       }) { Text("Open sticky note in $name") }
+    }
+    // A typed time can be linked to whatever is playing beside the note.
+    val time = TYPED_TIME.findAll(body.text).firstOrNull { cursor >= it.range.first && cursor <= it.range.last + 1 }
+    if (playing != null && here == null && time != null) {
+      TextButton({
+        val link = timeLink(time.value, playing)
+        body = TextFieldValue(
+          body.text.replaceRange(time.range.first, time.range.last + 1, link), TextRange(time.range.first + link.length),
+        )
+      }) { Text("Link ${time.value} to ${if (playing.video) "video" else "song"}") }
     }
     // Ticks or unticks the checkbox on the cursor's line.
     val at = body.selection.start
