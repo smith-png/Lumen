@@ -7,30 +7,10 @@
         <TextClock android:id="@+id/clock_date" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:fontFamily="@font/manrope_semibold"
             android:format12Hour="EEE, d MMM" android:format24Hour="EEE, d MMM"
-            android:textColor="#381E72" android:textSize="14dp" />
-        <TextClock android:id="@+id/time_dawn" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:fontFamily="@font/clock_dawn" android:includeFontPadding="false"
+            android:textColor="#2A1638" android:textSize="14dp" />
+        <TextClock android:id="@+id/clock_time" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:fontFamily="@font/big_shoulders_extrabold" android:includeFontPadding="false"
             android:format12Hour="h:mm" android:format24Hour="HH:mm" android:textSize="64dp"
-            android:visibility="gone" />
-        <TextClock android:id="@+id/time_dusk" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:fontFamily="@font/clock_dusk" android:includeFontPadding="false"
-            android:format12Hour="h:mm" android:format24Hour="HH:mm" android:textSize="64dp"
-            android:visibility="visible" />
-        <TextClock android:id="@+id/time_orange" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:fontFamily="@font/clock_orange" android:includeFontPadding="false"
-            android:format12Hour="h:mm" android:format24Hour="HH:mm" android:textSize="64dp"
-            android:visibility="gone" />
-        <TextClock android:id="@+id/time_teal" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:fontFamily="@font/clock_teal" android:includeFontPadding="false"
-            android:format12Hour="h:mm" android:format24Hour="HH:mm" android:textSize="64dp"
-            android:visibility="gone" />
-        <TextClock android:id="@+id/time_violet" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:fontFamily="@font/clock_violet" android:includeFontPadding="false"
-            android:format12Hour="h:mm" android:format24Hour="HH:mm" android:textSize="64dp"
-            android:visibility="gone" />
-        <TextClock android:id="@+id/time_rose" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:fontFamily="@font/clock_rose" android:includeFontPadding="false"
-            android:format12Hour="h:mm" android:format24Hour="HH:mm" android:textSize="64dp"
-            android:visibility="gone" />
+            android:textColor="#2A1638" />
     </LinearLayout>
 </FrameLayout>

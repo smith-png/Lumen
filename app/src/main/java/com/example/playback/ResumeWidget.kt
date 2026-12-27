@@ -81,6 +81,17 @@ class ResumeWidget : AppWidgetProvider() {
                 context, 1, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
             val started = position > 0L && duration > position
+            if (uri == null) {
+                val accent = widgetAccent(context)
+                ids.forEach {
+                    val views = RemoteViews(context.packageName, R.layout.widget_resume_empty)
+                    views.setInt(R.id.widget_bg, "setColorFilter", accent.containerDark.toArgb())
+                    views.setImageViewBitmap(R.id.widget_badge, roundButton(accent.color.toArgb(), false))
+                    views.setOnClickPendingIntent(R.id.widget_root, open)
+                    manager.updateAppWidget(it, views)
+                }
+                return
+            }
             ids.forEach {
                 val views = RemoteViews(context.packageName, R.layout.widget_resume)
                 views.setTextViewText(R.id.widget_title, displayTitle(context, uri, saved.getString("title", null)))

@@ -1,59 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/widget_root"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/widget_card"
-    android:clipToOutline="true">
-
-    <ImageView
-        android:id="@+id/widget_thumb"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:importantForAccessibility="no"
-        android:scaleType="centerCrop" />
-
-    <ImageView
-        android:id="@+id/widget_play_button"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:layout_gravity="center"
-        android:layout_marginBottom="20dp"
-        android:background="@drawable/widget_play_circle"
-        android:contentDescription="Play"
-        android:padding="11dp"
-        android:src="@drawable/widget_play" />
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:background="#B3000000"
-        android:orientation="vertical"
-        android:padding="12dp">
-
-        <TextView
-            android:id="@+id/widget_title" android:fontFamily="@font/manrope_bold"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="#FFFFFF"
-            android:textSize="15sp" />
-
-        <TextView
-            android:id="@+id/widget_left" android:fontFamily="@font/manrope_medium"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textColor="#B3FFFFFF"
-            android:textSize="12sp" />
-
-        <ImageView
-            android:id="@+id/widget_progress"
-            android:layout_width="match_parent"
-            android:layout_height="4dp"
-            android:layout_marginTop="6dp"
-            android:importantForAccessibility="no"
-            android:scaleType="fitXY" />
+    android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_card" android:clipToOutline="true">
+    <ImageView android:id="@+id/widget_thumb" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:importantForAccessibility="no" android:scaleType="centerCrop" />
+    <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+        android:importantForAccessibility="no" android:scaleType="fitXY" android:src="@drawable/widget_scrim" />
+    <ImageView android:id="@+id/widget_play_button" android:layout_width="36dp" android:layout_height="36dp"
+        android:layout_gravity="top|end" android:layout_margin="10dp" android:background="@drawable/widget_play_circle"
+        android:contentDescription="Play" android:padding="8dp" android:src="@drawable/widget_play" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom"
+        android:orientation="vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingBottom="14dp">
+        <TextView android:id="@+id/widget_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:ellipsize="end" android:maxLines="1" android:fontFamily="@font/manrope_bold"
+            android:textColor="#FFFFFF" android:textSize="15sp" />
+        <TextView android:id="@+id/widget_left" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:fontFamily="@font/manrope_medium" android:textColor="#CCFFFFFF" android:textSize="12sp" />
+        <ImageView android:id="@+id/widget_progress" android:layout_width="match_parent" android:layout_height="5dp"
+            android:layout_marginTop="7dp" android:importantForAccessibility="no" android:scaleType="fitXY" />
     </LinearLayout>
 </FrameLayout>

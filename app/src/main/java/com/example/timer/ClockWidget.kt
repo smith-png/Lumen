@@ -8,11 +8,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RadialGradient
-import android.graphics.Shader
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.View
@@ -36,64 +33,111 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.playback.responsive
 import com.example.playback.widgetAccent
-import com.example.ui.theme.AccentColor
 import com.example.ui.theme.AccentStore
 import com.example.ui.theme.LumenTheme
 
-private enum class ClockArt(val label: String) {
-    DAWN("Dawn hills"), DUSK("Desert dusk"), PLAIN("Plain accent")
+private enum class ClockArt(val label: String, val ink: Int) {
+    MOUNTAINS("Mountain dawn", 0xFF2D2748.toInt()),
+    NIGHT("Moonlit night", 0xFFEEF0FF.toInt()),
+    OCEAN("Ocean sunset", 0xFF2A1638.toInt()),
+    CITY("City skyline", 0xFFFBEEE2.toInt()),
+    PLAIN("Plain accent", 0xFFFFFFFF.toInt()),
 }
 
 private fun store(context: Context) = context.getSharedPreferences("lumen_clock_widget", Context.MODE_PRIVATE)
 
-/** Older widgets saved "FOLLOW"; anything unknown shows the dusk scene. */
+/** Widgets placed earlier saved DAWN or DUSK; anything unknown shows the ocean. */
 private fun savedArt(context: Context, id: Int): ClockArt {
     val saved = store(context).getString("art_$id", null)
-    return ClockArt.entries.firstOrNull { it.name == saved } ?: ClockArt.DUSK
+    if (saved == "DAWN") return ClockArt.MOUNTAINS
+    return ClockArt.entries.firstOrNull { it.name == saved } ?: ClockArt.OCEAN
 }
 
-/** A still picture of the scene; widgets cannot animate. */
+/** A still picture of the scene, drawn on a 400 x 240 grid and stretched to fit. */
 private fun picture(context: Context, art: ClockArt, width: Int, height: Int): Bitmap {
-    val w = width.toFloat()
-    val h = height.toFloat()
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     if (art == ClockArt.PLAIN) {
         canvas.drawColor(widgetAccent(context).containerDark.toArgb())
         return bitmap
     }
-    val dawn = art == ClockArt.DAWN
-    val sky = if (dawn) intArrayOf(0xFF4F8FA8.toInt(), 0xFFF6DFA6.toInt(), 0xFFF6DFA6.toInt())
-        else intArrayOf(0xFF241C62.toInt(), 0xFFE58A8A.toInt(), 0xFFF5B47A.toInt())
-    paint.shader = LinearGradient(0f, 0f, 0f, h, sky, floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
-    canvas.drawRect(0f, 0f, w, h, paint)
-    // A soft glow behind the digits, like the one in the app.
-    paint.shader = RadialGradient(
-        w / 2f, h / 2f, minOf(w, h) * 0.6f,
-        if (dawn) 0x66FFFFFF else 0x55FFE3B0, 0x00FFFFFF, Shader.TileMode.CLAMP,
-    )
-    canvas.drawRect(0f, 0f, w, h, paint)
-    paint.shader = null
-    paint.color = if (dawn) 0xFFFFF3C4.toInt() else 0xFFFFD27A.toInt()
-    // Placed from the corner by its own size, so no shape can cut it off.
-    val r = minOf(w, h) * 0.09f
-    canvas.drawCircle(w - r * 2.4f, r * 2.2f, r, paint)
-    fun hill(y: Float, rise: Float, color: Int) {
-        val path = Path().apply {
-            moveTo(0f, h)
-            lineTo(0f, h * y)
-            cubicTo(w * 0.25f, h * (y - rise), w * 0.45f, h * (y + rise), w * 0.65f, h * y)
-            cubicTo(w * 0.8f, h * (y - rise), w * 0.9f, h * y, w, h * (y - rise / 2))
-            lineTo(w, h)
-            close()
-        }
-        paint.color = color
+    val sx = width / 400f
+    val sy = height / 240f
+    val unit = minOf(sx, sy)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    fun fill(color: Long) { paint.color = color.toInt() }
+    fun band(top: Float, bottom: Float, color: Long) {
+        fill(color)
+        canvas.drawRect(0f, top * sy, width.toFloat(), bottom * sy, paint)
+    }
+    // Round things keep their shape whatever the widget's proportions.
+    fun disc(x: Float, y: Float, r: Float, color: Long) {
+        fill(color)
+        canvas.drawCircle(x * sx, y * sy, r * unit, paint)
+    }
+    fun shape(color: Long, vararg points: Int) {
+        val path = Path()
+        path.moveTo(points[0] * sx, points[1] * sy)
+        for (i in 2 until points.size step 2) path.lineTo(points[i] * sx, points[i + 1] * sy)
+        path.close()
+        fill(color)
         canvas.drawPath(path, paint)
     }
-    hill(0.74f, 0.09f, if (dawn) 0xFF8DB4A6.toInt() else 0xFF9A5C9E.toInt())
-    hill(0.84f, 0.07f, if (dawn) 0xFF4F8A84.toInt() else 0xFF5A3A80.toInt())
-    hill(0.93f, 0.05f, if (dawn) 0xFF1F4A38.toInt() else 0xFF26165A.toInt())
+    fun dash(x: Int, y: Int, length: Int, thick: Int, color: Long) {
+        fill(color)
+        paint.strokeWidth = thick * unit
+        paint.strokeCap = Paint.Cap.ROUND
+        canvas.drawLine(x * sx, y * sy, (x + length) * sx, y * sy, paint)
+    }
+    when (art) {
+        ClockArt.MOUNTAINS -> {
+            band(0f, 240f, 0xFFF4C9A8)
+            band(0f, 90f, 0xFFE9B7B0)
+            disc(336f, 48f, 22f, 0xFFFFF0C4)
+            shape(0xFFA98AA6, 0, 170, 70, 110, 130, 155, 210, 90, 300, 160, 350, 130, 400, 165, 400, 240, 0, 240)
+            shape(0xFF6F648C, 0, 195, 90, 148, 170, 198, 260, 150, 330, 192, 400, 170, 400, 240, 0, 240)
+            shape(0xFF353A5C, 0, 218, 60, 195, 150, 225, 250, 198, 400, 228, 400, 240, 0, 240)
+        }
+        ClockArt.NIGHT -> {
+            band(0f, 240f, 0xFF101A3A)
+            disc(330f, 52f, 24f, 0xFFF3EFD9)
+            disc(319f, 45f, 22f, 0xFF101A3A)
+            listOf(40 to 36, 92 to 70, 150 to 24, 262 to 30, 372 to 110, 28 to 120).forEach { (x, y) ->
+                disc(x.toFloat(), y.toFloat(), 1.7f, 0xFFFFFFFF)
+            }
+            shape(0xFF1C2A55, 0, 190, 50, 170, 100, 168, 200, 188, 300, 196, 400, 178, 400, 240, 0, 240)
+            shape(0xFF070D22, 0, 215, 110, 200, 220, 216, 310, 220, 400, 208, 400, 240, 0, 240)
+            shape(0xFF070D22, 44, 214, 56, 180, 68, 214)
+            shape(0xFF070D22, 66, 220, 75, 194, 84, 220)
+            shape(0xFF070D22, 330, 214, 342, 178, 354, 214)
+        }
+        ClockArt.OCEAN -> {
+            band(0f, 240f, 0xFFEF8A62)
+            band(0f, 80f, 0xFFC9607A)
+            disc(200f, 168f, 62f, 0xFFFFD58A)
+            band(168f, 240f, 0xFF3A3F78)
+            dash(150, 180, 100, 5, 0xFFFFD58A)
+            dash(166, 194, 68, 5, 0xFFFFD58A)
+            dash(182, 208, 36, 5, 0xFFFFD58A)
+            dash(20, 196, 60, 3, 0xFF7077B0)
+            dash(310, 214, 64, 3, 0xFF7077B0)
+            dash(46, 224, 40, 3, 0xFF7077B0)
+        }
+        ClockArt.CITY -> {
+            band(0f, 240f, 0xFF2B2350)
+            band(90f, 240f, 0xFF553A6E)
+            shape(
+                0xFF141028,
+                0, 240, 0, 170, 34, 170, 34, 142, 64, 142, 64, 192, 92, 192, 92, 126, 130, 126, 130, 208,
+                160, 208, 160, 168, 196, 168, 196, 222, 230, 222, 230, 150, 254, 150, 254, 134, 268, 134,
+                268, 222, 300, 222, 300, 176, 340, 176, 340, 142, 372, 142, 372, 208, 400, 208, 400, 240,
+            )
+            listOf(104 to 144, 116 to 162, 242 to 170, 332 to 160, 346 to 178, 44 to 160, 182 to 200).forEach { (x, y) ->
+                shape(0xFFFFCF7A, x, y, x + 6, y, x + 6, y + 8, x, y + 8)
+            }
+        }
+        ClockArt.PLAIN -> Unit
+    }
     return bitmap
 }
 
@@ -126,43 +170,22 @@ class ClockWidget : AppWidgetProvider() {
 
         /** Draws the face for one exact widget size, in dp. */
         private fun face(context: Context, art: ClockArt, w: Float, h: Float): RemoteViews {
-            val accent = widgetAccent(context)
             val px = minOf(context.resources.displayMetrics.density, 600f / maxOf(w, h))
             val views = RemoteViews(context.packageName, R.layout.widget_clock)
             views.setImageViewBitmap(
                 R.id.clock_art,
                 picture(context, art, (w * px).toInt().coerceAtLeast(1), (h * px).toInt().coerceAtLeast(1)),
             )
-            val time = when (art) {
-                ClockArt.DAWN -> R.id.time_dawn
-                ClockArt.DUSK -> R.id.time_dusk
-                ClockArt.PLAIN -> when (accent) {
-                    AccentColor.ORANGE -> R.id.time_orange
-                    AccentColor.TEAL -> R.id.time_teal
-                    AccentColor.VIOLET -> R.id.time_violet
-                    AccentColor.ROSE -> R.id.time_rose
-                }
-            }
-            listOf(
-                R.id.time_dawn, R.id.time_dusk, R.id.time_orange,
-                R.id.time_teal, R.id.time_violet, R.id.time_rose,
-            ).forEach { views.setViewVisibility(it, if (it == time) View.VISIBLE else View.GONE) }
             val showDate = h >= 90f
             // "00:00" is about 2.15 ems wide and one line about 1.2 ems tall in this font.
             val size = minOf(w * 0.86f / 2.15f, h * (if (showDate) 0.68f else 0.9f) / 1.2f)
-            views.setTextViewTextSize(time, TypedValue.COMPLEX_UNIT_DIP, size.coerceAtLeast(16f))
+            views.setTextColor(R.id.clock_time, art.ink)
+            views.setTextViewTextSize(R.id.clock_time, TypedValue.COMPLEX_UNIT_DIP, size.coerceAtLeast(16f))
             views.setViewVisibility(R.id.clock_date, if (showDate) View.VISIBLE else View.GONE)
             views.setTextViewTextSize(
                 R.id.clock_date, TypedValue.COMPLEX_UNIT_DIP, (size * 0.17f).coerceIn(11f, 26f),
             )
-            views.setTextColor(
-                R.id.clock_date,
-                when (art) {
-                    ClockArt.DAWN -> 0xFF17362A.toInt()
-                    ClockArt.DUSK -> 0xFF381E72.toInt()
-                    ClockArt.PLAIN -> 0xFFFFFFFF.toInt()
-                },
-            )
+            views.setTextColor(R.id.clock_date, art.ink)
             return views
         }
     }

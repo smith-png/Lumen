@@ -5,5 +5,7 @@
     android:minHeight="80dp"
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"
-    android:previewLayout="@layout/widget_wellbeing"
+    android:description="@string/widget_wellbeing_description"
+    android:previewImage="@drawable/preview_wellbeing"
+    android:previewLayout="@layout/preview_wellbeing"
     android:widgetCategory="home_screen" />

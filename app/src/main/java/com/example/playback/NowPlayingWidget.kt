@@ -10,13 +10,12 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Size
+import android.view.View
 import android.widget.RemoteViews
 import androidx.compose.ui.graphics.toArgb
 import androidx.media3.common.MediaMetadata
@@ -111,17 +110,27 @@ class NowPlayingWidget : AppWidgetProvider() {
             ?.trim(' ', '-')
             ?.takeIf { it.isNotEmpty() }
 
-        /** Centre square with rounded corners. */
-        private fun rounded(source: Bitmap): Bitmap {
-            val side = minOf(source.width, source.height)
+        /** The emblem centred on a square, for songs without a cover. */
+        private fun placeholder(context: Context, emblem: Int): Bitmap {
             val out = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(out)
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-            canvas.drawRoundRect(0f, 0f, 256f, 256f, 36f, 36f, paint)
-            paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
+            canvas.drawColor(0x26FFFFFF)
+            BitmapFactory.decodeResource(context.resources, emblem)?.let {
+                canvas.drawBitmap(it, null, Rect(40, 40, 216, 216), Paint(Paint.FILTER_BITMAP_FLAG))
+            }
+            return out
+        }
+
+        /** Centre square; the card itself rounds the outer corners. */
+        private fun squared(source: Bitmap): Bitmap {
+            val side = minOf(source.width, source.height)
+            val out = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
             val left = (source.width - side) / 2
             val top = (source.height - side) / 2
-            canvas.drawBitmap(source, Rect(left, top, left + side, top + side), Rect(0, 0, 256, 256), paint)
+            Canvas(out).drawBitmap(
+                source, Rect(left, top, left + side, top + side), Rect(0, 0, 256, 256),
+                Paint(Paint.FILTER_BITMAP_FLAG),
+            )
             return out
         }
 
@@ -145,27 +154,30 @@ class NowPlayingWidget : AppWidgetProvider() {
             val title = cleanTitle(saved.getString("song", null)) ?: "Nothing playing"
             val artist = saved.getString("artist", null)
                 ?.takeUnless { it.isBlank() || it.contains("unknown", ignoreCase = true) } ?: "Lumen"
-            val square = cover?.let(::rounded)
             val accent = widgetAccent(context)
+            val square = cover?.let(::squared) ?: placeholder(context, accent.emblem)
+            val idle = current == null && saved.getString("song", null) == null
             fun face(w: Float, h: Float): RemoteViews {
                 val compact = w < 220f || h < 90f
-                val views = RemoteViews(
-                    context.packageName,
-                    if (compact) R.layout.widget_now_playing_compact else R.layout.widget_now_playing,
-                )
+                val layout = when {
+                    idle -> R.layout.widget_now_playing_idle
+                    compact -> R.layout.widget_now_playing_compact
+                    else -> R.layout.widget_now_playing
+                }
+                val views = RemoteViews(context.packageName, layout)
                 views.setInt(R.id.np_bg, "setColorFilter", accent.containerDark.toArgb())
+                views.setImageViewBitmap(
+                    R.id.np_toggle, roundButton(accent.color.toArgb(), current?.isPlaying == true),
+                )
+                views.setOnClickPendingIntent(R.id.np_root, open)
+                if (idle) return views
                 if (!compact) {
                     views.setTextViewText(R.id.np_title, title)
                     views.setTextViewText(R.id.np_artist, artist)
-                    if (square != null) views.setImageViewBitmap(R.id.np_art, square)
-                    else views.setImageViewResource(R.id.np_art, accent.emblem)
+                    views.setImageViewBitmap(R.id.np_art, square)
+                    // A tall, narrow widget has no room for both the cover and the buttons.
+                    views.setViewVisibility(R.id.np_art, if (w >= h * 1.7f) View.VISIBLE else View.GONE)
                 }
-                views.setImageViewResource(
-                    R.id.np_toggle,
-                    if (current?.isPlaying == true) R.drawable.widget_pause else R.drawable.widget_play,
-                )
-                views.setInt(R.id.np_toggle, "setColorFilter", accent.color.toArgb())
-                views.setOnClickPendingIntent(R.id.np_root, open)
                 views.setOnClickPendingIntent(R.id.np_previous, press(PREVIOUS, 10))
                 views.setOnClickPendingIntent(R.id.np_toggle, press(TOGGLE, 11))
                 views.setOnClickPendingIntent(R.id.np_next, press(NEXT, 12))
