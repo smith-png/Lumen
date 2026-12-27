@@ -45,6 +45,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -167,6 +168,8 @@ fun LibraryTopHeader(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
+                // Smallest width, so a phone turned sideways still counts as a phone.
+                if (LocalConfiguration.current.smallestScreenWidthDp < 600) NrSwitchButton()
                 IconButton(
                     onClick = {
                         haptics.tick()
