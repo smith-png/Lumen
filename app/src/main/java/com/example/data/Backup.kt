@@ -11,6 +11,7 @@ object Backup {
         "lumen_player", "lumen_appearance", "lumen_effects", "lumen_playlists",
         "lumen_bookmarks", "lumen_folders", "lumen_time", "lumen_presets",
         "lumen_games", "lumen_home", "library_layouts", "lumen_alarms", "lumen_wellbeing",
+        "lumen_notes",
     )
 
     suspend fun write(context: Context, uri: Uri): Boolean = runCatching {

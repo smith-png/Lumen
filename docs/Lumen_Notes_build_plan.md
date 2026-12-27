@@ -137,8 +137,8 @@ Handoff entry format:
 
 | Batch | Status |
 | --- | --- |
-| 0: groundwork and risk test | Built, awaiting Build Check and tablet test |
-| 1: library and Markdown | Core built, awaiting Build Check and tablet test |
+| 0: groundwork and risk test | Compiles (Build Check #4), awaiting tablet test |
+| 1: library and Markdown | Core compiles; part of 1b built; awaiting tablet test |
 | 2: links and backlinks | Not started |
 | 3: handwritten notes | Not started |
 | 4: PDF reading and marking | Not started |
@@ -148,6 +148,15 @@ Handoff entry format:
 | 8: polish | Not started |
 
 ## Handoffs
+
+### Batch 1b (part) · 27 December 2026
+
+- **Built:** formatting toolbar (bold, italic, heading, list, checkbox, quote), pinned notes, grid or list view, up to 6 tabs on tablets. A renamed note keeps its tab and pin.
+- **Files changed:** `notes/NotesActivity.kt`, `notes/NoteStore.kt`, `Backup.kt`, this plan.
+- **Tested:** Build Check #4 passed on Batches 0 and 1. This update is not yet compiled.
+- **Still left in 1b:** icon rail, folder tree, recents, live preview that hides Markdown marks, tables, callouts, images, tags.
+- **Open issues:** tablet tests for Batches 0 and 1 not reported.
+- **Next:** Build Check and tablet test, then the rest of 1b or Batch 2.
 
 ### Batch 1 (core) · 27 December 2026
 

@@ -59,6 +59,25 @@ object NoteStore {
     return if (file.renameTo(target)) target else file
   }
 
+  fun prefs(context: Context) = context.getSharedPreferences("lumen_notes", Context.MODE_PRIVATE)
+
+  fun pins(context: Context): Set<String> = prefs(context).getStringSet("pins", null).orEmpty().toSet()
+
+  private fun key(context: Context, file: File) = file.relativeTo(root(context)).path
+
+  fun togglePin(context: Context, file: File) {
+    val pins = pins(context)
+    val key = key(context, file)
+    prefs(context).edit().putStringSet("pins", if (key in pins) pins - key else pins + key).apply()
+  }
+
+  /** Keeps a pin on a note that was renamed or moved. */
+  fun relink(context: Context, old: File, new: File) {
+    val pins = pins(context)
+    val from = key(context, old)
+    if (from in pins) prefs(context).edit().putStringSet("pins", pins - from + key(context, new)).apply()
+  }
+
   fun export(context: Context): JSONObject {
     val base = root(context)
     return JSONObject().apply { all(context).forEach { put(it.relativeTo(base).path, it.readText()) } }

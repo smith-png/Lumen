@@ -60,6 +60,8 @@ private fun Notes(onExit: () -> Unit) {
   var folder by rememberSaveable { mutableStateOf("") }
   var query by rememberSaveable { mutableStateOf("") }
   var version by remember { mutableIntStateOf(0) }
+  var tabList by rememberSaveable { mutableStateOf("") }
+  var asList by remember { mutableStateOf(NoteStore.prefs(context).getBoolean("list", false)) }
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { version++ }
 
   val root = remember(version) { NoteStore.root(context) }
@@ -67,11 +69,17 @@ private fun Notes(onExit: () -> Unit) {
   val folders = remember(version) {
     root.listFiles().orEmpty().filter { it.isDirectory && !it.name.startsWith(".") }.map { it.name }.sorted()
   }
+  val pins = remember(version) { NoteStore.pins(context) }
+  val tabs = tabList.split('\n').filter { it.isNotEmpty() && File(it).exists() }
+  fun show(path: String) {
+    if (path !in tabs) tabList = (tabs + path).takeLast(6).joinToString("\n")
+    open = path
+  }
   val shown = notes.filter { (file, text) ->
     val parent = if (file.parentFile == root) "" else file.parentFile?.name.orEmpty()
     val here = if (folder.isEmpty()) !parent.startsWith(".") else parent == folder
     here && (file.nameWithoutExtension.contains(query, true) || text.contains(query, true))
-  }
+  }.sortedByDescending { it.first.relativeTo(root).path in pins }
 
   val list: @Composable (Modifier) -> Unit = { modifier ->
     Column(modifier) {
@@ -83,7 +91,7 @@ private fun Notes(onExit: () -> Unit) {
           val file = NoteStore.free(File(where, "Untitled.md"))
           if (where != File(root, folder)) folder = ""
           NoteStore.write(file, "")
-          open = file.path
+          show(file.path)
           version++
         }) { Text("New") }
       }
@@ -92,21 +100,26 @@ private fun Notes(onExit: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         val chips = listOf("" to "All") + folders.map { it to it } + listOf(ARCHIVE to "Archive", TRASH to "Trash")
+        AssistChip({
+          asList = !asList
+          NoteStore.prefs(context).edit().putBoolean("list", asList).apply()
+        }, { Text(if (asList) "Grid view" else "List view") })
         chips.forEach { (key, label) -> FilterChip(folder == key, { folder = key }, { Text(label) }) }
       }
       if (shown.isEmpty()) Text("No notes here", Modifier.padding(24.dp))
       LazyVerticalStaggeredGrid(
-        StaggeredGridCells.Adaptive(150.dp),
+        if (asList) StaggeredGridCells.Fixed(1) else StaggeredGridCells.Adaptive(150.dp),
         Modifier.weight(1f),
         contentPadding = PaddingValues(12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalItemSpacing = 8.dp,
       ) {
         items(shown, key = { it.first.path }) { (file, text) ->
-          OutlinedCard(onClick = { open = file.path }) {
+          OutlinedCard(onClick = { show(file.path) }) {
             Column(Modifier.fillMaxWidth().padding(14.dp)) {
-              Text(file.nameWithoutExtension, style = MaterialTheme.typography.titleMedium)
-              if (text.isNotBlank()) Text(text, maxLines = 8, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+              val star = if (file.relativeTo(root).path in pins) "★ " else ""
+              Text(star + file.nameWithoutExtension, style = MaterialTheme.typography.titleMedium)
+              if (text.isNotBlank()) Text(text, maxLines = if (asList) 2 else 8, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
             }
           }
         }
@@ -115,7 +128,20 @@ private fun Notes(onExit: () -> Unit) {
   }
 
   val editor: @Composable (String, Modifier) -> Unit = { path, modifier ->
-    key(path) { Editor(File(path), root, folders, modifier, onClose = { open = null }, onChanged = { version++ }) }
+    key(path) {
+      Editor(
+        File(path), root, folders, modifier,
+        onClose = {
+          tabList = tabList.split('\n').filter { it != open }.joinToString("\n")
+          open = null
+        },
+        onRenamed = { new ->
+          tabList = tabList.split('\n').joinToString("\n") { if (it == path) new else it }
+          if (open == path) open = new
+        },
+        onChanged = { version++ },
+      )
+    }
   }
 
   BackHandler(open != null) { open = null }
@@ -124,8 +150,15 @@ private fun Notes(onExit: () -> Unit) {
     Row(Modifier.fillMaxSize()) {
       list(Modifier.width(320.dp).fillMaxHeight())
       VerticalDivider()
-      if (current != null) editor(current, Modifier.weight(1f))
-      else Box(Modifier.weight(1f).fillMaxHeight(), Alignment.Center) { Text("Pick a note or make a new one") }
+      Column(Modifier.weight(1f).fillMaxHeight()) {
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
+          tabs.forEach { path ->
+            FilterChip(path == current, { open = path }, { Text(File(path).nameWithoutExtension) }, Modifier.padding(end = 6.dp))
+          }
+        }
+        if (current != null) editor(current, Modifier.weight(1f))
+        else Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) { Text("Pick a note or make a new one") }
+      }
     }
   } else if (current != null) editor(current, Modifier.fillMaxSize())
   else list(Modifier.fillMaxSize())
@@ -138,8 +171,11 @@ private fun Editor(
   folders: List<String>,
   modifier: Modifier,
   onClose: () -> Unit,
+  onRenamed: (String) -> Unit,
   onChanged: () -> Unit,
 ) {
+  val context = LocalContext.current
+  var pinned by remember { mutableStateOf(start.relativeTo(root).path in NoteStore.pins(context)) }
   var file by remember { mutableStateOf(start) }
   var title by remember { mutableStateOf(start.nameWithoutExtension) }
   var body by remember { mutableStateOf(TextFieldValue(if (start.exists()) start.readText() else "")) }
@@ -160,8 +196,11 @@ private fun Editor(
     val name = NoteStore.clean(title)
     if (name.isNotEmpty() && name != file.nameWithoutExtension) {
       val target = NoteStore.free(File(file.parentFile, "$name.md"))
-      if (file.renameTo(target)) {
+      val old = file
+      if (old.renameTo(target)) {
+        NoteStore.relink(context, old, target)
         file = target
+        onRenamed(target.path)
         changed = true
       }
     }
@@ -170,7 +209,7 @@ private fun Editor(
 
   fun moveTo(folder: File) {
     save()
-    NoteStore.move(file, folder)
+    NoteStore.relink(context, file, NoteStore.move(file, folder))
     gone = true
     onChanged()
     onClose()
@@ -192,11 +231,11 @@ private fun Editor(
       IconButton(onClose) { Icon(Ph.ArrowLeft, "Close note") }
       Spacer(Modifier.weight(1f))
       TextButton({
-        val at = body.selection.start
-        val line = if (at == 0) 0 else body.text.lastIndexOf('\n', at - 1) + 1
-        val text = body.text.substring(0, line) + "- [ ] " + body.text.substring(line)
-        body = TextFieldValue(text, TextRange(at + 6))
-      }) { Text("Checkbox") }
+        save()
+        NoteStore.togglePin(context, file)
+        pinned = !pinned
+        onChanged()
+      }) { Text(if (pinned) "Unpin" else "Pin") }
       TextButton({ menu = true }) { Text("Move") }
       if (inTrash) {
         TextButton({
@@ -225,6 +264,13 @@ private fun Editor(
       cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
       visualTransformation = MarkdownStyle,
     )
+    Row(Modifier.horizontalScroll(rememberScrollState())) {
+      TextButton({ body = body.wrap("**") }) { Text("Bold") }
+      TextButton({ body = body.wrap("*") }) { Text("Italic") }
+      listOf("Heading" to "## ", "List" to "- ", "Checkbox" to "- [ ] ", "Quote" to "> ").forEach { (label, mark) ->
+        TextButton({ body = body.prefixLine(mark) }) { Text(label) }
+      }
+    }
     // Ticks or unticks the checkbox on the cursor's line.
     val at = body.selection.start
     val line = if (at == 0) 0 else body.text.lastIndexOf('\n', at - 1) + 1
@@ -252,6 +298,20 @@ private fun Editor(
       TextButton({ moveTo(File(root, NoteStore.clean(label))) }, enabled = NoteStore.clean(label).isNotEmpty()) { Text("Create and move") }
     },
   )
+}
+
+/** Puts [mark] on both sides of the selection, leaving the cursor inside. */
+private fun TextFieldValue.wrap(mark: String): TextFieldValue {
+  val from = selection.min
+  val to = selection.max
+  val changed = text.substring(0, from) + mark + text.substring(from, to) + mark + text.substring(to)
+  return TextFieldValue(changed, TextRange(from + mark.length, to + mark.length))
+}
+
+private fun TextFieldValue.prefixLine(mark: String): TextFieldValue {
+  val at = selection.min
+  val line = if (at == 0) 0 else text.lastIndexOf('\n', at - 1) + 1
+  return TextFieldValue(text.substring(0, line) + mark + text.substring(line), TextRange(at + mark.length))
 }
 
 /** Sizes headings and bolds **text** while typing; the Markdown marks stay visible. */
