@@ -86,7 +86,7 @@ internal fun AppMenu(
                         CountdownTimer.load(context)
                     }
                     MenuRow(Ph.House, "Home") { close(onHome) }
-                    HomeModule.entries.forEach { module ->
+                    HomeModule.shown.forEach { module ->
                         val running = module == HomeModule.TIMERS &&
                             (Pomodoro.endAt > 0L || CountdownTimer.endAt > 0L)
                         MenuRow(

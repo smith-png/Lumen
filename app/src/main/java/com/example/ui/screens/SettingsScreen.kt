@@ -403,7 +403,7 @@ private fun LibrarySection(onRescan: () -> Unit) {
     var opensOn by remember { mutableStateOf(HomeStore.defaultModule(context)) }
     ActionRow("Open Lumen to: ${opensOn?.title ?: "Welcome screen"}") {
         // Steps through the welcome screen and each module.
-        opensOn = HomeModule.entries.getOrNull((opensOn?.ordinal ?: -1) + 1)
+        opensOn = HomeModule.shown.getOrNull(HomeModule.shown.indexOf(opensOn) + 1)
         HomeStore.setDefault(context, opensOn)
     }
     // Both destructive actions need a second tap.
@@ -481,7 +481,9 @@ private fun AboutSection() {
         "What's inside",
         "Media Player: videos, music, playlists and subtitles\n" +
             "Timers: clock, Pomodoro, timers and alarms\n" +
-            "Miscellaneous: games, nearby file sharing and digital wellbeing",
+            "Games: 2048 and cube\n" +
+            "Nearby Share: send files between devices\n" +
+            "Wellbeing: how you use Lumen",
     )
     AboutCard(
         "Privacy",

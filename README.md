@@ -13,7 +13,7 @@
 
 ## Features
 
-The welcome screen opens three modules: Media Player, Timers and Miscellaneous. You can switch between them from the menu or set one to open at launch.
+The welcome screen opens Media Player, Timers, Games, Nearby Share and Wellbeing. You can switch between them from the menu or set one to open at launch.
 
 ### Media Player
 
@@ -40,7 +40,7 @@ The welcome screen opens three modules: Media Player, Timers and Miscellaneous. 
 
 - Clock with scenes and a flip style, Pomodoro, countdown timers and alarms
 
-### Miscellaneous
+### Games, sharing and wellbeing
 
 - Games, including a 3×3 cube and 2048
 - Direct file sharing between Android devices, paired by QR code
@@ -78,7 +78,7 @@ All code is under `app/src/main/java/com/example/`.
 | `ui/theme`, `ui/icons` | Colours, type and icons |
 | `playback` | Playback service and audio processing |
 | `timer` | Clock, Pomodoro, timers and alarms |
-| `games`, `share`, `wellbeing` | Miscellaneous modules |
+| `games`, `share`, `wellbeing` | Games, sharing and wellbeing |
 | `data` | Media scanning and saved preferences |
 | `viewmodel` | App state |
 

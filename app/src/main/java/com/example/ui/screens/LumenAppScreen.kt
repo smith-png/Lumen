@@ -141,15 +141,12 @@ fun LumenAppScreen(
     }
     val defaultModule = remember { HomeStore.defaultModule(context) }
     var showHome by rememberSaveable {
-        mutableStateOf(defaultModule == null && !external && !com.example.playback.PlayerTools.isPlaying)
+        mutableStateOf(defaultModule != HomeModule.MEDIA && !external && !com.example.playback.PlayerTools.isPlaying)
     }
     var defaultOpened by rememberSaveable { mutableStateOf(external) }
-    var section by rememberSaveable {
-        mutableStateOf(defaultModule?.takeIf { it == HomeModule.MISC } ?: HomeModule.MEDIA)
-    }
     val openModule: (HomeModule) -> Unit = { module ->
-        showHome = false
-        if (module == HomeModule.TIMERS) openTimers(context) else section = module
+        // Other modules open on top, so Back returns to the page you came from.
+        if (module == HomeModule.MEDIA) showHome = false else openModuleActivity(context, module)
     }
     LaunchedEffect(HomeRoute.module, HomeRoute.settings, HomeRoute.home) {
         HomeRoute.module?.let {
@@ -505,7 +502,6 @@ fun LumenAppScreen(
                                         },
                                         onResumeVideo = { uri, id ->
                                             showHome = false
-                                            section = HomeModule.MEDIA
                                             viewModel.openExternal(uri, "video/*", id)
                                         },
                                         onResumeTimer = { mode ->
@@ -515,7 +511,7 @@ fun LumenAppScreen(
                                         bottomBar = miniBarContent,
                                     )
                                 } else AppMenu(
-                                    current = section,
+                                    current = HomeModule.MEDIA,
                                     onModule = openModule,
                                     onHome = { showHome = true },
                                     onOpenSettings = { page ->
@@ -523,10 +519,7 @@ fun LumenAppScreen(
                                         settingsPage = page
                                     },
                                 ) {
-                                    if (section != HomeModule.MEDIA) {
-                                        BackHandler { section = HomeModule.MEDIA }
-                                        ModulePage(section, miniBarContent)
-                                    } else if (isTablet) {
+                                    if (isTablet) {
                                         TabletAdaptiveShell(
                                             uiState = uiState,
                                             isExpandedTwoPane = isExpandedTwoPane,
@@ -660,14 +653,14 @@ fun LumenAppScreen(
 
         SideEffect {
             com.example.wellbeing.Wellbeing.mainArea = if (
-                fullScreenSession != null || (!showHome && settingsPage == null && section == HomeModule.MEDIA)
+                fullScreenSession != null || (!showHome && settingsPage == null)
             ) "media" else "other"
         }
 
         LaunchedEffect(splashDismissed, onboarded) {
             if (splashDismissed && onboarded && !defaultOpened) {
                 defaultOpened = true
-                if (defaultModule == HomeModule.TIMERS) openTimers(context)
+                defaultModule?.takeIf { it != HomeModule.MEDIA }?.let(openModule)
             }
         }
 

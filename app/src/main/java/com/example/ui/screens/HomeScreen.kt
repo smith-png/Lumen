@@ -49,7 +49,14 @@ import kotlinx.coroutines.launch
 internal enum class HomeModule(val title: String, val detail: String) {
     MEDIA("Media Player", "Videos and music"),
     TIMERS("Timers", "Pomodoro, timer, clock"),
-    MISC("Miscellaneous", "Games, sharing, wellbeing"),
+    GAMES("Games", "2048 and cube"),
+    SHARE("Nearby Share", "Send files to nearby devices"),
+    WELLBEING("Wellbeing", "How you use Lumen");
+
+    companion object {
+        /** Sharing is left out on devices that cannot run it. */
+        val shown get() = entries.filter { it != SHARE || ShareActivity.supported }
+    }
 }
 
 /** The module Lumen opens straight into; null shows the welcome screen. */
@@ -58,7 +65,7 @@ internal object HomeStore {
 
     fun defaultModule(context: Context): HomeModule? {
         val saved = prefs(context).getString("default", null)
-        return HomeModule.entries.firstOrNull { it.name == saved }
+        return HomeModule.shown.firstOrNull { it.name == saved }
     }
 
     fun setDefault(context: Context, module: HomeModule?) {
@@ -69,7 +76,9 @@ internal object HomeStore {
 internal fun moduleIcon(module: HomeModule): ImageVector = when (module) {
     HomeModule.MEDIA -> Ph.FilmStrip
     HomeModule.TIMERS -> Ph.Timer
-    HomeModule.MISC -> Ph.SquaresFour
+    HomeModule.GAMES -> Ph.GameController
+    HomeModule.SHARE -> Ph.ShareNetwork
+    HomeModule.WELLBEING -> Ph.Hourglass
 }
 
 private class LastVideo(val id: Long, val uri: Uri, val title: String)
@@ -104,13 +113,13 @@ internal fun HomeScreen(
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().systemBarsPadding()) {
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                val columns = if (maxWidth >= 700.dp) 4 else 2
+                val columns = if (maxWidth >= 900.dp) 5 else if (maxWidth >= 700.dp) 3 else 2
                 Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     // On a wide screen the page sits in the middle instead of leaving the lower half empty.
                     verticalArrangement = Arrangement.spacedBy(
-                        20.dp, if (columns == 4) Alignment.CenterVertically else Alignment.Top,
+                        20.dp, if (columns > 2) Alignment.CenterVertically else Alignment.Top,
                     ),
                 ) {
                     Spacer(Modifier.height(16.dp))
@@ -118,7 +127,7 @@ internal fun HomeScreen(
                     Greeting(name)
                     ContinueSection(video, onResumeVideo, onResumeTimer)
                     Column(Modifier.widthIn(max = 880.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        HomeModule.entries.chunked(columns).forEach { row ->
+                        HomeModule.shown.chunked(columns).forEach { row ->
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 row.forEach { module ->
                                     Column(
@@ -152,6 +161,7 @@ internal fun HomeScreen(
                                         )
                                     }
                                 }
+                                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                     }
@@ -303,39 +313,13 @@ internal object HomeRoute {
     }
 }
 
-/** The Miscellaneous page. */
-@Composable
-internal fun ModulePage(module: HomeModule, bottomBar: @Composable () -> Unit) {
-    val context = LocalContext.current
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxSize().systemBarsPadding()) {
-            Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                AppMenuButton()
-                Spacer(Modifier.width(8.dp))
-                Text(module.title, style = MaterialTheme.typography.headlineMedium)
-            }
-            Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                    Column(Modifier.widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        ContinueRow(Ph.GameController, "Games", "2048 and cube") {
-                            context.startActivity(Intent(context, GamesActivity::class.java))
-                        }
-                        ContinueRow(Ph.Hourglass, "Digital wellbeing", "How you use Lumen") {
-                            context.startActivity(
-                                Intent(context, com.example.wellbeing.WellbeingActivity::class.java),
-                            )
-                        }
-                        if (ShareActivity.supported) {
-                            ContinueRow(Ph.ShareNetwork, "Nearby Share", "Send files to nearby devices") {
-                                ShareActivity.open(context)
-                            }
-                        }
-                    }
-            }
-            bottomBar()
-        }
+internal fun openModuleActivity(context: Context, module: HomeModule) {
+    when (module) {
+        HomeModule.MEDIA -> Unit
+        HomeModule.TIMERS -> openTimers(context)
+        HomeModule.GAMES -> context.startActivity(Intent(context, GamesActivity::class.java))
+        HomeModule.SHARE -> ShareActivity.open(context)
+        HomeModule.WELLBEING ->
+            context.startActivity(Intent(context, com.example.wellbeing.WellbeingActivity::class.java))
     }
 }
