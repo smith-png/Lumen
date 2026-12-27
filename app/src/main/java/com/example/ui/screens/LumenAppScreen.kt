@@ -145,7 +145,7 @@ fun LumenAppScreen(
     }
     var defaultOpened by rememberSaveable { mutableStateOf(external) }
     var section by rememberSaveable {
-        mutableStateOf(defaultModule?.takeIf { it == HomeModule.NOTES || it == HomeModule.MISC } ?: HomeModule.MEDIA)
+        mutableStateOf(defaultModule?.takeIf { it == HomeModule.MISC } ?: HomeModule.MEDIA)
     }
     val openModule: (HomeModule) -> Unit = { module ->
         showHome = false

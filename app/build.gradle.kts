@@ -9,7 +9,7 @@ val appVersion = System.getenv("GITHUB_REF_NAME").orEmpty().removePrefix("v")
   // A manual release run has the branch as its ref name, so read the tag typed into the form.
   ?: System.getenv("GITHUB_EVENT_PATH")?.let { File(it) }?.takeIf { it.isFile }?.readText()
     ?.let { Regex("\"tag\"\\s*:\\s*\"v(\\d+\\.\\d{1,2}\\.\\d{1,2})\"").find(it)?.groupValues?.get(1) }
-  ?: "3.4.1"
+  ?: "3.4.2"
 val versionParts = appVersion.split(".").map { it.toInt() }
 
 android {
@@ -97,10 +97,6 @@ dependencies {
   implementation(libs.androidx.camera.lifecycle)
   implementation(libs.androidx.camera.view)
   implementation(libs.zxing.core)
-  implementation(libs.androidx.ink.authoring)
-  implementation(libs.androidx.ink.brush)
-  implementation(libs.androidx.ink.rendering)
-  implementation(libs.androidx.ink.strokes)
   implementation(libs.androidx.media3.exoplayer)
   implementation(libs.media3.ffmpeg)
   implementation(libs.androidx.media3.session)

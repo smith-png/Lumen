@@ -47,7 +47,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 
 internal enum class HomeModule(val title: String, val detail: String) {
-    NOTES("Notes", "Markdown notes"),
     MEDIA("Media Player", "Videos and music"),
     TIMERS("Timers", "Pomodoro, timer, clock"),
     MISC("Miscellaneous", "Games, sharing, wellbeing"),
@@ -68,7 +67,6 @@ internal object HomeStore {
 }
 
 internal fun moduleIcon(module: HomeModule): ImageVector = when (module) {
-    HomeModule.NOTES -> Ph.Notebook
     HomeModule.MEDIA -> Ph.FilmStrip
     HomeModule.TIMERS -> Ph.Timer
     HomeModule.MISC -> Ph.SquaresFour
@@ -305,14 +303,10 @@ internal object HomeRoute {
     }
 }
 
-/** The Notes and Miscellaneous pages. */
+/** The Miscellaneous page. */
 @Composable
 internal fun ModulePage(module: HomeModule, bottomBar: @Composable () -> Unit) {
     val context = LocalContext.current
-    if (module == HomeModule.NOTES) {
-        com.example.notes.Library(bottomBar)
-        return
-    }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().systemBarsPadding()) {
             Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {

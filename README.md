@@ -1,7 +1,7 @@
 <h1 align="center">Lumen</h1>
 
 <p align="center">
-  Media player, notes and timers for Android phones and tablets.<br>
+  Media player and timers for Android phones and tablets.<br>
   Your files stay on your device. Internet is used for subtitle search.
 </p>
 
@@ -13,7 +13,7 @@
 
 ## Features
 
-The welcome screen opens four modules: Notes, Media Player, Timers and Miscellaneous. You can switch between them from the menu or set one to open at launch.
+The welcome screen opens three modules: Media Player, Timers and Miscellaneous. You can switch between them from the menu or set one to open at launch.
 
 ### Media Player
 
@@ -36,15 +36,6 @@ The welcome screen opens four modules: Notes, Media Player, Timers and Miscellan
 - Light and dark themes, AMOLED black, a choice of accent colours with a matching app icon
 - Separate layouts for phones and tablets
 
-### Notes (early version)
-
-- Markdown notes saved as plain `.md` files, with labels, pins, archive and trash
-- Live preview, checklists, callouts and a formatting toolbar
-- `[[links]]`, backlinks, tags and a Recent filter
-- A test screen for PDF highlighting and stylus writing (marks are not saved yet)
-
-See the [notes build plan](docs/Lumen_Notes_build_plan.md) for what comes next.
-
 ### Timers
 
 - Clock with scenes and a flip style, Pomodoro, countdown timers and alarms
@@ -64,7 +55,7 @@ Android 8.0 (API 26) or newer.
 | Permission | Why |
 | --- | --- |
 | Videos and audio (storage on older Android) | To list and play your files |
-| All files access (optional) | To keep notes in Documents/Lumen Notes |
+| All files access (optional) | To delete and rename files |
 | Foreground service and wake lock | To keep playback, alarms and transfers running |
 | Notifications, exact alarms, full screen, vibrate, start at boot | For playback controls, timers and alarms |
 | Camera | To scan the sharing QR code |
@@ -73,7 +64,7 @@ Android 8.0 (API 26) or newer.
 
 ## Built with
 
-Kotlin, Jetpack Compose, Material 3, Media3, Jetpack Ink, CameraX and ZXing. Icons are from [Phosphor](https://phosphoricons.com).
+Kotlin, Jetpack Compose, Material 3, Media3, CameraX and ZXing. Icons are from [Phosphor](https://phosphoricons.com).
 
 ## Project layout
 
@@ -86,7 +77,6 @@ All code is under `app/src/main/java/com/example/`.
 | `ui/components` | Shared interface pieces and playlists |
 | `ui/theme`, `ui/icons` | Colours, type and icons |
 | `playback` | Playback service and audio processing |
-| `notes` | Markdown notes and the stylus test |
 | `timer` | Clock, Pomodoro, timers and alarms |
 | `games`, `share`, `wellbeing` | Miscellaneous modules |
 | `data` | Media scanning and saved preferences |
