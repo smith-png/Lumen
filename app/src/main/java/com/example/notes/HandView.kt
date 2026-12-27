@@ -1075,6 +1075,12 @@ class HandView(
   }
 
   /** Deletes the note for good and stops further saves. */
+  /** Finishes any pending save and stops further ones, so the file can be moved. */
+  fun close() {
+    broken = true
+    writer.submit {}.get()
+  }
+
   fun delete() {
     broken = true
     writer.submit { file.delete() }.get()

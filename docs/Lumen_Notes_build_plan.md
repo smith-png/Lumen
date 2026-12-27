@@ -154,7 +154,7 @@ Workflow: open Notes from the app rail, land on the library, tap + to create, st
 | Step | What it covers | Status |
 | --- | --- | --- |
 | 1: scrolling | Momentum, background page drawing, draggable scroll bar | Built |
-| 2: library | Collapsible sidebar, thumbnails, All / PDFs / Notes, nested folders, Favourites, Recents, Trash for every type | Not started |
+| 2: library | Collapsible sidebar, thumbnails, All / PDFs / Notes, nested folders, Favourites, Recents, Trash for every type | Built |
 | 3: new file | Canvas, Notebook, Markdown or PDF; infinite and blank by default, with options | Not started |
 | 4: reader and editor | Icon toolbar, collapsible side panel, tabs, Markdown restyle | Not started |
 | 5: settings | Three tabs: Library, Writing, Reading | Not started |
@@ -162,6 +162,14 @@ Workflow: open Notes from the app rail, land on the library, tap + to create, st
 The PDF contents list is left out.
 
 ## Handoffs
+
+### Redesign step 2 · 27 December 2026
+
+- **Built:** library as the Notes page: collapsible sidebar (Documents, Favourites, Recents, Review, Trash), thumbnails, All / PDFs / Notes, sort, grid or list, nested folders with colours, multi-select, scroll bar. Trash restores every file type.
+- **Files changed:** added `notes/Library.kt`; edited `notes/Cards.kt`, `notes/HandActivity.kt`, `notes/HandView.kt`, `notes/NotesActivity.kt`, `ui/screens/HomeScreen.kt`, this plan.
+- **Tested:** not compiled or run. Step 1 and Batch 7 are applied but have no Build Check either.
+- **Open issues:** no folder rename or search in the library (search stays inside a Markdown note's list). Settings joins the sidebar in step 5. Handwritten notes have no thumbnail. Archived notes show only in the Markdown screen. Folders inside folders show in the library, not as Markdown labels. The "Notes test" button is gone.
+- **Next:** Build Check, then make a folder, move a PDF with highlights into it, trash it and restore it. Then step 3.
 
 ### Redesign step 1 · 27 December 2026
 

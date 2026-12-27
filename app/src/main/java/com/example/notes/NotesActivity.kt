@@ -353,7 +353,13 @@ private fun Editor(
             onClose()
           } else confirm = true
         }) { Text(if (confirm) "Tap to confirm" else "Delete forever") }
-      } else TextButton({ moveTo(File(root, TRASH)) }) { Text("Delete") }
+      } else TextButton({
+        save()
+        LibraryFiles.trash(context, file)
+        gone = true
+        onChanged()
+        onClose()
+      }) { Text("Delete") }
     }
     BasicTextField(
       title,

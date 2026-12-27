@@ -305,95 +305,6 @@ internal object HomeRoute {
     }
 }
 
-/** Pinned notes first, then the last opened ones; each opens straight into the editor. */
-@Composable
-private fun RecentNotes() {
-    val context = LocalContext.current
-    var version by remember { mutableIntStateOf(0) }
-    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { version++ }
-    val notes = remember(version) {
-        val store = com.example.notes.NoteStore
-        val root = store.root(context)
-        val pins = store.pins(context)
-        (pins.sorted() + store.recents(context)).distinct()
-            .map { java.io.File(root, it) }
-            .filter { it.isFile && it.parentFile?.name != com.example.notes.TRASH }
-            .take(6)
-            .map { it to (it.relativeTo(root).path in pins) }
-    }
-    notes.forEach { (file, pinned) ->
-        ContinueRow(Ph.Notebook, file.nameWithoutExtension, if (pinned) "Pinned" else "Recent") {
-            context.startActivity(
-                Intent(context, com.example.notes.NotesActivity::class.java).putExtra("open", file.path),
-            )
-        }
-    }
-}
-
-private fun openHandwriting(context: Context, file: java.io.File) {
-    context.startActivity(
-        Intent(context, com.example.notes.HandActivity::class.java).putExtra("file", file.path),
-    )
-}
-
-/** Copies a chosen PDF into the notes folder and opens it for marking. */
-@Composable
-private fun ImportPdf() {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri != null) scope.launch {
-            val copy = withContext(Dispatchers.IO) {
-                runCatching {
-                    val store = com.example.notes.NoteStore
-                    val shown = context.contentResolver.query(
-                        uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null,
-                    )?.use { if (it.moveToFirst()) it.getString(0) else null }
-                    val name = store.clean(shown.orEmpty().substringBeforeLast('.')).ifEmpty { "PDF" }
-                    val target = store.free(java.io.File(store.root(context), "PDFs/$name.pdf"))
-                    target.parentFile?.mkdirs()
-                    context.contentResolver.openInputStream(uri)!!.use { input ->
-                        target.outputStream().use { input.copyTo(it) }
-                    }
-                    target
-                }.getOrNull()
-            }
-            if (copy != null) openHandwriting(context, copy)
-        }
-    }
-    ContinueRow(Ph.Notebook, "Import a PDF", "Read, highlight and write on it") {
-        picker.launch(arrayOf("application/pdf"))
-    }
-}
-
-@Composable
-private fun PdfNotes() {
-    val context = LocalContext.current
-    var version by remember { mutableIntStateOf(0) }
-    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { version++ }
-    val files = remember(version) { com.example.notes.NoteStore.pdfs(context) }
-    files.forEach { file ->
-        ContinueRow(Ph.Notebook, file.nameWithoutExtension, "PDF") { openHandwriting(context, file) }
-    }
-}
-
-@Composable
-private fun HandwrittenNotes() {
-    val context = LocalContext.current
-    var version by remember { mutableIntStateOf(0) }
-    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { version++ }
-    val files = remember(version) {
-        // Marks that belong to a PDF are reached through the PDF.
-        com.example.notes.NoteStore.handwritten(context)
-            .filterNot { java.io.File(it.parentFile, "${it.nameWithoutExtension}.pdf").exists() }
-    }
-    files.forEach { file ->
-        ContinueRow(Ph.Notebook, file.nameWithoutExtension, "Handwritten") { openHandwriting(context, file) }
-    }
-}
-
 /** The Notes and Miscellaneous pages. */
 @Composable
 internal fun ModulePage(module: HomeModule, bottomBar: @Composable () -> Unit) {
@@ -405,41 +316,13 @@ internal fun ModulePage(module: HomeModule, bottomBar: @Composable () -> Unit) {
                 Spacer(Modifier.width(8.dp))
                 Text(module.title, style = MaterialTheme.typography.headlineMedium)
             }
-            Column(
+            if (module == HomeModule.NOTES) {
+                com.example.notes.Library(Modifier.weight(1f))
+            } else Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (module == HomeModule.NOTES) {
-                    Icon(Ph.Notebook, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
-                    Text("Your notes, saved as Markdown", style = MaterialTheme.typography.titleMedium)
-                    Column(Modifier.widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        ContinueRow(Ph.Notebook, "Open notes", "Write, tick off and search") {
-                            context.startActivity(Intent(context, com.example.notes.NotesActivity::class.java))
-                        }
-                        ContinueRow(Ph.Notebook, "Notes test", "PDF, highlight and stylus check") {
-                            context.startActivity(Intent(context, com.example.notes.NotesTestActivity::class.java))
-                        }
-                        ContinueRow(Ph.Notebook, "New handwritten note", "Full-screen pages for the stylus") {
-                            val root = com.example.notes.NoteStore.root(context)
-                            val name = java.text.SimpleDateFormat("d MMM yyyy HH.mm", java.util.Locale.getDefault())
-                                .format(java.util.Date())
-                            openHandwriting(
-                                context,
-                                com.example.notes.NoteStore.free(java.io.File(root, "Handwriting/$name.ink")),
-                            )
-                        }
-                        if (androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600) {
-                            ContinueRow(Ph.Notebook, "Review", "Flashcards, highlights and sticky notes") {
-                                context.startActivity(Intent(context, com.example.notes.ReviewActivity::class.java))
-                            }
-                        }
-                        ImportPdf()
-                        RecentNotes()
-                        PdfNotes()
-                        HandwrittenNotes()
-                    }
-                } else {
                     Column(Modifier.widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         ContinueRow(Ph.GameController, "Games", "2048 and cube") {
                             context.startActivity(Intent(context, GamesActivity::class.java))
@@ -455,7 +338,6 @@ internal fun ModulePage(module: HomeModule, bottomBar: @Composable () -> Unit) {
                             }
                         }
                     }
-                }
             }
             bottomBar()
         }

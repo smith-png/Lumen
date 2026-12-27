@@ -310,14 +310,14 @@ private fun HandScreen(file: File, pdf: File?, reveal: String?, start: Int, onBa
   }
   if (deleting) AlertDialog(
     onDismissRequest = { deleting = false },
-    title = { Text("Delete this note?") },
-    text = { Text(if (pdf == null) "It is removed for good, with all its pages." else "Lumen's copy of the PDF and its marks are removed. Your original file stays.") },
+    title = { Text("Move to Trash?") },
+    text = { Text("You can restore it from Trash in the library.") },
     confirmButton = {
       TextButton({
-        view?.delete()
-        pdf?.delete()
+        view?.close()
+        LibraryFiles.trash(context, pdf ?: File(file.parentFile, "$name.$INK"))
         onBack()
-      }) { Text("Delete") }
+      }) { Text("Move to Trash") }
     },
     dismissButton = { TextButton({ deleting = false }) { Text("Cancel") } },
   )

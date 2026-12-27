@@ -67,6 +67,15 @@ object Cards {
     write(context, cards.map { if (it.id == card.id) card.copy(gap = gap, due = today() + gap) else it })
   }
 
+  /** Keeps cards pointing at a file that moved. */
+  fun relink(context: Context, old: File, new: File) {
+    val cards = read(context) ?: return
+    val root = NoteStore.root(context)
+    val from = old.relativeTo(root).path
+    if (cards.none { it.source == from }) return
+    write(context, cards.map { if (it.source == from) it.copy(source = new.relativeTo(root).path) else it })
+  }
+
   fun delete(context: Context, card: FlashCard) {
     val cards = read(context) ?: return
     write(context, cards.filter { it.id != card.id })
