@@ -25,6 +25,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import com.example.ui.components.LumenChip
+import com.example.ui.components.LumenDialog
+import com.example.ui.components.PillAction
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -212,9 +216,9 @@ fun Library(bottomBar: @Composable () -> Unit) {
   }
 
   NotesFrame(
-    Modifier.background(frameColor()).statusBarsPadding().navigationBarsPadding(),
+    Modifier.background(if (tablet) frameColor() else MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding(),
     rail = {
-      com.example.ui.components.AppMenuButton(Modifier.padding(top = 4.dp, bottom = 16.dp))
+      com.example.ui.components.AppMenuButton()
       listOf(
         DOCUMENTS to Ph.Folder, FAVOURITES to Ph.Star, RECENTS to Ph.Clock, "Review" to Ph.Lightbulb, BIN to Ph.Trash,
       ).filter { tablet || it.first != "Review" }.forEach { (item, icon) ->
@@ -252,18 +256,20 @@ fun Library(bottomBar: @Composable () -> Unit) {
           }
         }
       }
-      if (picked.isEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-          listOf("All", "PDFs", "Notes").forEachIndexed { i, label -> FilterChip(tab == i, { tab = i }, { Text(label) }) }
+      if (picked.isEmpty()) Column(Modifier.padding(horizontal = 12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          listOf("All", "PDFs", "Notes").forEachIndexed { i, label -> LumenChip(label, tab == i, { tab = i }) }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
           if (section != RECENTS) TextButton({
             byName = !byName
             prefs.edit().putBoolean("byName", byName).apply()
-          }) { Text(if (byName) "By name" else "Newest") }
+          }) { Text(if (byName) "Name" else "Date modified", color = MaterialTheme.colorScheme.onSurfaceVariant) }
           IconButton({
             asList = !asList
             prefs.edit().putBoolean("list", asList).apply()
           }) { Icon(if (asList) Ph.SquaresFour else Ph.Rows, "Change layout") }
+        }
       } else Row(
         Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp).height(56.dp).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -315,8 +321,8 @@ fun Library(bottomBar: @Composable () -> Unit) {
         ) {
           items(folders, key = { it.path }) { folder ->
             val colour = Color(COLOURS[prefs.getInt("colour:${rel(folder)}", 0) % COLOURS.size])
-            OutlinedCard(Modifier.combinedClickable(onClick = { path = rel(folder) }, onLongClick = { folderMenu = folder })) {
-              Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedCard(Modifier.clip(MaterialTheme.shapes.medium).combinedClickable(onClick = { path = rel(folder) }, onLongClick = { folderMenu = folder })) {
+              Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Ph.FolderFill, null, tint = colour)
                 Spacer(Modifier.width(10.dp))
                 Text(folder.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -330,7 +336,7 @@ fun Library(bottomBar: @Composable () -> Unit) {
             }
             Box {
             Card(
-              Modifier.combinedClickable(
+              Modifier.clip(CardDefaults.shape).combinedClickable(
                 onClick = { if (picked.isNotEmpty() || section == BIN) toggle() else open(file) },
                 onLongClick = { toggle() },
               ),
@@ -338,7 +344,7 @@ fun Library(bottomBar: @Composable () -> Unit) {
                 if (chosen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
               ),
             ) {
-              if (!asList) Box(Modifier.fillMaxWidth().height(180.dp).padding(8.dp), Alignment.Center) {
+              if (!asList) Box(Modifier.fillMaxWidth().height(150.dp).padding(8.dp), Alignment.Center) {
                 when (file.extension) {
                   "pdf" -> Cover(file)
                   "md" -> Text(
@@ -349,9 +355,14 @@ fun Library(bottomBar: @Composable () -> Unit) {
                 }
               }
               val kind = when (file.extension) { "pdf" -> "PDF"; "md" -> "Note"; else -> "Handwritten" }
-              Column(Modifier.fillMaxWidth().padding(10.dp)) {
+              Row(verticalAlignment = Alignment.CenterVertically) {
+              if (asList) Box(Modifier.padding(8.dp).size(48.dp, 60.dp), Alignment.Center) {
+                if (file.extension == "pdf") Cover(file) else Icon(Ph.Notebook, null)
+              }
+              Column(Modifier.weight(1f).padding(10.dp)) {
                 Text(file.nameWithoutExtension, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(kind, style = MaterialTheme.typography.labelSmall)
+              }
               }
             }
             if (chosen) Icon(
@@ -384,18 +395,17 @@ fun Library(bottomBar: @Composable () -> Unit) {
 
   naming?.let { typed ->
     val name = NoteStore.clean(typed)
-    AlertDialog(
-      onDismissRequest = { naming = null },
-      title = { Text("New folder") },
-      text = { OutlinedTextField(typed, { naming = it }, singleLine = true) },
-      confirmButton = {
-        TextButton({
-          File(here, name).mkdirs()
-          naming = null
-          version++
-        }, enabled = name.isNotEmpty()) { Text("Create") }
+    LumenDialog(
+      title = "New folder",
+      confirmLabel = "Create",
+      confirmEnabled = name.isNotEmpty(),
+      onConfirm = {
+        File(here, name).mkdirs()
+        naming = null
+        version++
       },
-    )
+      onDismiss = { naming = null },
+    ) { OutlinedTextField(typed, { naming = it }, singleLine = true) }
   }
   if (moving) AlertDialog(
     onDismissRequest = { moving = false },
@@ -429,25 +439,23 @@ fun Library(bottomBar: @Composable () -> Unit) {
     dismissButton = { TextButton({ erasing = false }) { Text("Cancel") } },
   )
   folderMenu?.let { folder ->
-    AlertDialog(
-      onDismissRequest = { folderMenu = null },
-      title = { Text(folder.name) },
-      text = { Text("Deleting moves its files to Trash. Restoring them brings the folder back.") },
-      confirmButton = {
-        TextButton({
-          val key = "colour:${rel(folder)}"
-          prefs.edit().putInt(key, (prefs.getInt(key, 0) + 1) % COLOURS.size).apply()
-          folderMenu = null
-          version++
-        }) { Text("Next colour") }
+    LumenDialog(
+      title = folder.name,
+      confirmLabel = "Next colour",
+      onConfirm = {
+        val key = "colour:${rel(folder)}"
+        prefs.edit().putInt(key, (prefs.getInt(key, 0) + 1) % COLOURS.size).apply()
+        folderMenu = null
+        version++
       },
-      dismissButton = {
-        TextButton({
-          LibraryFiles.trashFolder(context, folder)
-          folderMenu = null
-          version++
-        }) { Text("Delete folder") }
-      },
-    )
+      onDismiss = { folderMenu = null },
+    ) {
+      Text("Deleting moves its files to Trash. Restoring them brings the folder back.")
+      PillAction("Delete folder", {
+        LibraryFiles.trashFolder(context, folder)
+        folderMenu = null
+        version++
+      })
+    }
   }
 }

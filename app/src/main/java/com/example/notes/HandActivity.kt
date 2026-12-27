@@ -120,45 +120,38 @@ private fun HandScreen(file: File, pdf: File?, reveal: String?, start: Int, onBa
   }
 
   Column(Modifier.fillMaxSize().systemBarsPadding()) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    var more by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
       IconButton(onBack) { Icon(Ph.ArrowLeft, "Back") }
-      TextButton({ renaming = name }, enabled = pdf == null) { Text(name) }
-      listOf("Pen", "Highlighter", "Eraser").forEachIndexed { i, name ->
-        FilterChip(tool == i, { tool = i }, { Text(name) })
+      TextButton({ renaming = name }, Modifier.weight(1f), enabled = pdf == null) {
+        Text(name, Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.onBackground,
+          style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
       }
-      FilterChip(tool == STICKY, { tool = STICKY }, { Text("Sticky note") })
-      FilterChip(tool == TEXTBOX, { tool = TEXTBOX }, { Text("Text box") })
-      TextButton({ pick.launch("image/*") }) { Text("Image") }
-      FilterChip(tool == TAPE, { tool = TAPE }, { Text("Tape") })
-      FilterChip(tool == LASSO, { tool = LASSO }, { Text("Lasso") })
-      if (selected) {
-        TextButton({ view?.deleteSelected() }) { Text("Delete selection") }
-        TextButton({ view?.resizeSelected(1.2f) }) { Text("Bigger") }
-        TextButton({ view?.resizeSelected(1f / 1.2f) }) { Text("Smaller") }
-        TextButton({ pen = (pen + 1) % PENS.size; view?.recolorSelected(PENS[pen].second.toInt()) }) { Text("Recolour") }
-      }
-      if (pdf != null && Build.VERSION.SDK_INT >= 35) FilterChip(tool == TEXT, { tool = TEXT }, { Text("Text highlight") })
-      if (tool == PEN || tool == MARKER) {
-        val colors = if (tool == PEN) PENS else MARKERS
-        val chosen = if (tool == PEN) pen else marker
-        TextButton({ if (tool == PEN) pen = (pen + 1) % PENS.size else marker = (marker + 1) % MARKERS.size }) {
-          Text(colors[chosen].first)
+      TextButton({ jumping = "" }) { Text("${page.first}/${page.second}") }
+      IconButton({ view?.undo() }) { Icon(Ph.ArrowCounterClockwise, "Undo") }
+      Box {
+        IconButton({ more = true }) { Icon(Ph.DotsThreeVertical, "More") }
+        DropdownMenu(more, { more = false }) {
+          @Composable
+          fun item(label: String, run: () -> Unit) = DropdownMenuItem({ Text(label) }, {
+            more = false
+            run()
+          })
+          if (pdf != null) {
+            item("Pages") { thumbnails = true }
+            if (Build.VERSION.SDK_INT >= 35) item("Search") { searching = true }
+            if (found.isNotEmpty()) item("Clear search") { found = emptyMap() }
+            item("View") { views = true }
+            item("Export a copy") { save.launch("$name (marked).pdf") }
+          } else {
+            item("Paper: " + if (paper < 0) "change" else PAPERS[paper]) { view?.let { paper = (it.paper + 1) % PAPERS.size } }
+            item(if (endless == true) "Fixed pages" else "Infinite canvas") { endless = !(endless ?: false) }
+            item("Previous page") { view?.turn(-1) }
+            item("Next page") { view?.turn(1) }
+          }
+          if (tablet) item(if (media) "Hide media" else "Media") { media = !media }
+          item("Move to Trash") { deleting = true }
         }
-        TextButton({ thick = (thick + 1) % 3 }) { Text(listOf("Fine", "Medium", "Thick")[thick]) }
-      }
-      TextButton({ view?.undo() }) { Text("Undo") }
-      if (pdf == null) FilterChip(endless == true, { endless = !(endless ?: false) }, { Text("Infinite") })
-      if (pdf == null) TextButton({ view?.let { paper = (it.paper + 1) % PAPERS.size } }) {
-        Text(if (paper < 0) "Paper" else PAPERS[paper])
-      } else TextButton({ save.launch("$name (marked).pdf") }) { Text("Export") }
-      if (pdf != null) TextButton({ thumbnails = true }) { Text("Pages") }
-      if (pdf != null && Build.VERSION.SDK_INT >= 35) TextButton({ searching = true }) { Text("Search") }
-      if (found.isNotEmpty()) TextButton({ found = emptyMap() }) { Text("Clear search") }
-      if (pdf != null) Box {
-        TextButton({ views = true }) { Text("View") }
         DropdownMenu(views, { views = false }) {
           listOf("Single page", "Continuous scroll", "Two pages", "Booklet", "Side scroll").forEachIndexed { i, label ->
             DropdownMenuItem({ Text((if (layout == i) "✓ " else "") + label) }, {
@@ -174,11 +167,6 @@ private fun HandScreen(file: File, pdf: File?, reveal: String?, start: Int, onBa
           })
         }
       }
-      TextButton({ view?.turn(-1) }) { Text("Prev") }
-      TextButton({ jumping = "" }) { Text("${page.first}/${page.second}") }
-      TextButton({ view?.turn(1) }) { Text("Next") }
-      if (tablet) FilterChip(media, { media = !media }, { Text("Media") })
-      TextButton({ deleting = true }) { Text("Delete") }
     }
     SplitView(
       media, Modifier.weight(1f).fillMaxWidth(),
@@ -218,6 +206,33 @@ private fun HandScreen(file: File, pdf: File?, reveal: String?, start: Int, onBa
       },
       modifier = Modifier.fillMaxSize().clipToBounds(),
     )
+    }
+    if (selected) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
+      TextButton({ view?.deleteSelected() }) { Text("Delete selection") }
+      TextButton({ view?.resizeSelected(1.2f) }) { Text("Bigger") }
+      TextButton({ view?.resizeSelected(1f / 1.2f) }) { Text("Smaller") }
+      TextButton({ pen = (pen + 1) % PENS.size; view?.recolorSelected(PENS[pen].second.toInt()) }) { Text("Recolour") }
+    }
+    if (tool == PEN || tool == MARKER) Row(Modifier.padding(horizontal = 8.dp)) {
+      val colors = if (tool == PEN) PENS else MARKERS
+      TextButton({ if (tool == PEN) pen = (pen + 1) % PENS.size else marker = (marker + 1) % MARKERS.size }) {
+        Text("Colour: " + colors[if (tool == PEN) pen else marker].first)
+      }
+      TextButton({ thick = (thick + 1) % 3 }) { Text(listOf("Fine", "Medium", "Thick")[thick]) }
+    }
+    Row(
+      Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      val tools = buildList {
+        add("Pen" to PEN)
+        add("Highlighter" to MARKER)
+        if (pdf != null && Build.VERSION.SDK_INT >= 35) add("Text highlight" to TEXT)
+        add("Eraser" to 2)
+        if (tablet) addAll(listOf("Sticky note" to STICKY, "Text box" to TEXTBOX, "Tape" to TAPE, "Lasso" to LASSO))
+      }
+      tools.forEach { (label, id) -> com.example.ui.components.LumenChip(label, tool == id, { tool = id }) }
+      if (tablet) com.example.ui.components.LumenChip("Image", false, { pick.launch("image/*") })
     }
   }
 

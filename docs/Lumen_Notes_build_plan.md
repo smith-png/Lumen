@@ -172,6 +172,14 @@ The PDF contents list is left out.
 
 ## Handoffs
 
+### Phone usability fix · 27 December 2026
+
+- **Built:** phone library uses a bottom bar; filters no longer scroll off; card corners, folder rows, list thumbnails, outline star and app-style dialogs; handwriting and PDF screen has a top bar, a menu and bottom tools. Phones show pen, highlighter, text highlight and eraser only, as planned.
+- **Files changed:** `notes/Library.kt`, `notes/NotesFrame.kt`, `notes/HandActivity.kt`, `ui/icons/Ph.kt`, this plan.
+- **Tested:** not compiled or run.
+- **Open issues:** Markdown toolbar and Review are unchanged.
+- **Next:** Build Check, then phone and tablet screenshots.
+
 ### Redesign step 2 design fix · 27 December 2026
 
 - **Built:** library and Markdown screen now use the app's icon rail and rounded panel; the rail replaces the library's text sidebar.

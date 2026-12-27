@@ -8,7 +8,7 @@ import androidx.compose.ui.unit.dp
 
 /** Phosphor icons (MIT licence, phosphoricons.com), only the ones Lumen uses. */
 object Ph {
-    val Star by lazy { icon("Star", "M128,24L158,95L232,101L176,150L193,224L128,184L63,224L80,150L24,101L98,95Z") }
+    val Star by lazy { icon("Star", "M128,24L158,95L232,101L176,150L193,224L128,184L63,224L80,150L24,101L98,95ZM128,58L109,113L50,115L97,151L81,208L128,174L175,208L159,151L206,115L147,113Z") }
     val SquaresFour by lazy { icon("SquaresFour", "M40,40H112V112H40ZM144,40H216V112H144ZM40,144H112V216H40ZM144,144H216V216H144Z") }
     val Rows by lazy { icon("Rows", "M40,56H216V80H40ZM40,116H216V140H40ZM40,176H216V200H40Z") }
     val Card by lazy { icon("Card", "M40,32H216V152H40ZM40,176H216V192H40ZM40,208H152V224H40Z") }

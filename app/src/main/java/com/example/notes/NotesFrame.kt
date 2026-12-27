@@ -23,16 +23,25 @@ fun frameColor(): Color =
 
 /** Lumen's tablet layout: an icon rail beside a rounded, outlined panel. */
 @Composable
-fun NotesFrame(modifier: Modifier, rail: @Composable ColumnScope.() -> Unit, content: @Composable BoxScope.() -> Unit) {
+fun NotesFrame(modifier: Modifier, rail: @Composable () -> Unit, content: @Composable BoxScope.() -> Unit) {
   val shape = RoundedCornerShape(24.dp)
   CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
-    Row(modifier.fillMaxSize()) {
+    // Phones get a bottom bar, like the media library; there is no room for a side rail.
+    if (androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp < 600) Column(
+      modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+    ) {
+      Box(Modifier.weight(1f).fillMaxWidth(), content = content)
+      HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+      Row(
+        Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
+      ) { rail() }
+    } else Row(modifier.fillMaxSize()) {
       Column(
         Modifier.width(80.dp).fillMaxHeight().padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
-        content = rail,
-      )
+      ) { rail() }
       Box(
         Modifier.weight(1f).fillMaxHeight().padding(top = 4.dp, end = 8.dp, bottom = 8.dp)
           .clip(shape).background(MaterialTheme.colorScheme.background)
