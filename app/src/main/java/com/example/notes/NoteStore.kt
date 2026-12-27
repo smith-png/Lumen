@@ -9,6 +9,7 @@ import org.json.JSONObject
 
 const val ARCHIVE = ".archive"
 const val TRASH = ".trash"
+const val RECENT = ".recent"
 
 /** Notes are plain .md files. A folder is a label; archive and trash are hidden folders. */
 object NoteStore {
@@ -71,8 +72,18 @@ object NoteStore {
     prefs(context).edit().putStringSet("pins", if (key in pins) pins - key else pins + key).apply()
   }
 
-  /** Keeps a pin on a note that was renamed or moved. */
+  /** Opened notes, newest first. */
+  fun recents(context: Context): List<String> =
+    prefs(context).getString("recents", "").orEmpty().split('\n').filter { it.isNotEmpty() }
+
+  private fun saveRecents(context: Context, keys: List<String>) =
+    prefs(context).edit().putString("recents", keys.distinct().take(20).joinToString("\n")).apply()
+
+  fun opened(context: Context, file: File) = saveRecents(context, listOf(key(context, file)) + recents(context))
+
+  /** Keeps a pin and a recent entry on a note that was renamed or moved. */
   fun relink(context: Context, old: File, new: File) {
+    saveRecents(context, recents(context).map { if (it == key(context, old)) key(context, new) else it })
     val pins = pins(context)
     val from = key(context, old)
     if (from in pins) prefs(context).edit().putStringSet("pins", pins - from + key(context, new)).apply()

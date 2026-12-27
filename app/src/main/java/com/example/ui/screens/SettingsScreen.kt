@@ -467,7 +467,7 @@ private fun AboutSection() {
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(top = 12.dp),
         )
-        Text("A clean video and music player for the files on your device.", style = MaterialTheme.typography.bodyMedium)
+        Text("Your media, notes and timers in one place, on your device.", style = MaterialTheme.typography.bodyMedium)
     }
     SettingsCard(onClick = { runCatching { links.openUri("https://github.com/smith-png") } }) {
         Text("Made by", style = MaterialTheme.typography.titleMedium)
@@ -477,6 +477,18 @@ private fun AboutSection() {
             color = MaterialTheme.colorScheme.primary,
         )
     }
+    AboutCard(
+        "What's inside",
+        "Media Player: videos, music, playlists and subtitles\n" +
+            "Notes: Markdown notes with links and callouts\n" +
+            "Timers: clock, Pomodoro, timers and alarms\n" +
+            "Miscellaneous: games, nearby file sharing and digital wellbeing",
+    )
+    AboutCard(
+        "Privacy",
+        "Your files stay on your device. The internet is used for subtitle search. " +
+            "File sharing goes directly between two Android devices.",
+    )
     AboutCard(
         "Licences",
         "Phosphor icons (MIT)\nFFmpeg (LGPL), via io.put:media3-ffmpeg-decoder\n" +

@@ -149,6 +149,14 @@ Handoff entry format:
 
 ## Handoffs
 
+### Batch 1b (recents, callouts) · 27 December 2026
+
+- **Built:** Recent filter (last 20 opened), callouts with toolbar button, release version read from the manual run's tag.
+- **Files changed:** `notes/NotesActivity.kt`, `notes/NoteStore.kt`, `notes/Marks.kt`, `app/build.gradle.kts`, this plan.
+- **Tested:** `Marks.kt` randomised test off-device; app not compiled.
+- **Open issues:** left in 1b: icon rail, folder tree, tables, images. Callouts share one colour, shaded behind the text only.
+- **Next:** Build Check, APK release, manual tablet check of Batches 0 to 2.
+
 ### Batch 1b (live preview) · 27 December 2026
 
 - **Built:** live preview hides heading, bold, italic and [[link]] marks except on the cursor's line.

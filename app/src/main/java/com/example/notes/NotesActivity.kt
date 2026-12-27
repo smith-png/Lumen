@@ -79,12 +79,22 @@ private fun Notes(onExit: () -> Unit) {
   fun show(path: String) {
     if (path !in tabs) tabList = (tabs + path).takeLast(6).joinToString("\n")
     open = path
+    NoteStore.opened(context, File(path))
+    version++
   }
+  val recents = remember(version) { NoteStore.recents(context) }
   val shown = notes.filter { (file, text) ->
     val parent = if (file.parentFile == root) "" else file.parentFile?.name.orEmpty()
-    val here = if (folder.isEmpty()) !parent.startsWith(".") else parent == folder
+    val here = when (folder) {
+      "" -> !parent.startsWith(".")
+      RECENT -> file.relativeTo(root).path in recents && parent != TRASH
+      else -> parent == folder
+    }
     here && (file.nameWithoutExtension.contains(query, true) || text.contains(query, true))
-  }.sortedByDescending { it.first.relativeTo(root).path in pins }
+  }.sortedWith(
+    if (folder == RECENT) compareBy { recents.indexOf(it.first.relativeTo(root).path) }
+    else compareByDescending { it.first.relativeTo(root).path in pins },
+  )
 
   val list: @Composable (Modifier) -> Unit = { modifier ->
     Column(modifier) {
@@ -104,7 +114,7 @@ private fun Notes(onExit: () -> Unit) {
         Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        val chips = listOf("" to "All") + folders.map { it to it } + listOf(ARCHIVE to "Archive", TRASH to "Trash")
+        val chips = listOf("" to "All", RECENT to "Recent") + folders.map { it to it } + listOf(ARCHIVE to "Archive", TRASH to "Trash")
         AssistChip({
           asList = !asList
           NoteStore.prefs(context).edit().putBoolean("list", asList).apply()
@@ -324,7 +334,7 @@ private fun Editor(
       }) { Text("Link") }
       TextButton({ body = body.wrap("**") }) { Text("Bold") }
       TextButton({ body = body.wrap("*") }) { Text("Italic") }
-      listOf("Heading" to "## ", "List" to "- ", "Checkbox" to "- [ ] ", "Quote" to "> ").forEach { (label, mark) ->
+      listOf("Heading" to "## ", "List" to "- ", "Checkbox" to "- [ ] ", "Quote" to "> ", "Callout" to "> [!note] ").forEach { (label, mark) ->
         TextButton({ body = body.prefixLine(mark) }) { Text(label) }
       }
     }
@@ -424,6 +434,7 @@ private fun livePreview(from: Int, to: Int, link: Color) = VisualTransformation 
   val styled = AnnotatedString.Builder(preview.shown)
   preview.spans.forEach {
     val style = when (it.kind) {
+      CALLOUT_SPAN -> SpanStyle(background = link.copy(alpha = 0.16f))
       BOLD_SPAN -> SpanStyle(fontWeight = FontWeight.Bold)
       ITALIC_SPAN -> SpanStyle(fontStyle = FontStyle.Italic)
       LINK_SPAN -> SpanStyle(color = link, textDecoration = TextDecoration.Underline)

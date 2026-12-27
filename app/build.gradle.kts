@@ -5,7 +5,11 @@ plugins {
 
 // A release tag such as v3.2.5 sets the version; other builds use the fallback.
 val appVersion = System.getenv("GITHUB_REF_NAME").orEmpty().removePrefix("v")
-  .takeIf { it.matches(Regex("\\d+\\.\\d{1,2}\\.\\d{1,2}")) } ?: "3.2.5"
+  .takeIf { it.matches(Regex("\\d+\\.\\d{1,2}\\.\\d{1,2}")) }
+  // A manual release run has the branch as its ref name, so read the tag typed into the form.
+  ?: System.getenv("GITHUB_EVENT_PATH")?.let { File(it) }?.takeIf { it.isFile }?.readText()
+    ?.let { Regex("\"tag\"\\s*:\\s*\"v(\\d+\\.\\d{1,2}\\.\\d{1,2})\"").find(it)?.groupValues?.get(1) }
+  ?: "3.4.1"
 val versionParts = appVersion.split(".").map { it.toInt() }
 
 android {

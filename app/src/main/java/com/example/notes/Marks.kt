@@ -11,6 +11,10 @@ data class Span(val start: Int, val end: Int, val kind: Int)
 const val BOLD_SPAN = 4
 const val ITALIC_SPAN = 5
 const val LINK_SPAN = 6
+const val CALLOUT_SPAN = 7
+
+private val CALLOUT = Regex("(?m)^> \\[!\\w+\\].*(\\n>.*)*")
+private val CALLOUT_MARK = Regex("(?m)^> ?(\\[!\\w+\\] ?)?")
 
 /** Which characters live preview hides, the styles to draw, and the offset maps between both texts. */
 class Preview(text: String, from: Int, to: Int) {
@@ -38,6 +42,10 @@ class Preview(text: String, from: Int, to: Int) {
       val level = it.groupValues[1].length
       spans += Span(it.range.first, it.range.last + 1, level)
       hide(it.range.first, level + 1)
+    }
+    CALLOUT.findAll(text).forEach { box ->
+      spans += Span(box.range.first, box.range.last + 1, CALLOUT_SPAN)
+      CALLOUT_MARK.findAll(box.value).forEach { hide(box.range.first + it.range.first, it.value.length) }
     }
     mark(BOLD, BOLD_SPAN, 2)
     mark(ITALIC, ITALIC_SPAN, 1)
