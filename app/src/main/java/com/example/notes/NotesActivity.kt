@@ -50,7 +50,7 @@ class NotesActivity : ComponentActivity() {
     setContent {
       LumenTheme {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-          Box(Modifier.systemBarsPadding().imePadding()) { Notes(::finish) }
+          Box(Modifier.systemBarsPadding().imePadding()) { Notes(::finish, intent.getStringExtra("open")) }
         }
       }
     }
@@ -58,16 +58,22 @@ class NotesActivity : ComponentActivity() {
 }
 
 @Composable
-private fun Notes(onExit: () -> Unit) {
+private fun Notes(onExit: () -> Unit, start: String?) {
   val context = LocalContext.current
   val wide = LocalConfiguration.current.screenWidthDp >= 600
-  var open by rememberSaveable { mutableStateOf<String?>(null) }
+  var open by rememberSaveable { mutableStateOf(start) }
   var folder by rememberSaveable { mutableStateOf("") }
   var query by rememberSaveable { mutableStateOf("") }
   var version by remember { mutableIntStateOf(0) }
-  var tabList by rememberSaveable { mutableStateOf("") }
+  var tabList by rememberSaveable { mutableStateOf(start.orEmpty()) }
   var asList by remember { mutableStateOf(NoteStore.prefs(context).getBoolean("list", false)) }
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { version++ }
+  LaunchedEffect(Unit) {
+    if (start != null) {
+      NoteStore.opened(context, File(start))
+      version++
+    }
+  }
 
   val root = remember(version) { NoteStore.root(context) }
   val notes = remember(version) { NoteStore.all(context).map { it to it.readText() } }

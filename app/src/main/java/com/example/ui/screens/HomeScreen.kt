@@ -45,7 +45,7 @@ import com.example.ui.icons.Ph
 import kotlinx.coroutines.delay
 
 internal enum class HomeModule(val title: String, val detail: String) {
-    NOTES("Notes", "Coming later"),
+    NOTES("Notes", "Markdown notes"),
     MEDIA("Media Player", "Videos and music"),
     TIMERS("Timers", "Pomodoro, timer, clock"),
     MISC("Miscellaneous", "Games, sharing, wellbeing"),
@@ -303,7 +303,32 @@ internal object HomeRoute {
     }
 }
 
-/** The Notes placeholder and the Miscellaneous tools. */
+/** Pinned notes first, then the last opened ones; each opens straight into the editor. */
+@Composable
+private fun RecentNotes() {
+    val context = LocalContext.current
+    var version by remember { mutableIntStateOf(0) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { version++ }
+    val notes = remember(version) {
+        val store = com.example.notes.NoteStore
+        val root = store.root(context)
+        val pins = store.pins(context)
+        (pins.sorted() + store.recents(context)).distinct()
+            .map { java.io.File(root, it) }
+            .filter { it.isFile && it.parentFile?.name != com.example.notes.TRASH }
+            .take(6)
+            .map { it to (it.relativeTo(root).path in pins) }
+    }
+    notes.forEach { (file, pinned) ->
+        ContinueRow(Ph.Notebook, file.nameWithoutExtension, if (pinned) "Pinned" else "Recent") {
+            context.startActivity(
+                Intent(context, com.example.notes.NotesActivity::class.java).putExtra("open", file.path),
+            )
+        }
+    }
+}
+
+/** The Notes and Miscellaneous pages. */
 @Composable
 internal fun ModulePage(module: HomeModule, bottomBar: @Composable () -> Unit) {
     val context = LocalContext.current
@@ -322,13 +347,14 @@ internal fun ModulePage(module: HomeModule, bottomBar: @Composable () -> Unit) {
                 if (module == HomeModule.NOTES) {
                     Icon(Ph.Notebook, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
                     Text("Your notes, saved as Markdown", style = MaterialTheme.typography.titleMedium)
-                    Column(Modifier.widthIn(max = 720.dp)) {
+                    Column(Modifier.widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         ContinueRow(Ph.Notebook, "Open notes", "Write, tick off and search") {
                             context.startActivity(Intent(context, com.example.notes.NotesActivity::class.java))
                         }
                         ContinueRow(Ph.Notebook, "Notes test", "PDF, highlight and stylus check") {
                             context.startActivity(Intent(context, com.example.notes.NotesTestActivity::class.java))
                         }
+                        RecentNotes()
                     }
                 } else {
                     Column(Modifier.widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

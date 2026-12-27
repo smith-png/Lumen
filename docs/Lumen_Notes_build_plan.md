@@ -149,6 +149,22 @@ Handoff entry format:
 
 ## Handoffs
 
+### Batch 0 change: finger highlighting · 27 December 2026
+
+- **Built:** highlight works with a finger or the stylus; the pen stays stylus only.
+- **Files changed:** `notes/InkPage.kt`, `notes/NotesTestActivity.kt`, this plan.
+- **Tested:** not compiled.
+- **Open issues:** a resting palm may make a stray finger highlight; Undo removes it. Writing speed and palm marks with the pen not yet reported.
+- **Next:** Build Check and tablet test.
+
+### Polish: Notes page · 27 December 2026
+
+- **Built:** pinned and recent notes on the Notes page, gap between cards, module subtitle fixed.
+- **Files changed:** `ui/screens/HomeScreen.kt`, `notes/NotesActivity.kt`, this plan.
+- **Tested:** previous update runs on the tablet (Smit's screenshot). This one is not compiled.
+- **Open issues:** stylus and highlight test not reported; Batch 3 waits on it. Rest of 1b pending.
+- **Next:** Build Check, tablet check, Notes test result.
+
 ### Batch 1b (recents, callouts) · 27 December 2026
 
 - **Built:** Recent filter (last 20 opened), callouts with toolbar button, release version read from the manual run's tag.

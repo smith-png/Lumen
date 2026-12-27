@@ -27,7 +27,7 @@ import androidx.ink.strokes.Stroke
 /**
  * One PDF page with stylus writing and text-snapping highlights (Batch 0 test).
  * Everything is stored in page coordinates, so marks stay put after rotation.
- * Only the stylus draws; fingers and palms are ignored.
+ * Only the stylus writes; a finger or the stylus can highlight.
  */
 @SuppressLint("ViewConstructor")
 class InkPageLayout(context: Context, private val onStatus: (String) -> Unit) : FrameLayout(context) {
@@ -45,6 +45,7 @@ class InkPageLayout(context: Context, private val onStatus: (String) -> Unit) : 
   private val pageOfStroke = mutableMapOf<InProgressStrokeId, Int>()
 
   private var activePointer = NONE
+  private var activeIsStylus = false
   private var activeStroke: InProgressStrokeId? = null
   private var selectStart: Point? = null
   private var pending: List<RectF> = emptyList()
@@ -142,7 +143,11 @@ class InkPageLayout(context: Context, private val onStatus: (String) -> Unit) : 
     when (event.actionMasked) {
       MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
         val stylus = event.getToolType(index) == MotionEvent.TOOL_TYPE_STYLUS
-        if (stylus && activePointer == NONE && page != null) {
+        val finger = highlightMode && event.getToolType(index) == MotionEvent.TOOL_TYPE_FINGER
+        // The stylus takes over from a resting hand that started a finger highlight.
+        if (stylus && activePointer != NONE && !activeIsStylus) cancelActive(event)
+        if ((stylus || finger) && activePointer == NONE && page != null) {
+          activeIsStylus = stylus
           requestUnbufferedDispatch(event)
           activePointer = event.getPointerId(index)
           if (highlightMode) startHighlight(event, index) else startStroke(event)

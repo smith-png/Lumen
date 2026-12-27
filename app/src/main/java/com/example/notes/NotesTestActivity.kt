@@ -61,7 +61,7 @@ private fun TestScreen(onBack: () -> Unit) {
   var uri by rememberSaveable { mutableStateOf<String?>(null) }
   var index by rememberSaveable { mutableIntStateOf(0) }
   var highlight by rememberSaveable { mutableStateOf(false) }
-  var status by remember { mutableStateOf("Open a PDF. Only the stylus draws.") }
+  var status by remember { mutableStateOf("Open a PDF. The pen needs the stylus; highlight also works with a finger.") }
   var document by remember { mutableStateOf<PdfSession?>(null) }
   var layout by remember { mutableStateOf<InkPageLayout?>(null) }
 
