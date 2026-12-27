@@ -138,7 +138,7 @@ Handoff entry format:
 | Batch | Status |
 | --- | --- |
 | 0: groundwork and risk test | Compiles (Build Check #4), awaiting tablet test |
-| 1: library and Markdown | Core compiles; part of 1b built; awaiting tablet test |
+| 1: library and Markdown | Core compiles; part of 1b built including live preview; awaiting Build Check and tablet test |
 | 2: links and backlinks | Built, awaiting Build Check and tablet test |
 | 3: handwritten notes | Not started |
 | 4: PDF reading and marking | Not started |
@@ -148,6 +148,14 @@ Handoff entry format:
 | 8: polish | Not started |
 
 ## Handoffs
+
+### Batch 1b (live preview) · 27 December 2026
+
+- **Built:** live preview hides heading, bold, italic and [[link]] marks except on the cursor's line.
+- **Files changed:** added `notes/Marks.kt`; edited `notes/NotesActivity.kt`, this plan.
+- **Tested:** the mark-hiding logic in `Marks.kt` passed a randomised test off-device. The app is not compiled; Build Check #5 predates Batch 2.
+- **Open issues:** quote, list and checkbox marks stay visible. Still left in 1b: icon rail, folder tree, recents, tables, callouts, images. Earlier tablet tests not reported.
+- **Next:** Build Check (covers Batch 2 too), then tablet test: tap, select and type around hidden marks.
 
 ### Batch 2 · 27 December 2026
 

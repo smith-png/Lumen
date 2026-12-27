@@ -18,17 +18,21 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -196,6 +200,7 @@ private fun Editor(
   var label by remember { mutableStateOf("") }
   var confirm by remember { mutableStateOf(false) }
   var links by remember { mutableStateOf(false) }
+  var typing by remember { mutableStateOf(false) }
 
   fun save() {
     if (gone) return
@@ -300,10 +305,14 @@ private fun Editor(
     BasicTextField(
       body,
       { body = it },
-      Modifier.weight(1f).fillMaxWidth(),
+      Modifier.weight(1f).fillMaxWidth().onFocusChanged { typing = it.isFocused },
       textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onBackground),
       cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-      visualTransformation = MarkdownStyle,
+      visualTransformation = livePreview(
+        if (typing) body.selection.min else -1,
+        if (typing) body.selection.max else -1,
+        MaterialTheme.colorScheme.primary,
+      ),
     )
     Row(Modifier.horizontalScroll(rememberScrollState())) {
       TextButton({ links = true }) { Text("Backlinks") }
@@ -409,15 +418,24 @@ private fun TextFieldValue.prefixLine(mark: String): TextFieldValue {
   return TextFieldValue(text.substring(0, line) + mark + text.substring(line), TextRange(at + mark.length))
 }
 
-/** Sizes headings and bolds **text** while typing; the Markdown marks stay visible. */
-private val MarkdownStyle = VisualTransformation { source ->
-  val styled = AnnotatedString.Builder(source.text)
-  Regex("(?m)^(#{1,3}) .*$").findAll(source.text).forEach {
-    val size = listOf(26.sp, 22.sp, 19.sp)[it.groupValues[1].length - 1]
-    styled.addStyle(SpanStyle(fontSize = size, fontWeight = FontWeight.Bold), it.range.first, it.range.last + 1)
+/** Hides Markdown marks except on the cursor's line, and styles what they wrapped. */
+private fun livePreview(from: Int, to: Int, link: Color) = VisualTransformation { source ->
+  val preview = Preview(source.text, from, to)
+  val styled = AnnotatedString.Builder(preview.shown)
+  preview.spans.forEach {
+    val style = when (it.kind) {
+      BOLD_SPAN -> SpanStyle(fontWeight = FontWeight.Bold)
+      ITALIC_SPAN -> SpanStyle(fontStyle = FontStyle.Italic)
+      LINK_SPAN -> SpanStyle(color = link, textDecoration = TextDecoration.Underline)
+      else -> SpanStyle(fontSize = listOf(26.sp, 22.sp, 19.sp)[it.kind - 1], fontWeight = FontWeight.Bold)
+    }
+    styled.addStyle(style, preview.toShown[it.start], preview.toShown[it.end])
   }
-  Regex("\\*\\*[^*\\n]+\\*\\*").findAll(source.text).forEach {
-    styled.addStyle(SpanStyle(fontWeight = FontWeight.Bold), it.range.first, it.range.last + 1)
-  }
-  TransformedText(styled.toAnnotatedString(), OffsetMapping.Identity)
+  TransformedText(
+    styled.toAnnotatedString(),
+    object : OffsetMapping {
+      override fun originalToTransformed(offset: Int) = preview.toShown[offset]
+      override fun transformedToOriginal(offset: Int) = preview.toSource[offset]
+    },
+  )
 }
