@@ -39,7 +39,7 @@ object NoteStore {
     return file
   }
 
-  fun clean(name: String) = name.replace(Regex("[\\\\/:*?\"<>|\\n]"), " ").trim().trimStart('.').take(80)
+  fun clean(name: String) = name.replace(Regex("[\\\\/:*?\"<>|#\\[\\]\\n]"), " ").trim().trimStart('.').take(80)
 
   fun write(file: File, text: String) {
     file.parentFile?.mkdirs()
@@ -76,6 +76,27 @@ object NoteStore {
     val pins = pins(context)
     val from = key(context, old)
     if (from in pins) prefs(context).edit().putStringSet("pins", pins - from + key(context, new)).apply()
+  }
+
+  private fun linkTo(name: String) = Regex("\\[\\[" + Regex.escape(name) + "(?=[\\]|#])", RegexOption.IGNORE_CASE)
+
+  fun linksTo(text: String, name: String) = linkTo(name).containsMatchIn(text)
+
+  fun relinkText(text: String, old: String, new: String) = linkTo(old).replace(text) { "[[$new" }
+
+  /** The note a [[link]] points at; trashed notes don't count. */
+  fun find(context: Context, name: String): File? =
+    all(context).firstOrNull { it.parentFile?.name != TRASH && it.nameWithoutExtension.equals(name, true) }
+
+  /** Rewrites links after a rename, unless another note still has the old name. */
+  fun renameLinks(context: Context, old: String, new: String): Boolean {
+    if (find(context, old) != null) return false
+    all(context).forEach {
+      val text = it.readText()
+      val changed = relinkText(text, old, new)
+      if (changed != text) write(it, changed)
+    }
+    return true
   }
 
   fun export(context: Context): JSONObject {

@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -105,6 +106,10 @@ private fun Notes(onExit: () -> Unit) {
           NoteStore.prefs(context).edit().putBoolean("list", asList).apply()
         }, { Text(if (asList) "Grid view" else "List view") })
         chips.forEach { (key, label) -> FilterChip(folder == key, { folder = key }, { Text(label) }) }
+        notes.filter { it.first.parentFile?.name != TRASH }.flatMap { note -> TAG.findAll(note.second).map { it.value }.toList() }
+          .distinct().sorted().forEach { tag ->
+            FilterChip(query == tag, { query = if (query == tag) "" else tag }, { Text(tag) })
+          }
       }
       if (shown.isEmpty()) Text("No notes here", Modifier.padding(24.dp))
       LazyVerticalStaggeredGrid(
@@ -140,6 +145,9 @@ private fun Notes(onExit: () -> Unit) {
           if (open == path) open = new
         },
         onChanged = { version++ },
+        notes = notes.filter { it.first.parentFile?.name != TRASH },
+        version = version,
+        onOpen = ::show,
       )
     }
   }
@@ -173,6 +181,9 @@ private fun Editor(
   onClose: () -> Unit,
   onRenamed: (String) -> Unit,
   onChanged: () -> Unit,
+  notes: List<Pair<File, String>>,
+  version: Int,
+  onOpen: (String) -> Unit,
 ) {
   val context = LocalContext.current
   var pinned by remember { mutableStateOf(start.relativeTo(root).path in NoteStore.pins(context)) }
@@ -184,6 +195,7 @@ private fun Editor(
   var menu by remember { mutableStateOf(false) }
   var label by remember { mutableStateOf("") }
   var confirm by remember { mutableStateOf(false) }
+  var links by remember { mutableStateOf(false) }
 
   fun save() {
     if (gone) return
@@ -200,6 +212,12 @@ private fun Editor(
       if (old.renameTo(target)) {
         NoteStore.relink(context, old, target)
         file = target
+        if (NoteStore.renameLinks(context, old.nameWithoutExtension, target.nameWithoutExtension)) {
+          val text = NoteStore.relinkText(body.text, old.nameWithoutExtension, target.nameWithoutExtension)
+          body = body.copy(text = text)
+          saved = text
+          NoteStore.write(target, text)
+        }
         onRenamed(target.path)
         changed = true
       }
@@ -215,6 +233,29 @@ private fun Editor(
     onClose()
   }
 
+  fun follow(name: String) {
+    save()
+    val found = NoteStore.find(context, name)
+    val clean = NoteStore.clean(name)
+    if (found != null) onOpen(found.path)
+    else if (clean.isNotEmpty()) {
+      val new = File(root, "$clean.md")
+      NoteStore.write(new, "")
+      onChanged()
+      onOpen(new.path)
+    }
+  }
+
+  // Picks up link rewrites made by a rename elsewhere, if nothing is unsaved here.
+  LaunchedEffect(version) {
+    if (!gone && body.text == saved && file.exists()) {
+      val disk = file.readText()
+      if (disk != saved) {
+        body = body.copy(text = disk)
+        saved = disk
+      }
+    }
+  }
   LaunchedEffect(body.text) {
     delay(600)
     if (!gone && body.text != saved) {
@@ -265,11 +306,35 @@ private fun Editor(
       visualTransformation = MarkdownStyle,
     )
     Row(Modifier.horizontalScroll(rememberScrollState())) {
+      TextButton({ links = true }) { Text("Backlinks") }
+      TextButton({
+        val from = body.selection.min
+        val to = body.selection.max
+        val inner = body.text.substring(from, to)
+        body = TextFieldValue(body.text.replaceRange(from, to, "[[$inner]]"), TextRange(from + 2 + inner.length))
+      }) { Text("Link") }
       TextButton({ body = body.wrap("**") }) { Text("Bold") }
       TextButton({ body = body.wrap("*") }) { Text("Italic") }
       listOf("Heading" to "## ", "List" to "- ", "Checkbox" to "- [ ] ", "Quote" to "> ").forEach { (label, mark) ->
         TextButton({ body = body.prefixLine(mark) }) { Text(label) }
       }
+    }
+    val cursor = body.selection.start
+    // Suggestions while a [[link is being typed.
+    val typed = OPEN_LINK.find(body.text.substring(0, cursor))?.groupValues?.get(1)
+    if (typed != null) Row(Modifier.horizontalScroll(rememberScrollState())) {
+      notes.map { it.first.nameWithoutExtension }.filter { it.contains(typed, true) }.distinct().take(8).forEach { name ->
+        SuggestionChip({
+          val from = cursor - typed.length
+          val rest = body.text.substring(cursor).removePrefix("]]")
+          body = TextFieldValue(body.text.substring(0, from) + name + "]]" + rest, TextRange(from + name.length + 2))
+        }, { Text(name) }, Modifier.padding(end = 6.dp))
+      }
+    }
+    val here = LINK.findAll(body.text).firstOrNull { cursor > it.range.first && cursor <= it.range.last }
+    if (here != null) {
+      val name = here.groupValues[1].trim()
+      TextButton({ follow(name) }) { Text("Open $name") }
     }
     // Ticks or unticks the checkbox on the cursor's line.
     val at = body.selection.start
@@ -281,6 +346,32 @@ private fun Editor(
         body = body.copy(text = body.text.replaceRange(line + 3, line + 4, next))
       }) { Text(if (mark == "- [ ] ") "Tick this item" else "Untick this item") }
     }
+  }
+
+  if (links) {
+    val name = file.nameWithoutExtension
+    val others = notes.filter { it.first.path != file.path }
+    val linked = others.filter { NoteStore.linksTo(it.second, name) }
+    val mentioned = others.filter { it !in linked && it.second.contains(name, true) }
+    AlertDialog(
+      onDismissRequest = { links = false },
+      title = { Text("Backlinks") },
+      text = {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+          listOf("Linked" to linked, "Unlinked mentions" to mentioned).forEach { (heading, list) ->
+            Text("$heading (${list.size})", style = MaterialTheme.typography.titleSmall)
+            list.forEach { (other, _) ->
+              TextButton({
+                links = false
+                save()
+                onOpen(other.path)
+              }) { Text(other.nameWithoutExtension) }
+            }
+          }
+        }
+      },
+      confirmButton = { TextButton({ links = false }) { Text("Close") } },
+    )
   }
 
   if (menu) AlertDialog(
@@ -299,6 +390,10 @@ private fun Editor(
     },
   )
 }
+
+private val LINK = Regex("\\[\\[([^\\[\\]|#\n]+)[^\\[\\]\n]*\\]\\]")
+private val OPEN_LINK = Regex("\\[\\[([^\\[\\]|#\n]*)$")
+private val TAG = Regex("(?<![\\w#/])#\\p{L}[\\w/-]*")
 
 /** Puts [mark] on both sides of the selection, leaving the cursor inside. */
 private fun TextFieldValue.wrap(mark: String): TextFieldValue {

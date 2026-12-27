@@ -139,7 +139,7 @@ Handoff entry format:
 | --- | --- |
 | 0: groundwork and risk test | Compiles (Build Check #4), awaiting tablet test |
 | 1: library and Markdown | Core compiles; part of 1b built; awaiting tablet test |
-| 2: links and backlinks | Not started |
+| 2: links and backlinks | Built, awaiting Build Check and tablet test |
 | 3: handwritten notes | Not started |
 | 4: PDF reading and marking | Not started |
 | 5: sticky notes and editing tools | Not started |
@@ -148,6 +148,14 @@ Handoff entry format:
 | 8: polish | Not started |
 
 ## Handoffs
+
+### Batch 2 · 27 December 2026
+
+- **Built:** [[links]] with suggestions, open or create from a link, backlinks and unlinked mentions, links updated on rename, tag filters.
+- **Files changed:** `notes/NotesActivity.kt`, `notes/NoteStore.kt`, this plan.
+- **Tested:** Build Check #5 passed on the previous update. This one is not yet compiled.
+- **Open issues:** links are found by title, so duplicate titles open the newest note and their links are not rewritten on rename. Links are not clickable inside the text; put the cursor in one and tap Open. Rest of Batch 1b and tablet tests for Batches 0 and 1 still pending.
+- **Next:** Build Check and tablet test. Batch 3 (handwriting) depends on the Batch 0 pen result.
 
 ### Batch 1b (part) · 27 December 2026
 
