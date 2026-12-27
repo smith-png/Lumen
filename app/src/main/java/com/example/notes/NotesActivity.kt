@@ -252,6 +252,7 @@ private fun Editor(
   var label by remember { mutableStateOf("") }
   var confirm by remember { mutableStateOf(false) }
   var links by remember { mutableStateOf(false) }
+  var card by remember { mutableStateOf<String?>(null) }
   var typing by remember { mutableStateOf(false) }
 
   fun save() {
@@ -376,6 +377,10 @@ private fun Editor(
     )
     Row(Modifier.horizontalScroll(rememberScrollState())) {
       TextButton({ links = true }) { Text("Backlinks") }
+      if (onPlay != null) TextButton({
+        save()
+        card = body.text.substring(body.selection.min, body.selection.max)
+      }) { Text("Flashcard") }
       TextButton({
         val from = body.selection.min
         val to = body.selection.max
@@ -438,6 +443,8 @@ private fun Editor(
       }) { Text(if (mark == "- [ ] ") "Tick this item" else "Untick this item") }
     }
   }
+
+  card?.let { CardDialog(it, file, 0) { card = null } }
 
   if (links) {
     val name = file.nameWithoutExtension

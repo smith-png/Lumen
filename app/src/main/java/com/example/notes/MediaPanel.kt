@@ -66,7 +66,7 @@ private fun address(video: Boolean, id: String): Uri? = if (id.startsWith("conte
   )
 }
 
-private fun item(video: Boolean, id: String, uri: Uri, title: String) = MediaItem.Builder()
+private fun mediaItem(video: Boolean, id: String, uri: Uri, title: String) = MediaItem.Builder()
   .setMediaId(id)
   .setUri(uri)
   .setMediaMetadata(
@@ -175,7 +175,7 @@ fun MediaPanel(
       val uri = address(wanted.video, wanted.id)
       if (uri == null) toast(context, "That file can't be found")
       else {
-        to.setMediaItem(item(wanted.video, wanted.id, uri, displayName(context, uri)), wanted.ms)
+        to.setMediaItem(mediaItem(wanted.video, wanted.id, uri, displayName(context, uri)), wanted.ms)
         to.prepare()
       }
     }
@@ -189,7 +189,7 @@ fun MediaPanel(
       // Keeps the file readable so a saved timestamp still works later.
       runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
       val isVideo = context.contentResolver.getType(uri)?.startsWith("audio") != true
-      to.setMediaItem(item(isVideo, uri.toString(), uri, displayName(context, uri)))
+      to.setMediaItem(mediaItem(isVideo, uri.toString(), uri, displayName(context, uri)))
       to.prepare()
       to.play()
     }

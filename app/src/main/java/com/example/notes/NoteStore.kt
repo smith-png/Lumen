@@ -128,12 +128,16 @@ object NoteStore {
 
   fun export(context: Context): JSONObject {
     val base = root(context)
-    return JSONObject().apply { (all(context) + handwritten(context)).forEach { put(it.relativeTo(base).path, it.readText()) } }
+    return JSONObject().apply {
+      (all(context) + handwritten(context)).forEach { put(it.relativeTo(base).path, it.readText()) }
+      Cards.export(context)?.let { put("cards.json", it) }
+    }
   }
 
   /** Restores without overwriting a note that differs, and refuses paths outside the folder. */
   fun restore(context: Context, notes: JSONObject) {
     val base = root(context).canonicalFile
+    notes.optString("cards.json").takeIf { it.isNotEmpty() }?.let { Cards.restore(context, it) }
     notes.keys().forEach { path ->
       val target = File(base, path).canonicalFile
       if (!target.path.startsWith(base.path + File.separator) || (target.extension != "md" && target.extension != INK)) return@forEach

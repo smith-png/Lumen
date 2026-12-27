@@ -144,10 +144,40 @@ Handoff entry format:
 | 4: PDF reading and marking | Core built, awaiting Build Check and tablet test |
 | 5: sticky notes and editing tools | Built, awaiting Build Check and tablet test |
 | 6: media integration | Built, awaiting Build Check and tablet test |
-| 7: revision | Not started |
+| 7: revision | Built, awaiting Build Check and tablet test |
 | 8: polish | Not started |
 
+## Redesign plan · approved 27 December 2026
+
+Workflow: open Notes from the app rail, land on the library, tap + to create, study with tabs and video, mark for Review, tidy into folders, delete to Trash.
+
+| Step | What it covers | Status |
+| --- | --- | --- |
+| 1: scrolling | Momentum, background page drawing, draggable scroll bar | Built |
+| 2: library | Collapsible sidebar, thumbnails, All / PDFs / Notes, nested folders, Favourites, Recents, Trash for every type | Not started |
+| 3: new file | Canvas, Notebook, Markdown or PDF; infinite and blank by default, with options | Not started |
+| 4: reader and editor | Icon toolbar, collapsible side panel, tabs, Markdown restyle | Not started |
+| 5: settings | Three tabs: Library, Writing, Reading | Not started |
+
+The PDF contents list is left out.
+
 ## Handoffs
+
+### Redesign step 1 · 27 December 2026
+
+- **Built:** flick momentum; PDF pages drawn in the background; a scroll bar that can be dragged, with the page number.
+- **Files changed:** added `notes/PageLoader.kt`, `notes/ScrollBar.kt`; edited `notes/HandView.kt`, this plan.
+- **Tested:** the scroll bar arithmetic passed off-device checks. The app is not compiled.
+- **Open issues:** a page shows white for a moment on a fast jump. Zooming far in still scales a fixed-size picture. Dark pages may still cost some smoothness. Scroll bars for library lists come with step 2.
+- **Next:** Build Check, then flick and drag through a large textbook. Then step 2.
+
+### Batch 7 · 27 December 2026
+
+- **Built:** masking tape (drag to place, tap to lift); flashcards from highlights, sticky notes or selected Markdown text; daily review with Again, Good, Easy; digest by folder, linked to the page; cards included in backup.
+- **Files changed:** added `notes/Schedule.kt`, `notes/Cards.kt`, `notes/ReviewActivity.kt`; edited `notes/MediaPanel.kt`, `notes/HandView.kt`, `notes/HandActivity.kt`, `notes/NotesActivity.kt`, `notes/NoteStore.kt`, `ui/screens/HomeScreen.kt`, `AndroidManifest.xml`, this plan.
+- **Tested:** the review intervals passed off-device checks. The app is not compiled.
+- **Open issues:** highlights made before this batch have no saved text, so they are not in the digest; highlight them again. Cards are text only. Tape is left out of exported PDFs.
+- **Next:** Build Check, then the Batch 7 check: a card opens the page it came from. Then Batch 8: polish.
 
 ### Build fix · 27 December 2026
 

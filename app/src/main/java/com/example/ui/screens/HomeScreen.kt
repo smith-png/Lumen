@@ -429,6 +429,11 @@ internal fun ModulePage(module: HomeModule, bottomBar: @Composable () -> Unit) {
                                 com.example.notes.NoteStore.free(java.io.File(root, "Handwriting/$name.ink")),
                             )
                         }
+                        if (androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600) {
+                            ContinueRow(Ph.Notebook, "Review", "Flashcards, highlights and sticky notes") {
+                                context.startActivity(Intent(context, com.example.notes.ReviewActivity::class.java))
+                            }
+                        }
                         ImportPdf()
                         RecentNotes()
                         PdfNotes()

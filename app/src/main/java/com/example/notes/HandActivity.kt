@@ -66,7 +66,7 @@ class HandActivity : ComponentActivity() {
           val pdf = given.takeIf { it.extension.equals("pdf", true) }
           HandScreen(
             if (pdf == null) given else File(given.parentFile, "${given.nameWithoutExtension}.$INK"),
-            pdf, intent.getStringExtra("sticky"), ::finish,
+            pdf, intent.getStringExtra("sticky"), intent.getIntExtra("page", -1), ::finish,
           )
         }
       }
@@ -75,7 +75,7 @@ class HandActivity : ComponentActivity() {
 }
 
 @Composable
-private fun HandScreen(file: File, pdf: File?, reveal: String?, onBack: () -> Unit) {
+private fun HandScreen(file: File, pdf: File?, reveal: String?, start: Int, onBack: () -> Unit) {
   val context = LocalContext.current
   var jumping by remember { mutableStateOf<String?>(null) }
   val prefs = remember { NoteStore.prefs(context) }
@@ -132,6 +132,7 @@ private fun HandScreen(file: File, pdf: File?, reveal: String?, onBack: () -> Un
       FilterChip(tool == STICKY, { tool = STICKY }, { Text("Sticky note") })
       FilterChip(tool == TEXTBOX, { tool = TEXTBOX }, { Text("Text box") })
       TextButton({ pick.launch("image/*") }) { Text("Image") }
+      FilterChip(tool == TAPE, { tool = TAPE }, { Text("Tape") })
       FilterChip(tool == LASSO, { tool = LASSO }, { Text("Lasso") })
       if (selected) {
         TextButton({ view?.deleteSelected() }) { Text("Delete selection") }
@@ -202,6 +203,7 @@ private fun HandScreen(file: File, pdf: File?, reveal: String?, onBack: () -> Un
           it.onSticky = { note -> sticky = note }
           it.onSelected = { any -> selected = any }
           reveal?.let(it::reveal)
+          if (start >= 0) it.go(start)
         }
       },
       update = {

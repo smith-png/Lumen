@@ -21,6 +21,9 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import android.util.Base64
 import android.view.MotionEvent
+import android.view.VelocityTracker
+import android.view.ViewConfiguration
+import android.widget.OverScroller
 import android.view.View
 import android.widget.FrameLayout
 import androidx.annotation.RequiresApi
@@ -47,6 +50,7 @@ const val STICKY = 4
 const val LASSO = 5
 const val TEXTBOX = 6
 private const val IMAGE = 7
+const val TAPE = 8
 private const val PAD = 100f
 private const val PIN = 18f
 private const val CARD = 162f
@@ -59,6 +63,8 @@ const val BOOK = 3
 const val ACROSS = 4
 private const val GAP = 12f
 
+private val tapeFill = Paint().apply { color = 0xFFD7B98E.toInt() }
+private val tapeGhost = Paint().apply { color = 0x66D7B98E }
 private val highlight = Paint().apply { color = 0x66FFD54F }
 private val match = Paint().apply { color = 0x553D8BFF }
 private val writer = Executors.newSingleThreadExecutor()
@@ -106,16 +112,19 @@ private class Mark(
   val rects: List<RectF> = emptyList(),
   val sticky: Sticky? = null,
   val picture: Picture? = null,
+  val tape: RectF? = null,
 ) {
   /** x, y pairs used to decide what a lasso caught and how big the selection is. */
   fun points(): List<Float> = when {
     stroke != null -> (0 until stroke.inputs.size).flatMap { stroke.inputs.get(it).let { at -> listOf(at.x, at.y) } }
+    tape != null -> listOf(tape.centerX(), tape.centerY())
     picture != null -> listOf(picture.box.centerX(), picture.box.centerY())
     sticky != null -> listOf(sticky.x + PIN / 2, sticky.y + PIN / 2)
     else -> rects.flatMap { listOf(it.centerX(), it.centerY()) }
   }
 
   fun bounds(): RectF {
+    if (tape != null) return RectF(tape)
     if (picture != null) return RectF(picture.box)
     if (sticky != null) {
       if (sticky.plain) {
@@ -155,8 +164,15 @@ private fun mark(picture: Picture): Mark {
   return Mark(null, json.toString(), picture = picture)
 }
 
-/** Pictures are drawn first, so writing sits on top of them. */
-private fun ordered(marks: List<Mark>) = marks.sortedBy { it.picture == null }
+/** Pictures are drawn first, so writing sits on top of them, and tape last. */
+/** A strip of masking tape hiding part of a page. */
+private fun tapeMark(box: RectF): Mark {
+  val json = JSONObject().put("tool", TAPE).put("x", box.left.toDouble()).put("y", box.top.toDouble())
+    .put("w", box.width().toDouble()).put("h", box.height().toDouble())
+  return Mark(null, json.toString(), tape = box)
+}
+
+private fun ordered(marks: List<Mark>) = marks.sortedBy { if (it.picture != null) 0 else if (it.tape != null) 2 else 1 }
 
 /** A copy moved by dx, dy after scaling about cx, cy, and optionally recoloured. */
 private fun changed(old: Mark, dx: Float, dy: Float, scale: Float, cx: Float, cy: Float, color: Int?): Mark {
@@ -168,7 +184,11 @@ private fun changed(old: Mark, dx: Float, dy: Float, scale: Float, cx: Float, cy
   old.picture?.let {
     return mark(Picture(RectF(x(it.box.left), y(it.box.top), x(it.box.right), y(it.box.bottom)), it.data))
   }
-  if (old.stroke == null) return mark(old.rects.map { RectF(x(it.left), y(it.top), x(it.right), y(it.bottom)) })
+  old.tape?.let { return tapeMark(RectF(x(it.left), y(it.top), x(it.right), y(it.bottom))) }
+  if (old.stroke == null) {
+    val moved = old.rects.map { RectF(x(it.left), y(it.top), x(it.right), y(it.bottom)) }
+    return mark(moved, JSONObject(old.json).optString("text"))
+  }
   val json = JSONObject(old.json)
   val points = json.getJSONArray("points")
   for (i in 0 until points.length() step 4) {
@@ -197,10 +217,10 @@ private fun mark(tool: Int, stroke: Stroke): Mark {
 }
 
 /** A text highlight: boxes in page points. */
-private fun mark(rects: List<RectF>): Mark {
+private fun mark(rects: List<RectF>, text: String = ""): Mark {
   val values = JSONArray()
   rects.forEach { values.put(it.left.toDouble()).put(it.top.toDouble()).put(it.right.toDouble()).put(it.bottom.toDouble()) }
-  return Mark(null, JSONObject().put("tool", TEXT).put("rects", values).toString(), rects)
+  return Mark(null, JSONObject().put("tool", TEXT).put("rects", values).put("text", text).toString(), rects)
 }
 
 /** The same stroke as a neat line or shape, or unchanged if it was not close to one. */
@@ -230,6 +250,11 @@ private fun read(json: JSONObject): Mark {
       json.optBoolean("plain"), json.optDouble("scale", 1.0).toFloat(),
     ))
   }
+  if (json.getInt("tool") == TAPE) {
+    val x = json.getDouble("x").toFloat()
+    val y = json.getDouble("y").toFloat()
+    return tapeMark(RectF(x, y, x + json.getDouble("w").toFloat(), y + json.getDouble("h").toFloat()))
+  }
   if (json.getInt("tool") == IMAGE) {
     val x = json.getDouble("x").toFloat()
     val y = json.getDouble("y").toFloat()
@@ -239,7 +264,8 @@ private fun read(json: JSONObject): Mark {
   if (json.getInt("tool") == TEXT) {
     val values = json.getJSONArray("rects")
     fun at(i: Int) = values.getDouble(i).toFloat()
-    return mark((0 until values.length() step 4).map { RectF(at(it), at(it + 1), at(it + 2), at(it + 3)) })
+    val rects = (0 until values.length() step 4).map { RectF(at(it), at(it + 1), at(it + 2), at(it + 3)) }
+    return mark(rects, json.optString("text"))
   }
   val points = json.getJSONArray("points")
   val batch = MutableStrokeInputBatch()
@@ -277,6 +303,11 @@ class HandView(
   var onSticky: (Sticky) -> Unit = {}
   var onSelected: (Boolean) -> Unit = {}
 
+  private var pendingText = ""
+  private var tapeFrom: FloatArray? = null
+  private var tapePending: RectF? = null
+  /** Tapes lifted to peek under; they go back when the note is reopened. */
+  private val lifted = mutableSetOf<Mark>()
   private var selected: List<Mark> = emptyList()
   private val loop = mutableListOf<Float>()
   private var looping = false
@@ -323,9 +354,25 @@ class HandView(
   // The size of the first page sets the cell every page is fitted into.
   private var pageW = 595f
   private var pageH = 842f
-  private val sizes = mutableMapOf<Int, Pair<Float, Float>>()
-  private val pictures = object : LinkedHashMap<Int, Bitmap>(16, 0.75f, true) {
-    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Bitmap>) = size > 8
+  private val loader: PageLoader? = pdf?.let { PageLoader(it) { sizesOrPicturesChanged() } }
+  private val scroller = OverScroller(context)
+  private var tracker: VelocityTracker? = null
+  private var barDrag = false
+  private var barGrab = 0f
+  private val barFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCC8A8F98.toInt() }
+  private val bubbleFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xE6222222.toInt() }
+  private val bubbleText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    color = Color.WHITE
+    textAlign = Paint.Align.CENTER
+  }
+  private val glide = object : Runnable {
+    override fun run() {
+      if (!scroller.computeScrollOffset()) return
+      scrollX2 = scroller.currX.toFloat()
+      scroll = scroller.currY.toFloat()
+      place()
+      postOnAnimation(this)
+    }
   }
   private val viewMatrix = Matrix()
   private val picturePaint = Paint(Paint.FILTER_BITMAP_FLAG)
@@ -349,7 +396,8 @@ class HandView(
       field = next
       deselect()
       zoom = 1f
-      pictures.clear()
+      stopGlide()
+      loader?.clear()
       show(index)
     }
   /** Search matches by page, drawn in blue and never saved. */
@@ -411,19 +459,25 @@ class HandView(
         drawSelection(canvas)
         pending.forEach { canvas.drawRect(it, highlight) }
         canvas.restore()
-      } else visible().forEach { drawPdfPage(canvas, it) }
+      } else {
+        val shown = visible()
+        request(shown)
+        shown.forEach { drawPdfPage(canvas, it) }
+      }
       if (dark) canvas.restore()
+      drawBar(canvas)
     }
   }
 
   private fun drawPdfPage(canvas: Canvas, number: Int) {
-    val picture = picture(number) ?: return
     val (w, h) = sizeOf(number)
     val matrix = pageMatrix(number)
     val area = RectF(0f, 0f, w, h)
     canvas.save()
     canvas.concat(matrix)
-    canvas.drawBitmap(picture, null, area, picturePaint)
+    // A plain white page holds the place until its picture is ready.
+    val picture = loader?.get(number)
+    if (picture == null) canvas.drawRect(area, sheet) else canvas.drawBitmap(picture, null, area, picturePaint)
     ordered(pages.getOrNull(number).orEmpty()).forEach { drawEditable(canvas, it, matrix) }
     if (number == index) drawSelection(canvas)
     found[number]?.forEach { canvas.drawRect(it, match) }
@@ -431,23 +485,19 @@ class HandView(
     canvas.restore()
   }
 
-  private fun sizeOf(number: Int): Pair<Float, Float> {
-    val pdfSource = source ?: return pageW to pageH
-    return sizes.getOrPut(number) { pdfSource.openPage(number).use { it.width.toFloat() to it.height.toFloat() } }
+  private fun sizeOf(number: Int): Pair<Float, Float> = loader?.sizes?.get(number) ?: (pageW to pageH)
+
+  private fun sizesOrPicturesChanged() {
+    pageMatrix(index).invert(viewToPage)
+    page.invalidate()
   }
 
-  /** Renders a page once and keeps the last few; zooming scales these pictures. */
-  private fun picture(number: Int): Bitmap? {
-    val pdfSource = source ?: return null
-    return pictures[number] ?: pdfSource.openPage(number).use { opened ->
-      val wide = (pageW * base() * 1.5f).toInt().coerceIn(1, 1800)
-      val tall = (wide.toFloat() * opened.height / opened.width).toInt().coerceIn(1, 3600)
-      Bitmap.createBitmap(wide, tall, Bitmap.Config.ARGB_8888).also {
-        it.eraseColor(Color.WHITE)
-        opened.render(it, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-        pictures[number] = it
-      }
-    }
+  /** Asks for the pages on screen, then the ones either side. */
+  private fun request(shown: List<Int>) {
+    if (shown.isEmpty()) return
+    val around = listOf(shown.last() + 1, shown.first() - 1, shown.last() + 2)
+      .filter { it >= 0 && it < pages.size && it !in shown }
+    loader?.want(shown + around, (pageW * base() * 1.5f).toInt())
   }
 
   private fun twoUp() = viewMode == SPREAD || viewMode == BOOK
@@ -520,6 +570,7 @@ class HandView(
 
   /** Scrolls to a page and makes it the current one. */
   private fun show(number: Int) {
+    stopGlide()
     index = number
     if (width == 0) return
     val scale = base() * zoom
@@ -558,6 +609,9 @@ class HandView(
     mark.rects.forEach { canvas.drawRect(it, highlight) }
     mark.stroke?.let { renderer.draw(canvas, it, transform) }
     mark.picture?.let { picture -> picture.bitmap?.let { canvas.drawBitmap(it, null, picture.box, picturePaint) } }
+    mark.tape?.let {
+      if (mark in lifted) canvas.drawRect(it, dashes) else canvas.drawRect(it, tapeFill)
+    }
     mark.sticky?.let { note ->
       val box = mark.bounds()
       if (note.plain) {
@@ -599,6 +653,7 @@ class HandView(
   }
 
   private fun drawSelection(canvas: Canvas) {
+    tapePending?.let { canvas.drawRect(it, tapeGhost) }
     for (i in 2 until loop.size step 2) canvas.drawLine(loop[i - 2], loop[i - 1], loop[i], loop[i + 1], dashes)
     selection()?.let {
       if (dragging) it.offset(dragX, dragY)
@@ -749,6 +804,7 @@ class HandView(
       target(hit)
       onPage(index + 1, pages.size)
     }
+    if (liftTape(x, y)) return
     val existing = stickyAt(x, y)
     if (existing != null) return onSticky(existing)
     if (tool != STICKY && tool != TEXTBOX) return
@@ -757,6 +813,109 @@ class HandView(
     if (pdf == null && !endless && !RectF(0f, 0f, pageW, pageH).contains(point[0], point[1])) return
     val id = java.util.UUID.randomUUID().toString().take(8)
     onSticky(Sticky(id, point[0], point[1], plain = tool == TEXTBOX))
+  }
+
+  /** Shows or hides what is under the tape at this spot. */
+  private fun liftTape(x: Float, y: Float): Boolean {
+    val point = floatArrayOf(x, y)
+    viewToPage.mapPoints(point)
+    val tape = pages[index].lastOrNull { it.tape?.contains(point[0], point[1]) == true } ?: return false
+    if (!lifted.remove(tape)) lifted.add(tape)
+    page.invalidate()
+    return true
+  }
+
+  private fun stretchTape(x: Float, y: Float) {
+    val from = tapeFrom ?: return
+    val to = floatArrayOf(x, y)
+    viewToPage.mapPoints(to)
+    tapePending = RectF(minOf(from[0], to[0]), minOf(from[1], to[1]), maxOf(from[0], to[0]), maxOf(from[1], to[1]))
+    page.invalidate()
+  }
+
+  private fun keepTape() {
+    val box = tapePending ?: return
+    if (box.width() < 8f || box.height() < 4f) return
+    val list = pages[index]
+    val added = tapeMark(box)
+    list.add(added)
+    history.add { list.remove(added) }
+    save()
+  }
+
+  /** The bar runs along the bottom for side scroll and down the right edge otherwise. */
+  private fun sideways() = viewMode == ACROSS
+
+  private fun barTotal(): Float {
+    val (w, h) = world()
+    return (if (sideways()) w else h) * base() * zoom
+  }
+
+  private fun barView() = (if (sideways()) width else height).toFloat()
+
+  private fun thumb(): Pair<Float, Float>? {
+    if (endless || width == 0) return null
+    val at = if (sideways()) scrollX2 else scroll
+    return ScrollBar.thumb(barTotal(), barView(), at, 56f * resources.displayMetrics.density)
+  }
+
+  private fun drawBar(canvas: Canvas) {
+    val (start, length) = thumb() ?: return
+    val unit = resources.displayMetrics.density
+    val thick = (if (barDrag) 10f else 6f) * unit
+    val edge = 4f * unit
+    val box = if (sideways()) RectF(start, height - edge - thick, start + length, height - edge)
+    else RectF(width - edge - thick, start, width - edge, start + length)
+    canvas.drawRoundRect(box, thick / 2, thick / 2, barFill)
+    if (!barDrag || pdf == null) return
+    // The page number follows the thumb while it is dragged.
+    bubbleText.textSize = 16f * unit
+    val label = "${index + 1} / ${pages.size}"
+    val wide = bubbleText.measureText(label) + 24f * unit
+    val tall = 36f * unit
+    val cx = if (sideways()) box.centerX().coerceIn(wide / 2, width - wide / 2) else box.left - 12f * unit - wide / 2
+    val cy = if (sideways()) box.top - 12f * unit - tall / 2 else box.centerY().coerceIn(tall / 2, height - tall / 2)
+    canvas.drawRoundRect(RectF(cx - wide / 2, cy - tall / 2, cx + wide / 2, cy + tall / 2), tall / 2, tall / 2, bubbleFill)
+    canvas.drawText(label, cx, cy + bubbleText.textSize * 0.35f, bubbleText)
+  }
+
+  /** Takes hold of the thumb if the touch landed on it. */
+  private fun grabBar(x: Float, y: Float): Boolean {
+    val (start, length) = thumb() ?: return false
+    val reach = 32f * resources.displayMetrics.density
+    val across = if (sideways()) y >= height - reach else x >= width - reach
+    val along = if (sideways()) x else y
+    if (!across || along < start - reach / 2 || along > start + length + reach / 2) return false
+    barDrag = true
+    barGrab = along - start
+    page.invalidate()
+    return true
+  }
+
+  private fun dragBar(x: Float, y: Float) {
+    val (_, length) = thumb() ?: return
+    val to = ScrollBar.scrollFor((if (sideways()) x else y) - barGrab, length, barTotal(), barView())
+    if (sideways()) scrollX2 = to else scroll = to
+    place()
+  }
+
+  /** Keeps scrolling after a flick and slows to a stop. */
+  private fun fling(speedX: Float, speedY: Float) {
+    val scale = base() * zoom
+    val (w, h) = world()
+    val far = 10_000_000
+    val maxX = if (endless) far else (w * scale - width).coerceAtLeast(0f).toInt()
+    val maxY = if (endless) far else (h * scale - height).coerceAtLeast(0f).toInt()
+    scroller.fling(
+      scrollX2.toInt(), scroll.toInt(), -speedX.toInt(), -speedY.toInt(),
+      if (endless) -far else 0, maxX, if (endless) -far else 0, maxY,
+    )
+    postOnAnimation(glide)
+  }
+
+  private fun stopGlide() {
+    scroller.forceFinished(true)
+    removeCallbacks(glide)
   }
 
   private fun startLasso(x: Float, y: Float) {
@@ -809,7 +968,8 @@ class HandView(
 
   override fun onDetachedFromWindow() {
     super.onDetachedFromWindow()
-    pictures.clear()
+    stopGlide()
+    loader?.close()
     source?.close()
   }
 
@@ -829,7 +989,7 @@ class HandView(
               val canvas = Canvas(picture)
               canvas.scale(2f, 2f)
               val twice = Matrix().apply { setScale(2f, 2f) }
-              ordered(marks.getOrNull(number).orEmpty()).forEach { drawMark(canvas, it, twice) }
+              ordered(marks.getOrNull(number).orEmpty()).filter { it.tape == null }.forEach { drawMark(canvas, it, twice) }
               val target = result.startPage(PdfDocument.PageInfo.Builder(one.width, one.height, number + 1).create())
               target.canvas.drawBitmap(picture, null, RectF(0f, 0f, one.width.toFloat(), one.height.toFloat()), null)
               result.finishPage(target)
@@ -870,6 +1030,7 @@ class HandView(
       }
     })
     wet.eagerInit()
+    loader?.measure()
     post { onPage(index + 1, pages.size) }
   }
 
@@ -948,7 +1109,8 @@ class HandView(
 
   override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
     super.onSizeChanged(w, h, oldw, oldh)
-    pictures.clear()
+    stopGlide()
+    loader?.clear()
     show(index)
   }
 
@@ -982,6 +1144,7 @@ class HandView(
     viewToPage.mapPoints(point)
     val list = pages[index]
     val hit = list.filter { mark ->
+      if (mark.tape != null) return@filter mark.tape.contains(point[0], point[1])
       val drawn = mark.stroke ?: return@filter mark.rects.any { it.contains(point[0], point[1]) }
       val inputs = drawn.inputs
       val reach = 7f + drawn.brush.size / 2
@@ -1015,6 +1178,25 @@ class HandView(
   @SuppressLint("ClickableViewAccessibility")
   override fun onTouchEvent(event: MotionEvent): Boolean {
     val at = event.actionIndex
+    var stopped = false
+    if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+      stopped = !scroller.isFinished
+      stopGlide()
+      tracker?.recycle()
+      tracker = VelocityTracker.obtain()
+      if (grabBar(event.x, event.y)) return true
+    }
+    tracker?.addMovement(event)
+    if (barDrag) {
+      when (event.actionMasked) {
+        MotionEvent.ACTION_MOVE -> dragBar(event.x, event.y)
+        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+          barDrag = false
+          page.invalidate()
+        }
+      }
+      return true
+    }
     when (event.actionMasked) {
       MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
         val type = event.getToolType(at)
@@ -1030,13 +1212,15 @@ class HandView(
             midY = y
           }
           selectFrom = null
+          tapeFrom = null
+          tapePending = null
           pending = emptyList()
           page.invalidate()
         }
         if (pointer == -1) {
           // Marking goes to whichever page is under the pen or highlighting finger.
           val rubber = type == MotionEvent.TOOL_TYPE_ERASER
-          if (pdf != null && ((pen && ((tool != STICKY && tool != TEXTBOX) || rubber)) || tool == TEXT)) {
+          if (pdf != null && ((pen && ((tool != STICKY && tool != TEXTBOX) || rubber)) || tool == TEXT || tool == TAPE)) {
             val hit = visible().firstOrNull { onScreen(it).contains(event.getX(at), event.getY(at)) }
               ?: return true
             target(hit)
@@ -1048,9 +1232,12 @@ class HandView(
           lastY = event.getY(at)
           downX = event.getX(at)
           downY = event.getY(at)
-          moved = false
+          // A touch that only stops a flick is not a tap.
+          moved = stopped
           erasing = pen && (tool == ERASER || rubber)
-          if (tool == TEXT && !rubber && second == -1) {
+          if (tool == TAPE && !rubber && second == -1) {
+            tapeFrom = floatArrayOf(downX, downY).also { viewToPage.mapPoints(it) }
+          } else if (tool == TEXT && !rubber && second == -1) {
             selectFrom = pagePoint(event.getX(at), event.getY(at))
           } else if (pen) {
             requestUnbufferedDispatch(event)
@@ -1082,7 +1269,8 @@ class HandView(
               restY = event.getY(moving)
               restSince = event.eventTime
             }
-          } else if (selectFrom != null) select(event.getX(moving), event.getY(moving))
+          } else if (tapeFrom != null) stretchTape(event.getX(moving), event.getY(moving))
+          else if (selectFrom != null) select(event.getX(moving), event.getY(moving))
           else if (erasing) erase(event.getX(moving), event.getY(moving))
           else if (looping || dragging) moveLasso(event.getX(moving), event.getY(moving))
           else if (!stylus) {
@@ -1111,8 +1299,19 @@ class HandView(
             if (cancelled || second != -1) deselect() else endLasso()
           }
           val tapped = !moved && !cancelled && second == -1 && current == null && !erasing && tool != TEXT && tool != LASSO
-          if (tapped && (!stylus || tool == STICKY || tool == TEXTBOX)) tap(event.getX(at), event.getY(at))
+          val scrolled = moved && !cancelled && !stylus && second == -1 && current == null &&
+            selectFrom == null && tapeFrom == null && !erasing
+          if (tapped && (!stylus || tool == STICKY || tool == TEXTBOX || tool == TAPE)) tap(event.getX(at), event.getY(at))
           if (selectFrom != null && event.flags and MotionEvent.FLAG_CANCELED == 0) keepHighlight()
+          if (event.flags and MotionEvent.FLAG_CANCELED == 0) keepTape()
+          if (scrolled) tracker?.let {
+            it.computeCurrentVelocity(1000, ViewConfiguration.get(context).scaledMaximumFlingVelocity.toFloat())
+            val speedX = it.getXVelocity(pointer)
+            val speedY = it.getYVelocity(pointer)
+            if (kotlin.math.hypot(speedX, speedY) > ViewConfiguration.get(context).scaledMinimumFlingVelocity) {
+              fling(speedX, speedY)
+            }
+          }
           release()
         }
       }
@@ -1144,7 +1343,8 @@ class HandView(
     return runCatching {
       source?.openPage(index)?.use { open ->
         open.selectContent(SelectionBoundary(from), SelectionBoundary(pagePoint(x, y)))
-          ?.selectedTextContents?.flatMap { it.bounds }?.map { RectF(it) }
+          ?.selectedTextContents?.also { found -> pendingText = found.joinToString(" ") { it.text } }
+          ?.flatMap { it.bounds }?.map { RectF(it) }
       }
     }.getOrNull().orEmpty()
   }
@@ -1155,7 +1355,7 @@ class HandView(
       return
     }
     val list = pages[index]
-    val added = mark(pending)
+    val added = mark(pending, pendingText)
     list.add(added)
     history.add { list.remove(added) }
     save()
@@ -1201,6 +1401,8 @@ class HandView(
   private fun release() {
     if (looping || dragging) deselect()
     erasing = false
+    tapeFrom = null
+    tapePending = null
     pointer = -1
     second = -1
     stylus = false
