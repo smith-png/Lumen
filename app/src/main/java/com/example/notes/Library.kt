@@ -134,12 +134,11 @@ private const val RECENTS = "Recents"
 private const val BIN = "Trash"
 
 @Composable
-fun Library(modifier: Modifier = Modifier) {
+fun Library(bottomBar: @Composable () -> Unit) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val prefs = remember { NoteStore.prefs(context) }
   val tablet = LocalConfiguration.current.smallestScreenWidthDp >= 600
-  var sidebar by rememberSaveable { mutableStateOf(prefs.getBoolean("sidebar", tablet)) }
   var section by rememberSaveable { mutableStateOf(DOCUMENTS) }
   var path by rememberSaveable { mutableStateOf("") }
   var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -212,28 +211,50 @@ fun Library(modifier: Modifier = Modifier) {
     if (picked.isNotEmpty()) picked = emptySet() else path = path.substringBeforeLast('/', "")
   }
 
-  Row(modifier.fillMaxSize()) {
-    if (sidebar) Column(Modifier.width(if (tablet) 200.dp else 130.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(8.dp)) {
-      listOf(DOCUMENTS, FAVOURITES, RECENTS, "Review", BIN).filter { tablet || it != "Review" }.forEach { item ->
-        NavigationDrawerItem({ Text(item) }, section == item, {
+  NotesFrame(
+    Modifier.background(frameColor()).statusBarsPadding().navigationBarsPadding(),
+    rail = {
+      com.example.ui.components.AppMenuButton(Modifier.padding(top = 4.dp, bottom = 16.dp))
+      listOf(
+        DOCUMENTS to Ph.Folder, FAVOURITES to Ph.Star, RECENTS to Ph.Clock, "Review" to Ph.Lightbulb, BIN to Ph.Trash,
+      ).filter { tablet || it.first != "Review" }.forEach { (item, icon) ->
+        RailIcon(icon, item, section == item) {
           if (item == "Review") context.startActivity(Intent(context, ReviewActivity::class.java))
           else {
             section = item
             path = ""
             picked = emptySet()
           }
-        })
+        }
       }
-    }
-    Column(Modifier.weight(1f).fillMaxHeight()) {
-      Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+    },
+  ) {
+    Column(Modifier.fillMaxSize().padding(start = 4.dp, top = 6.dp, end = 4.dp)) {
+      if (picked.isEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(section, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+        if (section == DOCUMENTS) Box {
+          IconButton({ adding = true }) { Icon(Ph.Plus, "New") }
+          DropdownMenu(adding, { adding = false }) {
+            fun item(file: String) {
+              adding = false
+              open(NoteStore.free(File(here, file)).also { if (it.extension == "md") NoteStore.write(it, "") })
+            }
+            DropdownMenuItem({ Text("Markdown note") }, { item("Untitled.md") })
+            DropdownMenuItem({ Text("Handwritten note") }, { item("Handwritten.$INK") })
+            DropdownMenuItem({ Text("Import PDF") }, {
+              adding = false
+              picker.launch(arrayOf("application/pdf"))
+            })
+            DropdownMenuItem({ Text("Folder") }, {
+              adding = false
+              naming = ""
+            })
+          }
+        }
+      }
+      if (picked.isEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        TextButton({
-          sidebar = !sidebar
-          prefs.edit().putBoolean("sidebar", sidebar).apply()
-        }) { Text(if (sidebar) "Hide menu" else "Menu") }
-        if (picked.isEmpty()) {
           listOf("All", "PDFs", "Notes").forEachIndexed { i, label -> FilterChip(tab == i, { tab = i }, { Text(label) }) }
           if (section != RECENTS) TextButton({
             byName = !byName
@@ -243,48 +264,43 @@ fun Library(modifier: Modifier = Modifier) {
             asList = !asList
             prefs.edit().putBoolean("list", asList).apply()
           }) { Icon(if (asList) Ph.SquaresFour else Ph.Rows, "Change layout") }
-          if (section == DOCUMENTS) Box {
-            Button({ adding = true }) { Text("+ New") }
-            DropdownMenu(adding, { adding = false }) {
-              fun item(file: String) {
-                adding = false
-                open(NoteStore.free(File(here, file)).also { if (it.extension == "md") NoteStore.write(it, "") })
-              }
-              DropdownMenuItem({ Text("Markdown note") }, { item("Untitled.md") })
-              DropdownMenuItem({ Text("Handwritten note") }, { item("Handwritten.$INK") })
-              DropdownMenuItem({ Text("Import PDF") }, {
-                adding = false
-                picker.launch(arrayOf("application/pdf"))
-              })
-              DropdownMenuItem({ Text("Folder") }, {
-                adding = false
-                naming = ""
-              })
-            }
-          }
+      } else Row(
+        Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp).height(56.dp).padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        var more by remember { mutableStateOf(false) }
+        IconButton({ picked = emptySet() }) { Icon(Ph.X, "Cancel selection") }
+        Text("${picked.size} selected", Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.titleLarge)
+        if (section == BIN) {
+          IconButton({
+            picked.forEach { LibraryFiles.restore(context, it) }
+            done()
+          }) { Icon(Ph.ArrowCounterClockwise, "Restore") }
+          IconButton({ erasing = true }) { Icon(Ph.Trash, "Delete forever") }
         } else {
-          Text("${picked.size} selected")
-          TextButton({ picked = files.toSet() }) { Text("Select all") }
-          if (section == BIN) {
-            TextButton({
-              picked.forEach { LibraryFiles.restore(context, it) }
-              done()
-            }) { Text("Restore") }
-            TextButton({ erasing = true }) { Text("Delete forever") }
-          } else {
-            TextButton({ moving = true }) { Text("Move") }
-            TextButton({
-              val pins = NoteStore.pins(context)
-              val all = picked.all { rel(it) in pins }
-              picked.filter { all || rel(it) !in pins }.forEach { NoteStore.togglePin(context, it) }
-              done()
-            }) { Text("Favourite") }
-            TextButton({
-              picked.forEach { LibraryFiles.trash(context, it) }
-              done()
-            }) { Text("Trash") }
+          IconButton({
+            val pins = NoteStore.pins(context)
+            val all = picked.all { rel(it) in pins }
+            picked.filter { all || rel(it) !in pins }.forEach { NoteStore.togglePin(context, it) }
+            done()
+          }) { Icon(Ph.Star, "Favourite") }
+          IconButton({
+            picked.forEach { LibraryFiles.trash(context, it) }
+            done()
+          }) { Icon(Ph.Trash, "Trash") }
+        }
+        Box {
+          IconButton({ more = true }) { Icon(Ph.DotsThreeVertical, "More") }
+          DropdownMenu(more, { more = false }) {
+            DropdownMenuItem({ Text("Select all") }, {
+              more = false
+              picked = files.toSet()
+            })
+            if (section != BIN) DropdownMenuItem({ Text("Move") }, {
+              more = false
+              moving = true
+            })
           }
-          TextButton({ picked = emptySet() }) { Text("Cancel") }
         }
       }
       if (section == DOCUMENTS && path.isNotEmpty()) TextButton({ path = path.substringBeforeLast('/', "") }) { Text("‹ $path") }
@@ -312,6 +328,7 @@ fun Library(modifier: Modifier = Modifier) {
             fun toggle() {
               picked = if (chosen) picked - file else picked + file
             }
+            Box {
             Card(
               Modifier.combinedClickable(
                 onClick = { if (picked.isNotEmpty() || section == BIN) toggle() else open(file) },
@@ -337,6 +354,11 @@ fun Library(modifier: Modifier = Modifier) {
                 Text(kind, style = MaterialTheme.typography.labelSmall)
               }
             }
+            if (chosen) Icon(
+              Ph.CheckCircleFill, "Selected", Modifier.align(Alignment.TopEnd).padding(8.dp).size(24.dp),
+              tint = MaterialTheme.colorScheme.primary,
+            )
+            }
           }
         }
         val total = grid.layoutInfo.totalItemsCount
@@ -356,6 +378,7 @@ fun Library(modifier: Modifier = Modifier) {
           )
         }
       }
+      bottomBar()
     }
   }
 

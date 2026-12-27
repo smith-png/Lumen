@@ -309,6 +309,10 @@ internal object HomeRoute {
 @Composable
 internal fun ModulePage(module: HomeModule, bottomBar: @Composable () -> Unit) {
     val context = LocalContext.current
+    if (module == HomeModule.NOTES) {
+        com.example.notes.Library(bottomBar)
+        return
+    }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().systemBarsPadding()) {
             Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -316,9 +320,7 @@ internal fun ModulePage(module: HomeModule, bottomBar: @Composable () -> Unit) {
                 Spacer(Modifier.width(8.dp))
                 Text(module.title, style = MaterialTheme.typography.headlineMedium)
             }
-            if (module == HomeModule.NOTES) {
-                com.example.notes.Library(Modifier.weight(1f))
-            } else Column(
+            Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),

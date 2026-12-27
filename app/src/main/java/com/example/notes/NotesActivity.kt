@@ -51,7 +51,7 @@ class NotesActivity : ComponentActivity() {
     enableEdgeToEdge()
     setContent {
       LumenTheme {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Surface(Modifier.fillMaxSize(), color = frameColor()) {
           Box(Modifier.systemBarsPadding().imePadding()) { Notes(::finish, intent.getStringExtra("open")) }
         }
       }
@@ -64,6 +64,7 @@ private fun Notes(onExit: () -> Unit, start: String?) {
   val context = LocalContext.current
   val wide = LocalConfiguration.current.screenWidthDp >= 600
   var open by rememberSaveable { mutableStateOf(start) }
+  var showList by rememberSaveable { mutableStateOf(start == null) }
   var folder by rememberSaveable { mutableStateOf("") }
   var query by rememberSaveable { mutableStateOf("") }
   var version by remember { mutableIntStateOf(0) }
@@ -204,10 +205,18 @@ private fun Notes(onExit: () -> Unit, start: String?) {
       )
     },
   ) {
-    if (wide) {
+    if (wide) NotesFrame(
+      Modifier,
+      rail = {
+        RailIcon(Ph.ArrowLeft, "Back to library", false, onExit)
+        RailIcon(Ph.Rows, "Note list", showList) { showList = !showList }
+      },
+    ) {
       Row(Modifier.fillMaxSize()) {
-        list(Modifier.width(320.dp).fillMaxHeight())
-        VerticalDivider()
+        if (showList) {
+          list(Modifier.width(320.dp).fillMaxHeight())
+          VerticalDivider()
+        }
         Column(Modifier.weight(1f).fillMaxHeight()) {
           Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
             tabs.forEach { path ->

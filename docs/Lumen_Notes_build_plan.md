@@ -139,12 +139,12 @@ Handoff entry format:
 | --- | --- |
 | 0: groundwork and risk test | Compiles (Build Check #4), awaiting tablet test |
 | 1: library and Markdown | Core compiles; part of 1b built including live preview; awaiting Build Check and tablet test |
-| 2: links and backlinks | Built, awaiting Build Check and tablet test |
+| 2: links and backlinks | Compiles (Build Check #11), awaiting tablet test |
 | 3: handwritten notes | Compiles (Build Check #6), awaiting tablet test |
 | 4: PDF reading and marking | Core built, awaiting Build Check and tablet test |
-| 5: sticky notes and editing tools | Built, awaiting Build Check and tablet test |
-| 6: media integration | Built, awaiting Build Check and tablet test |
-| 7: revision | Built, awaiting Build Check and tablet test |
+| 5: sticky notes and editing tools | Compiles (Build Check #11), awaiting tablet test |
+| 6: media integration | Compiles (Build Check #11), awaiting tablet test |
+| 7: revision | Compiles (Build Check #11), awaiting tablet test |
 | 8: polish | Not started |
 
 ## Redesign plan · approved 27 December 2026
@@ -153,15 +153,40 @@ Workflow: open Notes from the app rail, land on the library, tap + to create, st
 
 | Step | What it covers | Status |
 | --- | --- | --- |
-| 1: scrolling | Momentum, background page drawing, draggable scroll bar | Built |
-| 2: library | Collapsible sidebar, thumbnails, All / PDFs / Notes, nested folders, Favourites, Recents, Trash for every type | Built |
+| 1: scrolling | Momentum, background page drawing, draggable scroll bar | Compiles (Build Check #11), awaiting tablet test |
+| 2: library | Collapsible sidebar, thumbnails, All / PDFs / Notes, nested folders, Favourites, Recents, Trash for every type | Compiles (Build Check #11), awaiting tablet test |
 | 3: new file | Canvas, Notebook, Markdown or PDF; infinite and blank by default, with options | Not started |
 | 4: reader and editor | Icon toolbar, collapsible side panel, tabs, Markdown restyle | Not started |
-| 5: settings | Three tabs: Library, Writing, Reading | Not started |
+| 5: player and notes split | The full player as one pane, notes as the other; rearrangeable | Not started |
+| 6: settings | Three tabs: Library, Writing, Reading | Not started |
 
 The PDF contents list is left out.
 
+## Player and notes split view (step 5, tablets)
+
+- A Notes button in the player opens a picker (new, last or library note); the existing player, with all its controls, stays as one pane while playback continues. Media in Notes opens the same layout.
+- Drag the divider to resize, double-tap to swap, long-press for a menu (swap, side by side or stacked, 30/70, 50/50, 70/30). Drag a pane's handle to an edge to dock it there.
+- The layout is remembered for portrait and landscape.
+- **Pass when:** video plays unbroken through open, swap, rotate and close; writing works in either position; a timestamp link seeks the player.
+- **Risk:** the note and handwriting screens must be made embeddable, and player gestures must stay inside its pane.
+
 ## Handoffs
+
+### Redesign step 2 design fix · 27 December 2026
+
+- **Built:** library and Markdown screen now use the app's icon rail and rounded panel; the rail replaces the library's text sidebar.
+- **Files changed:** added `notes/NotesFrame.kt`; edited `notes/Library.kt`, `notes/NotesActivity.kt`, `ui/screens/HomeScreen.kt`, `ui/icons/Ph.kt`, this plan.
+- **Tested:** not compiled or run.
+- **Open issues:** the Markdown toolbar is still text buttons, and handwriting and review screens keep the old look (step 4).
+- **Next:** Build Check, then compare Notes with Videos on the tablet.
+
+### Plan update · 27 December 2026
+
+- **Built:** plan only: added step 5 (player and notes split view); settings moves to step 6.
+- **Files changed:** this plan.
+- **Tested:** Build Check #11 passed on steps 1, 2 and Batch 7. No tablet test yet.
+- **Open issues:** none new.
+- **Next:** APK release and tablet check, then step 3.
 
 ### Redesign step 2 · 27 December 2026
 
