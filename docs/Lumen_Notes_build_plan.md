@@ -149,6 +149,14 @@ Handoff entry format:
 
 ## Handoffs
 
+### Build fix · 27 December 2026
+
+- **Built:** restored three functions in `HandView.kt` that a Batch 5 edit had deleted.
+- **Files changed:** `notes/HandView.kt`, this plan.
+- **Tested:** Build Check on commit 2ee45ae failed with six errors, all from that deletion. The fix is not compiled; Batch 6 and typed timestamps have had no Build Check.
+- **Open issues:** none new.
+- **Next:** Build Check.
+
 ### Batch 6 (typed timestamps) · 27 December 2026
 
 - **Built:** type a time such as 4:05 or 1:02:30 and link it to the video or song in split view: in Markdown notes, sticky notes and text boxes.

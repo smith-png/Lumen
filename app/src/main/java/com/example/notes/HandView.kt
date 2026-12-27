@@ -181,6 +181,28 @@ private fun changed(old: Mark, dx: Float, dy: Float, scale: Float, cx: Float, cy
   return read(json)
 }
 
+private fun brush(tool: Int, color: Int, size: Float) = Brush.createWithColorIntArgb(
+  if (tool == MARKER) StockBrushes.marker() else StockBrushes.pressurePen(), color, size, 0.05f,
+)
+
+private fun mark(tool: Int, stroke: Stroke): Mark {
+  val points = JSONArray()
+  for (i in 0 until stroke.inputs.size) {
+    val input = stroke.inputs.get(i)
+    points.put(input.x.toDouble()).put(input.y.toDouble()).put(input.elapsedTimeMillis).put(input.pressure.toDouble())
+  }
+  val json = JSONObject().put("tool", tool).put("color", stroke.brush.colorIntArgb)
+    .put("size", stroke.brush.size.toDouble()).put("points", points)
+  return Mark(stroke, json.toString())
+}
+
+/** A text highlight: boxes in page points. */
+private fun mark(rects: List<RectF>): Mark {
+  val values = JSONArray()
+  rects.forEach { values.put(it.left.toDouble()).put(it.top.toDouble()).put(it.right.toDouble()).put(it.bottom.toDouble()) }
+  return Mark(null, JSONObject().put("tool", TEXT).put("rects", values).toString(), rects)
+}
+
 /** The same stroke as a neat line or shape, or unchanged if it was not close to one. */
 private fun snapped(old: Mark): Mark {
   val shape = Shapes.fit(old.points()) ?: return old
