@@ -140,14 +140,31 @@ Handoff entry format:
 | 0: groundwork and risk test | Compiles (Build Check #4), awaiting tablet test |
 | 1: library and Markdown | Core compiles; part of 1b built including live preview; awaiting Build Check and tablet test |
 | 2: links and backlinks | Built, awaiting Build Check and tablet test |
-| 3: handwritten notes | Core built, awaiting Build Check and tablet test |
-| 4: PDF reading and marking | Not started |
+| 3: handwritten notes | Compiles (Build Check #6), awaiting tablet test |
+| 4: PDF reading and marking | Core built, awaiting Build Check and tablet test |
 | 5: sticky notes and editing tools | Not started |
 | 6: media integration | Not started |
 | 7: revision | Not started |
 | 8: polish | Not started |
 
 ## Handoffs
+
+### Batch 4 (view options) · 27 December 2026
+
+- **Built:** PDF views: single page, continuous scroll, two pages, booklet (cover alone), side scroll; dark pages. The choice is remembered.
+- **Files changed:** `notes/HandView.kt`, `notes/HandActivity.kt`, this plan. The update.zip also carries Batch 4 core.
+- **Tested:** not compiled.
+- **Open issues:** no momentum after a flick; pages render on the main thread, so fast scrolling may stutter. No thumbnails, contents, search or underline.
+- **Next:** Build Check, then try each view with a large textbook.
+
+### Batch 4 (core) · 27 December 2026
+
+- **Built:** an Infinite toggle for handwritten notes (pan anywhere, zoom 0.25x to 4x); import a PDF, pages with go-to-page, pen, highlighter, eraser, undo, zoom, text-snapping highlight with finger or stylus (Android 15+), export of a marked copy.
+- **Files changed:** `notes/HandView.kt`, `notes/HandActivity.kt`, `notes/NoteStore.kt`, `ui/screens/HomeScreen.kt`, this plan.
+- **Change from plan:** uses Android's PdfRenderer, not Jetpack PDF.
+- **Tested:** not compiled. Build Check #6 passed on the previous update.
+- **Open issues:** no thumbnails, contents, search, underline or dark pages. Exported pages are pictures, so their text can't be selected and files are larger. Backup keeps marks but not the PDFs. Pages render on the main thread. Turning Infinite off hides, but keeps, anything outside the page.
+- **Next:** Build Check, then open a large textbook PDF and check scrolling, highlighting and export.
 
 ### Batch 3 (rename, delete, zoom) · 27 December 2026
 

@@ -43,6 +43,8 @@ import com.example.ui.components.LumenEmblem
 import com.example.ui.components.rememberLumenHaptics
 import com.example.ui.icons.Ph
 import kotlinx.coroutines.delay
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 
 internal enum class HomeModule(val title: String, val detail: String) {
     NOTES("Notes", "Markdown notes"),
@@ -334,12 +336,59 @@ private fun openHandwriting(context: Context, file: java.io.File) {
     )
 }
 
+/** Copies a chosen PDF into the notes folder and opens it for marking. */
+@Composable
+private fun ImportPdf() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) scope.launch {
+            val copy = withContext(Dispatchers.IO) {
+                runCatching {
+                    val store = com.example.notes.NoteStore
+                    val shown = context.contentResolver.query(
+                        uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null,
+                    )?.use { if (it.moveToFirst()) it.getString(0) else null }
+                    val name = store.clean(shown.orEmpty().substringBeforeLast('.')).ifEmpty { "PDF" }
+                    val target = store.free(java.io.File(store.root(context), "PDFs/$name.pdf"))
+                    target.parentFile?.mkdirs()
+                    context.contentResolver.openInputStream(uri)!!.use { input ->
+                        target.outputStream().use { input.copyTo(it) }
+                    }
+                    target
+                }.getOrNull()
+            }
+            if (copy != null) openHandwriting(context, copy)
+        }
+    }
+    ContinueRow(Ph.Notebook, "Import a PDF", "Read, highlight and write on it") {
+        picker.launch(arrayOf("application/pdf"))
+    }
+}
+
+@Composable
+private fun PdfNotes() {
+    val context = LocalContext.current
+    var version by remember { mutableIntStateOf(0) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { version++ }
+    val files = remember(version) { com.example.notes.NoteStore.pdfs(context) }
+    files.forEach { file ->
+        ContinueRow(Ph.Notebook, file.nameWithoutExtension, "PDF") { openHandwriting(context, file) }
+    }
+}
+
 @Composable
 private fun HandwrittenNotes() {
     val context = LocalContext.current
     var version by remember { mutableIntStateOf(0) }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { version++ }
-    val files = remember(version) { com.example.notes.NoteStore.handwritten(context) }
+    val files = remember(version) {
+        // Marks that belong to a PDF are reached through the PDF.
+        com.example.notes.NoteStore.handwritten(context)
+            .filterNot { java.io.File(it.parentFile, "${it.nameWithoutExtension}.pdf").exists() }
+    }
     files.forEach { file ->
         ContinueRow(Ph.Notebook, file.nameWithoutExtension, "Handwritten") { openHandwriting(context, file) }
     }
@@ -380,7 +429,9 @@ internal fun ModulePage(module: HomeModule, bottomBar: @Composable () -> Unit) {
                                 com.example.notes.NoteStore.free(java.io.File(root, "Handwriting/$name.ink")),
                             )
                         }
+                        ImportPdf()
                         RecentNotes()
+                        PdfNotes()
                         HandwrittenNotes()
                     }
                 } else {

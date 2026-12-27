@@ -23,7 +23,7 @@ object NoteStore {
     val shared = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), "Lumen Notes")
     shared.mkdirs()
     // Move notes written before access was granted; never overwrite.
-    own.walkTopDown().filter { it.isFile && (it.extension == "md" || it.extension == INK) }.toList().forEach {
+    own.walkTopDown().filter { it.isFile && (it.extension == "md" || it.extension == INK || it.extension == "pdf") }.toList().forEach {
       val target = free(File(shared, it.relativeTo(own).path))
       if (runCatching { it.copyTo(target) }.isSuccess) it.delete()
     }
@@ -35,6 +35,9 @@ object NoteStore {
 
   fun handwritten(context: Context): List<File> =
     root(context).walkTopDown().filter { it.isFile && it.extension == INK }.sortedByDescending { it.lastModified() }.toList()
+
+  fun pdfs(context: Context): List<File> =
+    root(context).walkTopDown().filter { it.isFile && it.extension == "pdf" }.sortedByDescending { it.lastModified() }.toList()
 
   /** The first path based on [wanted] that no file uses yet. */
   fun free(wanted: File): File {
