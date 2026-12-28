@@ -21,7 +21,7 @@ internal enum class Scene(
     DUSK("Desert dusk", Color(0xFF241C62), Color(0xFFF59A66), Color(0xFFFFD27A), Color(0xFF26165A), Color(0xFF9A5C9E)),
     // The saved choice is an ordinal: only ever add at the end.
     MOUNTAIN("Mountain dawn", Color(0xFFE9B7B0), Color(0xFFF4C9A8), Color(0xFFFFF0C4), Color(0xFF353A5C), Color(0xFFA98AA6)),
-    NIGHT("Moonlit night", Color(0xFF0A1130), Color(0xFF1D2C58), Color(0xFFF3EFD9), Color(0xFF060C22), Color(0xFF4A66B0)),
+    NIGHT("Moonlit night", Color(0xFF0A1130), Color(0xFF1D2C58), Color(0xFFF3EFD9), Color(0xFF060C22), Color(0xFF3A508C)),
     CITY("City skyline", Color(0xFF4A3A70), Color(0xFFF0A27C), Color.Transparent, Color(0xFF141028), Color(0xFF553A6E)),
     OCEAN("Ocean sunset", Color(0xFF7B5A92), Color(0xFFF6A466), Color(0xFFFFE3A0), Color(0xFF2C3570), Color(0xFF8A5A78)),
 }

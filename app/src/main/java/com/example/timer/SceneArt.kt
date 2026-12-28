@@ -142,17 +142,7 @@ internal fun DrawScope.drawMoonlitNight(
         val radius = if (i % 11 == 0) 2.2.dp.toPx() else 1.1.dp.toPx()
         drawCircle(Color.White.copy(alpha = a), radius, Offset(noise(i, 1) * w, noise(i, 2) * horizon * 0.85f))
     }
-    // A full moon with a few soft craters.
-    val r = minOf(w, h) * 0.055f
-    clipRect(bottom = horizon) {
-        halo(moon, r * 4f, scene.orb)
-        drawCircle(scene.orb, r, moon)
-        val crater = Color(0x55DCD8C6)
-        drawCircle(crater, r * 0.24f, moon + Offset(-0.32f * r, -0.22f * r))
-        drawCircle(crater, r * 0.3f, moon + Offset(0.28f * r, 0.12f * r))
-        drawCircle(crater, r * 0.16f, moon + Offset(-0.08f * r, 0.46f * r))
-        drawCircle(crater, r * 0.12f, moon + Offset(0.34f * r, -0.42f * r))
-    }
+    clipRect(bottom = horizon) { drawCircle(scene.orb, minOf(w, h) * 0.055f, moon) }
     // A shooting star now and then.
     if (!still && time > 14f) {
         val cycle = ((time - 14f) / 28f).toInt()
@@ -168,8 +158,12 @@ internal fun DrawScope.drawMoonlitNight(
     }
     farPeaks(scratch, horizon, Color(0xFF2B3D72), scene.low)
     ridges(
-        scratch, time, still, horizon, scene.near, scene.far, scene.low, 0.2f, rim = Color(0xFF8FABF0),
-    ) { n, k, _, colour, appear ->
+        scratch, time, still, horizon, scene.near, scene.far, scene.low, 0.2f,
+    ) { n, k, z, colour, appear ->
+        if (n % 28 == 0 && z >= 4f) {
+            val centre = Offset(w / 2 + sin(time * 0.15f + n) * w * 0.12f, horizon + 2.7f * k)
+            scale(1f, 0.09f, pivot = centre) { halo(centre, w * 0.55f, Color(0xFF8EA2D4), 0.4f * appear) }
+        }
         // A few rounded trees stand on each ridge.
         val half = w / 2 / k + 1f
         val tint = lerp(colour, Color(0xFF01030A), 0.3f)
@@ -391,24 +385,49 @@ internal fun DrawScope.drawOcean(time: Float, sink: Float, night: Float, lift: F
     fun oval(colour: Color, x: Float, y: Float, rx: Float, ry: Float, blend: BlendMode = BlendMode.SrcOver) =
         drawOval(colour, Offset(x - rx, y - ry), Size(rx * 2, ry * 2), blendMode = blend)
 
-    // Swell across the whole sea, in perspective.
-    var y = horizon + 2 * u
-    var n = 0
-    while (y < h) {
-        val d = (y - horizon) / sea
-        val len = (14 + d * 120) * u
-        val thick = (1 + d * 3.5f) * u
-        val offset = time * (5 + d * 22) * u * (if (n % 2 == 1) 1 else -1)
-        var x = -len * 2 + (offset + noise(n, 3) * 500 * u).mod(len * 2)
-        while (x < w) {
-            val a = wobble(x / u * 0.013f + n * 3.1f + time * 0.5f, 7)
-            val colour = if (a > 0.5f) low.copy(alpha = (a - 0.5f) * 0.7f)
-                else Color(0xFF030618).copy(alpha = (0.5f - a) * 0.6f)
-            oval(colour, x, y + sin(time * 1.6f + n + x / u * 0.02f) * thick * 0.6f, len * 0.55f, thick * 0.5f)
-            x += len * 2
+    // Waves arrive in sets: three crests together, then calmer water.
+    val roll = time * 0.5f
+    val gap = 4.5f
+    val crest = Path()
+    val crestColour = lerp(low, Color(0xFFFFD6B4), 0.3f)
+    var set = ceil(roll / gap).toInt() + 4
+    while (set * gap + 2 > roll) {
+        for (k in 2 downTo 0) {
+            val m = set * gap + k * 0.75f - roll
+            if (m < -0.6f || m > 18f) continue
+            val d = exp(-m * 0.22f)
+            val strength = ((18 - m) / 6).coerceIn(0f, 1f) * (m + 0.6f).coerceIn(0f, 1f) *
+                (if (k == 1) 1f else if (k == 0) 0.7f else 0.6f)
+            val seed = set * 31 + k * 7
+            for (piece in -7..7) {
+                val id = seed * 17 + piece
+                if (noise(id, 41) < 0.3f) continue
+                val x = cx + (piece + (noise(id, 43) - 0.5f) * 0.9f) * w * 0.42f * d
+                val len = w * (0.1f + noise(id, 47) * 0.22f) * d
+                if (x + len < 0f || x - len > w) continue
+                val tall = (1 + d * 11 * (0.6f + noise(id, 53) * 0.6f)) * u
+                val y = horizon + d * sea + ((noise(id, 59) - 0.5f) * d * 14 + sin(time * 1.3f + id) * d * 2) * u
+                val tilt = (noise(id, 61) - 0.5f) * tall * 0.8f
+                fun shape(colour: Color, alpha: Float, top: Float, bottom: Float, dy: Float) {
+                    val base = y + dy
+                    crest.reset()
+                    crest.moveTo(x - len, base)
+                    crest.cubicTo(x - len * 0.4f, base - top * 0.3f + tilt, x - len * 0.15f, base - top, x + len * 0.1f, base - top * 0.8f)
+                    crest.cubicTo(x + len * 0.4f, base - top * 0.45f, x + len * 0.65f, base - tilt, x + len, base)
+                    crest.quadraticBezierTo(x, base + bottom, x - len, base)
+                    drawPath(
+                        crest,
+                        Brush.horizontalGradient(
+                            0f to colour.copy(alpha = 0f), 0.45f to colour.copy(alpha = alpha),
+                            1f to colour.copy(alpha = 0f), startX = x - len, endX = x + len,
+                        ),
+                    )
+                }
+                shape(Color(0xFF04061A), 0.55f * strength, tall * 0.25f, tall * 1.3f, tall * 0.25f) // trough
+                shape(crestColour, 0.42f * strength, tall, -tall * 0.45f, 0f) // lit crest
+            }
         }
-        y += (3 + d * 11) * u
-        n++
+        set--
     }
 
     // The sun's reflection: broken slivers that reach further as time passes.
@@ -417,12 +436,17 @@ internal fun DrawScope.drawOcean(time: Float, sink: Float, night: Float, lift: F
     val up = ((horizon + r - natural) / (2 * r)).coerceIn(0f, 1f)
     val glow = 1f - ((natural - horizon - r) / r).coerceIn(0f, 1f)
     val power = (up * 1.6f + 0.25f * glow).coerceIn(0f, 1f) * (1f - night * 0.45f)
-    if (power <= 0f) return
-    y = horizon + 1.5f * u
-    n = 0
-    while (y < horizon + reach) {
+    // Rows travel towards the viewer.
+    val flow = time * 1.6f
+    var j = ceil(flow).toInt()
+    while (power > 0f && j < flow + 48) {
+        val n = j % 997
+        val y = horizon + exp(-(j - flow) * 0.085f) * sea
+        val entry = ((j - flow) / 2f).coerceIn(0f, 1f)
+        j++
+        if (y > horizon + reach) continue
         val d = (y - horizon) / sea
-        val tail = ((horizon + reach - y) / (reach * 0.3f)).coerceIn(0f, 1f)
+        val tail = ((horizon + reach - y) / (reach * 0.3f)).coerceIn(0f, 1f) * entry
         val half = r * (0.85f + d * 1.5f)
         val thick = (1 + d * 4) * u
         val sway = (wobble(n * 0.7f + time * 1.3f, 11) - 0.5f) * r * (0.2f + d * 1.4f)
@@ -439,7 +463,35 @@ internal fun DrawScope.drawOcean(time: Float, sink: Float, night: Float, lift: F
                 half * (0.12f + flick * 0.55f) * centre, thick * 0.42f, BlendMode.Plus,
             )
         }
-        y += 2.2f * u + d * 7 * u
-        n++
+    }
+
+    // Soft clouds come overhead and pass behind the viewer.
+    val cam = time * 0.6f
+    val f = maxOf(w, h) * 0.55f
+    val lit = lerp(lerp(mid, low, 0.6f), Color(0xFFFFE2CD), 0.45f * (1f - night.coerceIn(0f, 1f)))
+    val body = lerp(lit, top, night.coerceIn(0f, 1f) * 0.5f)
+    clipRect(bottom = horizon) {
+        var c = (cam / 3).toInt() + 12
+        while (c * 3 > cam + 0.3f) {
+            val z = c * 3 - cam
+            val k = f / z
+            val x = cx + (noise(c, 23) - 0.5f) * 16 * k
+            val cloudY = horizon - (1.1f + noise(c, 29) * 0.7f) * k
+            val fade = ((36 - z) / 10).coerceIn(0f, 1f) * ((z - 0.5f) / 3).coerceIn(0f, 1f) * 0.85f
+            repeat(6) { puff ->
+                val centre = Offset(x + (puff - 2.5f) * 0.42f * k, cloudY + (noise(c * 9 + puff, 31) - 0.5f) * 0.14f * k)
+                val radius = (0.45f + noise(c * 5 + puff, 37) * 0.35f) * k
+                scale(1f, 0.36f, pivot = centre) {
+                    drawCircle(
+                        Brush.radialGradient(
+                            0f to body.copy(alpha = fade), 0.55f to body.copy(alpha = fade * 0.7f),
+                            1f to lit.copy(alpha = 0f), center = centre, radius = radius,
+                        ),
+                        radius, centre,
+                    )
+                }
+            }
+            c--
+        }
     }
 }
