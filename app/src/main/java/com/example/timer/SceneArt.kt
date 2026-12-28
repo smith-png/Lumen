@@ -340,3 +340,106 @@ internal fun DrawScope.drawCity(
         }
     }
 }
+
+private val OceanKeys = listOf( // sky top, sky middle, horizon, sea far, sea near
+    longArrayOf(0xFF7B5A92, 0xFFC9607A, 0xFFF6A466, 0xFF8A5A78, 0xFF2C3570),
+    longArrayOf(0xFF43336F, 0xFFA94A76, 0xFFF07A56, 0xFF6A3C68, 0xFF222A5E),
+    longArrayOf(0xFF171A44, 0xFF35285C, 0xFF8A4668, 0xFF2E2450, 0xFF10173A),
+    longArrayOf(0xFF050818, 0xFF0A1030, 0xFF182050, 0xFF111A3C, 0xFF040819),
+)
+
+/** Smooth value noise in 0..1. */
+private fun wobble(x: Float, seed: Int): Float {
+    val i = floor(x).toInt()
+    val f = x - i
+    val a = noise(i, seed)
+    return a + (noise(i + 1, seed) - a) * f * f * (3f - 2f * f)
+}
+
+/** [sink] 0 is the sun high, 1 just under the sea; [night] darkens the sky. */
+internal fun DrawScope.drawOcean(time: Float, sink: Float, night: Float, lift: Float) {
+    val w = size.width
+    val h = size.height
+    val u = 1.dp.toPx()
+    val horizon = h * 0.56f
+    val sea = h - horizon
+    val r = minOf(w, h) * 0.11f
+    val cx = w / 2
+    val at = night.coerceIn(0f, 1f) * 3f
+    val i = at.toInt().coerceAtMost(2)
+    val (top, mid, low, far, near) = List(5) { lerp(Color(OceanKeys[i][it]), Color(OceanKeys[i + 1][it]), at - i) }
+    drawRect(Brush.verticalGradient(0f to top, 0.55f to mid, 1f to low, endY = horizon), size = Size(w, horizon))
+
+    val stars = ((night - 0.55f) / 0.35f).coerceIn(0f, 1f)
+    if (stars > 0f) repeat(90) { s ->
+        drawCircle(
+            Color.White.copy(alpha = stars * (0.35f + 0.5f * wobble(time * 1.5f + s * 7, 5))),
+            0.9f * u, Offset(noise(s, 1) * w, noise(s, 2) * horizon * 0.85f),
+        )
+    }
+
+    val natural = horizon - r * 2.3f + sink * r * 3.5f
+    // In the immersive view the sun stays above the digits.
+    val sun = Offset(cx, natural + (h * 0.12f - natural) * lift)
+    val hot = lerp(Color(0xFFFFE3A0), Color(0xFFFF6A45), (sink * 1.1f).coerceIn(0f, 1f))
+    clipRect(bottom = horizon) {
+        halo(Offset(cx, minOf(sun.y, horizon)), r * 5f, hot, 0.55f * (1f - night * 0.8f))
+        drawCircle(hot, r, sun)
+    }
+    drawRect(Brush.verticalGradient(listOf(far, near), startY = horizon, endY = h), Offset(0f, horizon), Size(w, sea))
+
+    fun oval(colour: Color, x: Float, y: Float, rx: Float, ry: Float, blend: BlendMode = BlendMode.SrcOver) =
+        drawOval(colour, Offset(x - rx, y - ry), Size(rx * 2, ry * 2), blendMode = blend)
+
+    // Swell across the whole sea, in perspective.
+    var y = horizon + 2 * u
+    var n = 0
+    while (y < h) {
+        val d = (y - horizon) / sea
+        val len = (14 + d * 120) * u
+        val thick = (1 + d * 3.5f) * u
+        val offset = time * (5 + d * 22) * u * (if (n % 2 == 1) 1 else -1)
+        var x = -len * 2 + (offset + noise(n, 3) * 500 * u).mod(len * 2)
+        while (x < w) {
+            val a = wobble(x / u * 0.013f + n * 3.1f + time * 0.5f, 7)
+            val colour = if (a > 0.5f) low.copy(alpha = (a - 0.5f) * 0.7f)
+                else Color(0xFF030618).copy(alpha = (0.5f - a) * 0.6f)
+            oval(colour, x, y + sin(time * 1.6f + n + x / u * 0.02f) * thick * 0.6f, len * 0.55f, thick * 0.5f)
+            x += len * 2
+        }
+        y += (3 + d * 11) * u
+        n++
+    }
+
+    // The sun's reflection: broken slivers that reach further as time passes.
+    val q = sink.coerceIn(0f, 1f)
+    val reach = sea * (0.25f + 0.75f * q * q * (3 - 2 * q))
+    val up = ((horizon + r - natural) / (2 * r)).coerceIn(0f, 1f)
+    val glow = 1f - ((natural - horizon - r) / r).coerceIn(0f, 1f)
+    val power = (up * 1.6f + 0.25f * glow).coerceIn(0f, 1f) * (1f - night * 0.45f)
+    if (power <= 0f) return
+    y = horizon + 1.5f * u
+    n = 0
+    while (y < horizon + reach) {
+        val d = (y - horizon) / sea
+        val tail = ((horizon + reach - y) / (reach * 0.3f)).coerceIn(0f, 1f)
+        val half = r * (0.85f + d * 1.5f)
+        val thick = (1 + d * 4) * u
+        val sway = (wobble(n * 0.7f + time * 1.3f, 11) - 0.5f) * r * (0.2f + d * 1.4f)
+        val wave = sin(9f / (d + 0.09f) + time * 2.4f) * 0.5f + 0.5f
+        repeat(3 + (d * 5).toInt()) { s ->
+            val id = n * 13 + s
+            val across = wobble(id + time * 0.55f, 13) * 2 - 1
+            val flick = wobble(id * 3.7f + time * 2.2f, 17)
+            val centre = 1 - abs(across) * 0.75f
+            val a = power * tail * centre * (0.3f + 0.7f * flick) * (0.45f + 0.55f * wave)
+            oval(
+                lerp(hot, Color(0xFFFFF0C8), flick * centre * 0.5f).copy(alpha = a * 0.85f),
+                cx + sway + across * half, y + (noise(id, 19) - 0.5f) * thick * 1.6f,
+                half * (0.12f + flick * 0.55f) * centre, thick * 0.42f, BlendMode.Plus,
+            )
+        }
+        y += 2.2f * u + d * 7 * u
+        n++
+    }
+}

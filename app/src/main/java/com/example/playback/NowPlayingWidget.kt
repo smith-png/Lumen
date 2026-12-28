@@ -110,15 +110,13 @@ class NowPlayingWidget : AppWidgetProvider() {
             ?.trim(' ', '-')
             ?.takeIf { it.isNotEmpty() }
 
-        /** The emblem centred on a square, for songs without a cover. */
-        private fun placeholder(context: Context, emblem: Int): Bitmap {
-            val out = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(out)
-            canvas.drawColor(0x26FFFFFF)
-            BitmapFactory.decodeResource(context.resources, emblem)?.let {
-                canvas.drawBitmap(it, null, Rect(40, 40, 216, 216), Paint(Paint.FILTER_BITMAP_FLAG))
-            }
-            return out
+        /** A timer scene still for songs without a cover; the same song always gets the same one. */
+        private fun placeholder(context: Context, song: String?): Bitmap {
+            val scenes = intArrayOf(
+                R.drawable.widget_scene_dawn, R.drawable.widget_scene_dusk, R.drawable.widget_scene_mountain,
+                R.drawable.widget_scene_night, R.drawable.widget_scene_city, R.drawable.widget_scene_ocean,
+            )
+            return BitmapFactory.decodeResource(context.resources, scenes[Math.floorMod(song.hashCode(), scenes.size)])
         }
 
         /** Centre square; the card itself rounds the outer corners. */
@@ -155,7 +153,7 @@ class NowPlayingWidget : AppWidgetProvider() {
             val artist = saved.getString("artist", null)
                 ?.takeUnless { it.isBlank() || it.contains("unknown", ignoreCase = true) } ?: "Lumen"
             val accent = widgetAccent(context)
-            val square = cover?.let(::squared) ?: placeholder(context, accent.emblem)
+            val square = cover?.let(::squared) ?: placeholder(context, saved.getString("song_uri", null))
             val idle = current == null && saved.getString("song", null) == null
             fun face(w: Float, h: Float): RemoteViews {
                 val compact = w < 220f || h < 90f

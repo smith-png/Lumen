@@ -54,6 +54,7 @@ internal fun ClockDigits(text: String, fontSize: TextUnit, scene: Scene, modifie
         Scene.MOUNTAIN -> Color(0xFF4A3F72) to Color(0xFF211C38)
         Scene.NIGHT -> Color.White to Color(0xFFB9C2FF)
         Scene.CITY -> Color(0xFFFFF7EE) to Color(0xFFFFCF7A)
+        Scene.OCEAN -> Color(0xFFFFF7EE) to Color(0xFFFFD58A)
     }
     val glow = when (scene) {
         Scene.OFF -> Color.Transparent
@@ -62,6 +63,7 @@ internal fun ClockDigits(text: String, fontSize: TextUnit, scene: Scene, modifie
         Scene.MOUNTAIN -> Color(0x99FFFFFF)
         Scene.NIGHT -> Color(0x668C9CFF)
         Scene.CITY -> Color(0x66FFB866)
+        Scene.OCEAN -> Color(0x992A1638)
     }
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current

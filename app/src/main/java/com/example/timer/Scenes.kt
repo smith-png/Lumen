@@ -23,10 +23,8 @@ internal enum class Scene(
     MOUNTAIN("Mountain dawn", Color(0xFFE9B7B0), Color(0xFFF4C9A8), Color(0xFFFFF0C4), Color(0xFF353A5C), Color(0xFFA98AA6)),
     NIGHT("Moonlit night", Color(0xFF0A1130), Color(0xFF1D2C58), Color(0xFFF3EFD9), Color(0xFF060C22), Color(0xFF4A66B0)),
     CITY("City skyline", Color(0xFF4A3A70), Color(0xFFF0A27C), Color.Transparent, Color(0xFF141028), Color(0xFF553A6E)),
+    OCEAN("Ocean sunset", Color(0xFF7B5A92), Color(0xFFF6A466), Color(0xFFFFE3A0), Color(0xFF2C3570), Color(0xFF8A5A78)),
 }
-
-/** Painted behind the dial on scenes whose art sits under it. */
-internal val LocalSceneBacking = compositionLocalOf { Color.Transparent }
 
 /** Colours that stay readable over a scene. Layouts are untouched. */
 @Composable
@@ -65,11 +63,12 @@ internal fun SceneTheme(scene: Scene, content: @Composable () -> Unit) {
             surfaceContainerHigh = Color(0xB32A2352), secondaryContainer = Color(0xFF3D3268),
             onSurface = Color(0xFFFBEEE2), outlineVariant = Color(0x4DFFFFFF),
         )
-    }
-    val backing = when (scene) {
-        Scene.MOUNTAIN -> Color(0x99FFFFFF)
-        Scene.NIGHT, Scene.CITY -> Color(0x730E102C)
-        else -> Color.Transparent
+        Scene.OCEAN -> darkColorScheme(
+            primary = Color(0xFFFFD58A), onPrimary = Color(0xFF261A4A), tertiary = Color(0xFFFFB3A0),
+            surfaceContainerLow = Color(0x8C1D1A44), surfaceContainer = Color(0xC71D1A44),
+            surfaceContainerHigh = Color(0xB32A2555), secondaryContainer = Color(0xFF3D3670),
+            onSurface = Color(0xFFFFF3E6), outlineVariant = Color(0x4DFFFFFF),
+        )
     }
     // Colours glide when the scene or theme changes.
     @Composable
@@ -85,7 +84,7 @@ internal fun SceneTheme(scene: Scene, content: @Composable () -> Unit) {
     )
     MaterialTheme(colorScheme = eased, typography = MaterialTheme.typography) {
         CompositionLocalProvider(
-            LocalContentColor provides eased.onSurface, LocalSceneBacking provides backing, content = content,
+            LocalContentColor provides eased.onSurface, content = content,
         )
     }
 }
@@ -111,7 +110,7 @@ internal fun SceneBackground(scene: Scene, progress: () -> Float, modifier: Modi
     var dip by remember { mutableFloatStateOf(0f) } // 0 is in the sky, 1 is below the hills
     var lit by remember { mutableFloatStateOf(progress().coerceIn(0f, 1f)) } // city windows, eased
     val scratch = remember { SceneScratch() }
-    LaunchedEffect(still) {
+    LaunchedEffect(still, scene) {
         if (still) return@LaunchedEffect
         var setting = false
         var jumping = false // gliding to a new place, e.g. after a preset change
@@ -129,13 +128,13 @@ internal fun SceneBackground(scene: Scene, progress: () -> Float, modifier: Modi
             previous = goal
             if (gap < -0.02f) setting = true
             if (setting) {
-                dip = (dip + step / 0.8f).coerceAtMost(1f)
+                dip = (dip + step / if (scene == Scene.OCEAN) 1.6f else 0.8f).coerceAtMost(1f)
                 if (dip == 1f) {
                     shown = goal // moved while out of sight
                     setting = false
                 }
             } else {
-                dip = (dip - step / 1.1f).coerceAtLeast(0f)
+                dip = (dip - step / if (scene == Scene.OCEAN) 2f else 1.1f).coerceAtLeast(0f)
                 // Normal running follows the timer exactly; only jumps are smoothed.
                 if (abs(gap) < 0.003f) jumping = false
                 shown = if (jumping) shown + gap * (1f - exp(-4f * step)) else goal
@@ -150,6 +149,13 @@ internal fun SceneBackground(scene: Scene, progress: () -> Float, modifier: Modi
         if (scene == Scene.CITY) {
             val p = if (still) target().coerceIn(0f, 1f) else shown
             drawCity(scratch, time, still, p, if (still) p else lit)
+            return@Canvas
+        }
+        if (scene == Scene.OCEAN) {
+            val p = if (still) target().coerceIn(0f, 1f) else shown
+            // Setting takes the sun fully under and the sky to night; rising reverses it.
+            val eased = dip * dip * (3f - 2f * dip)
+            drawOcean(time, p + (1.25f - p) * eased, p + (1f - p) * eased, lift())
             return@Canvas
         }
         if (scene == Scene.MOUNTAIN || scene == Scene.NIGHT) {

@@ -116,6 +116,5 @@ class MainActivity : ComponentActivity() {
         // Widgets pick up a new accent, scene or resume point once you leave the app.
         com.example.playback.ResumeWidget.refresh(this)
         com.example.playback.NowPlayingWidget.draw(this)
-        com.example.timer.ClockWidget.refresh(this)
     }
 }
