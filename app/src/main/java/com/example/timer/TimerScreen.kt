@@ -172,6 +172,8 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
         Scene.OFF -> lightBase
         Scene.DAWN -> true
         Scene.DUSK -> false
+        Scene.MOUNTAIN -> true
+        Scene.NIGHT, Scene.CITY -> false
     }
     SideEffect {
         (view.context as? Activity)?.window?.let {
@@ -615,6 +617,13 @@ private fun Dial(fraction: Float, accent: Color, size: Dp, content: @Composable 
         contentAlignment = Alignment.Center,
     ) {
         val expand = LocalImmersiveProgress.current
+        val backing = LocalSceneBacking.current
+        if (backing.alpha > 0f) {
+            Box(
+                Modifier.fillMaxSize()
+                    .background(Brush.radialGradient(0f to backing, 0.72f to backing, 1f to Color.Transparent)),
+            )
+        }
         val ticks = ceil(60 * fraction.coerceIn(0f, 1f))
         val lit = remember { Animatable(0f) }
         LaunchedEffect(ticks) { lit.animateTo(ticks, spring(stiffness = Spring.StiffnessLow)) }

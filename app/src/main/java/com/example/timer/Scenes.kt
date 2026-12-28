@@ -6,6 +6,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -17,7 +19,14 @@ internal enum class Scene(
     OFF("None", Color.Black, Color.Black, Color.Black, Color.Black, Color.Black),
     DAWN("Dawn hills", Color(0xFF4F8FA8), Color(0xFFF6DFA6), Color(0xFFFFF3C4), Color(0xFF1F4A38), Color(0xFF4F8A84)),
     DUSK("Desert dusk", Color(0xFF241C62), Color(0xFFF59A66), Color(0xFFFFD27A), Color(0xFF26165A), Color(0xFF9A5C9E)),
+    // The saved choice is an ordinal: only ever add at the end.
+    MOUNTAIN("Mountain dawn", Color(0xFFE9B7B0), Color(0xFFF4C9A8), Color(0xFFFFF0C4), Color(0xFF353A5C), Color(0xFFA98AA6)),
+    NIGHT("Moonlit night", Color(0xFF0A1130), Color(0xFF1D2C58), Color(0xFFF3EFD9), Color(0xFF060C22), Color(0xFF4A66B0)),
+    CITY("City skyline", Color(0xFF4A3A70), Color(0xFFF0A27C), Color.Transparent, Color(0xFF141028), Color(0xFF553A6E)),
 }
+
+/** Painted behind the dial on scenes whose art sits under it. */
+internal val LocalSceneBacking = compositionLocalOf { Color.Transparent }
 
 /** Colours that stay readable over a scene. Layouts are untouched. */
 @Composable
@@ -36,6 +45,31 @@ internal fun SceneTheme(scene: Scene, content: @Composable () -> Unit) {
             surfaceContainerHigh = Color(0xFF2E2468), secondaryContainer = Color(0xFF3B2E80),
             onSurface = Color.White, outlineVariant = Color(0x55FFFFFF),
         )
+        // Translucent chip colours keep controls readable over the darker ground.
+        Scene.MOUNTAIN -> lightColorScheme(
+            primary = Color(0xFF4B3F86), tertiary = Color(0xFF7A3F5E), onSurface = Color(0xFF2D2748),
+            onSurfaceVariant = Color(0xFF453E63), surfaceContainerLow = Color(0x9EFFFFFF),
+            surfaceContainer = Color(0xC7FFF4F0), surfaceContainerHigh = Color(0xB8FFFFFF),
+            surfaceContainerHighest = Color(0xFFE8D0CE), secondaryContainer = Color(0xFFE4D9F2),
+            outlineVariant = Color(0x592D2748),
+        )
+        Scene.NIGHT -> darkColorScheme(
+            primary = Color(0xFFB9C2FF), onPrimary = Color(0xFF1C1740), tertiary = Color(0xFF9FD4FF),
+            surfaceContainerLow = Color(0x8C0E102C), surfaceContainer = Color(0xC7161D44),
+            surfaceContainerHigh = Color(0xB31F2757), secondaryContainer = Color(0xFF2E3870),
+            onSurface = Color(0xFFEEF0FF), outlineVariant = Color(0x4DFFFFFF),
+        )
+        Scene.CITY -> darkColorScheme(
+            primary = Color(0xFFFFCF7A), onPrimary = Color(0xFF1C1740), tertiary = Color(0xFF9FD4FF),
+            surfaceContainerLow = Color(0x8C141028), surfaceContainer = Color(0xC71D1840),
+            surfaceContainerHigh = Color(0xB32A2352), secondaryContainer = Color(0xFF3D3268),
+            onSurface = Color(0xFFFBEEE2), outlineVariant = Color(0x4DFFFFFF),
+        )
+    }
+    val backing = when (scene) {
+        Scene.MOUNTAIN -> Color(0x99FFFFFF)
+        Scene.NIGHT, Scene.CITY -> Color(0x730E102C)
+        else -> Color.Transparent
     }
     // Colours glide when the scene or theme changes.
     @Composable
@@ -50,11 +84,13 @@ internal fun SceneTheme(scene: Scene, content: @Composable () -> Unit) {
         secondaryContainer = ease(colors.secondaryContainer),
     )
     MaterialTheme(colorScheme = eased, typography = MaterialTheme.typography) {
-        CompositionLocalProvider(LocalContentColor provides eased.onSurface, content = content)
+        CompositionLocalProvider(
+            LocalContentColor provides eased.onSurface, LocalSceneBacking provides backing, content = content,
+        )
     }
 }
 
-private fun noise(a: Int, b: Int): Float {
+internal fun noise(a: Int, b: Int): Float {
     val v = sin(a * 127.1 + b * 311.7) * 43758.5453
     return (v - floor(v)).toFloat()
 }
@@ -73,6 +109,8 @@ internal fun SceneBackground(scene: Scene, progress: () -> Float, modifier: Modi
     val target by rememberUpdatedState(progress)
     var shown by remember { mutableFloatStateOf(progress()) }
     var dip by remember { mutableFloatStateOf(0f) } // 0 is in the sky, 1 is below the hills
+    var lit by remember { mutableFloatStateOf(progress().coerceIn(0f, 1f)) } // city windows, eased
+    val scratch = remember { SceneScratch() }
     LaunchedEffect(still) {
         if (still) return@LaunchedEffect
         var setting = false
@@ -86,6 +124,7 @@ internal fun SceneBackground(scene: Scene, progress: () -> Float, modifier: Modi
             last = frame
             val goal = target().coerceIn(0f, 1f)
             val gap = goal - shown
+            lit += (goal - lit) * (step * 0.8f).coerceAtMost(1f)
             if (abs(goal - previous) > 0.01f) jumping = true
             previous = goal
             if (gap < -0.02f) setting = true
@@ -103,9 +142,31 @@ internal fun SceneBackground(scene: Scene, progress: () -> Float, modifier: Modi
             }
         }
     }
-    Canvas(modifier) {
+    // The city is soft, so it does not pull the eye. Blur needs Android 12; older versions stay sharp.
+    val canvas = if (scene == Scene.CITY) modifier.blur(4.dp) else modifier
+    Canvas(canvas) {
         val w = size.width
         val h = size.height
+        if (scene == Scene.CITY) {
+            val p = if (still) target().coerceIn(0f, 1f) else shown
+            drawCity(scratch, time, still, p, if (still) p else lit)
+            return@Canvas
+        }
+        if (scene == Scene.MOUNTAIN || scene == Scene.NIGHT) {
+            val p = if (still) target().coerceIn(0f, 1f) else shown
+            val ground = h * 0.55f
+            val r = minOf(w, h) * 0.055f
+            val mountain = scene == Scene.MOUNTAIN
+            val x = w * if (mountain) 0.14f + 0.48f * p else 0.1f + 0.8f * p
+            val path = if (mountain) ground - p * (ground - h * 0.14f)
+                else ground - sin(PI.toFloat() * (0.08f + 0.84f * p)) * (ground - h * 0.13f)
+            val y = path + (h * 0.12f - path) * lift()
+            val eased = dip * dip * (3f - 2f * dip)
+            val orb = Offset(x, y + (ground + r * 3.2f - y) * eased)
+            if (mountain) drawMountainDawn(scratch, scene, time, still, ground, orb)
+            else drawMoonlitNight(scratch, scene, time, still, ground, orb)
+            return@Canvas
+        }
         val horizon = h * 0.5f
         val sky = if (scene == Scene.DUSK) {
             Brush.verticalGradient(
