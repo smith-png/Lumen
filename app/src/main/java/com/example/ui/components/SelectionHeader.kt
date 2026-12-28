@@ -81,7 +81,8 @@ fun SelectionHeader(viewModel: LumenViewModel, playing: Boolean) {
     val extra = buildList {
         if (com.example.share.ShareActivity.supported) {
             add(Act("Share nearby", null) {
-                done { com.example.share.ShareActivity.open(context, items.map { it.contentUri }) }
+                done { com.example.share.ShareActivity.prepare(context, items.map { it.contentUri })
+                    com.example.ui.screens.HomeRoute.module = com.example.ui.screens.HomeModule.SHARE }
             })
         }
         if (one != null) {

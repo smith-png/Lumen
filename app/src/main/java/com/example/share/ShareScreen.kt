@@ -144,6 +144,14 @@ internal fun ShareScreen(onBack: () -> Unit) {
         else -> "Nearby Share"
     }
 
+    val wifi = remember { context.applicationContext.getSystemService(android.net.wifi.WifiManager::class.java) }
+    var wifiOn by remember { mutableStateOf(wifi.isWifiEnabled) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            wifiOn = wifi.isWifiEnabled
+            kotlinx.coroutines.delay(2_000L)
+        }
+    }
     val wide = LocalConfiguration.current.screenWidthDp >= 840
     Column(
         Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
@@ -199,7 +207,7 @@ internal fun ShareScreen(onBack: () -> Unit) {
 
                 session.phase == Phase.IDLE -> {
                     val main: @Composable () -> Unit = {
-                    FileCard(ShareName.get(context), "Others see this name", ShareName.get(context)) {
+                    FileCard(ShareName.get(context), if (wifiOn) "Others see this name. Wi-Fi is on" else "Wi-Fi is off. Turn it on to share", ShareName.get(context)) {
                         IconButton({ editing = ShareName.saved(context) }) { Icon(Ph.PencilSimple, "Change name") }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

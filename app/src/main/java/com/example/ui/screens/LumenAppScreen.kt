@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.MenuLock
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.activity.compose.BackHandler
@@ -525,7 +526,23 @@ fun LumenAppScreen(
                                         onHome = { modulePage = null; showHome = true },
                                         onOpenSettings = { settingsPage = it },
                                     ) {
-                                        ModuleHost(open, timerMode, miniPlayerSession != null, miniBarContent) { modulePage = null }
+                                        val page: @Composable () -> Unit = {
+                                            ModuleHost(open, timerMode, miniPlayerSession != null, miniBarContent) { modulePage = null }
+                                        }
+                                        if (isTablet) {
+                                            ModuleRailFrame(
+                                                bare = MenuLock.locked,
+                                                onSelectTab = { tab ->
+                                                    viewModel.selectTab(tab)
+                                                    showHome = false
+                                                    modulePage = null
+                                                },
+                                                onOpenSettings = { settingsPage = it },
+                                                content = page,
+                                            )
+                                        } else {
+                                            page()
+                                        }
                                     }
                                 } else if (showHome) {
                                     HomeScreen(

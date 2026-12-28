@@ -40,6 +40,7 @@ internal fun Shelf(onBack: () -> Unit, onPlay: (Int) -> Unit) {
                 title = "2048",
                 detail = if (game.best > 0) "Best ${game.best}" else "No score yet",
                 resume = game.board.score > 0 && !game.over,
+                current = if (game.board.score > 0 && !game.over) "Current score ${game.board.score}" else "No game in progress",
                 modifier = Modifier.weight(1f),
                 onClick = { onPlay(1) },
             )
@@ -47,6 +48,7 @@ internal fun Shelf(onBack: () -> Unit, onPlay: (Int) -> Unit) {
                 title = "Cube",
                 detail = cube.best?.let { "Best " + cubeTime(it) } ?: "No time yet",
                 resume = !cube.cube.isSolved(),
+                current = if (!cube.cube.isSolved()) "Current moves ${cube.moves}" else "No solve in progress",
                 modifier = Modifier.weight(1f),
                 onClick = { onPlay(2) },
             )
@@ -59,6 +61,7 @@ private fun GameCard(
     title: String,
     detail: String,
     resume: Boolean,
+    current: String,
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
@@ -75,6 +78,7 @@ private fun GameCard(
         val score = detail.removePrefix("Best ")
         Text(if (score == detail) "–" else score, style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
         Text(if (score == detail) detail else "Best", color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Text(current, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, minLines = 2)
         Button(onClick, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(if (resume) "Continue" else "Play") }
     }
 }

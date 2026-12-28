@@ -1,5 +1,9 @@
 package com.example.timer
 
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.graphics.Brush
 import com.example.ui.components.AppMenuButton
 import com.example.ui.components.MenuLock
@@ -204,7 +208,7 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
                     .toNanoOfDay() / 86_400e9f
             }
         }
-        SceneBackground(shownScene, sunAt, Modifier.fillMaxSize(), lift = { progress })
+        SceneBackground(shownScene, sunAt, Modifier.fillMaxSize())
     }
     }
     Box(Modifier.fillMaxSize().onGloballyPositioned { rootAt = it.positionInRoot() }) {
@@ -213,6 +217,7 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
         Modifier.fillMaxSize()
             .windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility)
             .graphicsLayer { alpha = if (covered) 0f else 1f }
+            .then(if (immersive) Modifier else Modifier.swipeUp { immersive = true })
             .then(if (covered) Modifier.clearAndSetSemantics {} else Modifier),
     ) {
         val wide = maxWidth >= 720.dp
@@ -948,5 +953,37 @@ private fun PanelCard(title: String, content: @Composable ColumnScope.() -> Unit
             Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             content()
         }
+    }
+}
+
+/** A deliberate upward pull. It waits for a scrolling page to reach its end before counting. */
+@Composable
+private fun Modifier.swipeUp(onSwipe: () -> Unit): Modifier {
+    val action by rememberUpdatedState(onSwipe)
+    val limit = with(LocalDensity.current) { 120.dp.toPx() }
+    val pull = remember { floatArrayOf(0f) }
+    fun add(dy: Float) {
+        if (pull[0] < 0f) return // already fired for this drag
+        pull[0] = (pull[0] - dy).coerceAtLeast(0f)
+        if (pull[0] >= limit) {
+            pull[0] = -1f
+            action()
+        }
+    }
+    val leftover = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput) add(available.y)
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                pull[0] = 0f
+                return Velocity.Zero
+            }
+        }
+    }
+    return nestedScroll(leftover).pointerInput(Unit) {
+        detectVerticalDragGestures(onDragStart = { pull[0] = 0f }) { _, dy -> add(dy) }
     }
 }

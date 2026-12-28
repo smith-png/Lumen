@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.LocalOpenMenu
 import com.example.ui.components.AppMenuButton
 import android.content.Intent
 import android.provider.Settings
@@ -262,4 +263,58 @@ private fun tabLabelRes(tab: LibraryTab): Int = when (tab) {
     LibraryTab.MUSIC -> R.string.tab_music
     LibraryTab.FOLDERS -> R.string.tab_folders
     LibraryTab.PLAYLISTS -> R.string.tab_playlists
+}
+
+/** The tablet rail and panel around a module page; [bare] gives a game or immersive view the whole screen. */
+@Composable
+internal fun ModuleRailFrame(
+    bare: Boolean,
+    onSelectTab: (LibraryTab) -> Unit,
+    onOpenSettings: (SettingsPage) -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val frame = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
+        MaterialTheme.colorScheme.surfaceContainerLowest
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    }
+    val panelShape = RoundedCornerShape(24.dp)
+    val openMenu = LocalOpenMenu.current
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+        Row(
+            Modifier.fillMaxSize().background(frame).then(
+                if (bare) Modifier else Modifier.windowInsetsPadding(WindowInsets.statusBars)
+                    .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
+            ),
+        ) {
+            if (!bare) {
+                Column(
+                    Modifier.width(80.dp).fillMaxHeight().padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    AppMenuButton(Modifier.padding(top = 4.dp, bottom = 16.dp))
+                    Column(
+                        Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        LibraryTab.entries.forEach { tab ->
+                            RailPill(tabIcon(tab, false), stringResource(tabLabelRes(tab)), false,
+                                "rail_tab_${tab.name.lowercase()}") { onSelectTab(tab) }
+                        }
+                    }
+                    SettingsPill(onOpenSettings)
+                }
+            }
+            Box(
+                Modifier.weight(1f).fillMaxHeight().then(
+                    if (bare) Modifier else Modifier.padding(top = 4.dp, end = 8.dp, bottom = 8.dp).clip(panelShape)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, panelShape),
+                ),
+            ) {
+                // The rail already has the menu button, so pages leave theirs out.
+                CompositionLocalProvider(LocalOpenMenu provides if (bare) openMenu else null, content = content)
+            }
+        }
+    }
 }
