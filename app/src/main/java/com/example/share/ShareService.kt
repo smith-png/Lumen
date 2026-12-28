@@ -223,7 +223,7 @@ class ShareService : Service() {
         val session = ShareState.session
         val what = if (session.count == 1) "1 file" else "${session.count} files"
         return NotificationCompat.Builder(this, ASK_CHANNEL)
-            .setSmallIcon(R.drawable.ic_share_notice)
+            .setSmallIcon(com.example.R.drawable.ic_notification)
             .setContentTitle("${session.peer} wants to send $what")
             .setContentText(Formatter.formatShortFileSize(this, session.total))
             .setContentIntent(page())
@@ -239,7 +239,7 @@ class ShareService : Service() {
         getSystemService(NotificationManager::class.java).notify(
             DONE_NOTICE,
             NotificationCompat.Builder(this, DONE_CHANNEL)
-                .setSmallIcon(R.drawable.ic_share_notice)
+                .setSmallIcon(com.example.R.drawable.ic_notification)
                 .setContentTitle(title)
                 .setContentText(text)
                 .setContentIntent(page())
@@ -262,7 +262,7 @@ class ShareService : Service() {
         )
         val percent = if (session.total > 0) (session.moved * 100 / session.total).toInt() else 0
         return NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_share_notice)
+            .setSmallIcon(com.example.R.drawable.ic_notification)
             .setContentTitle("Nearby Share")
             .setContentText(text)
             .setContentIntent(page())

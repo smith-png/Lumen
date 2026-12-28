@@ -28,8 +28,13 @@ class LumenPlaybackService : MediaSessionService() {
 
     private var mediaSession: MediaSession? = null
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
+        setMediaNotificationProvider(
+            androidx.media3.session.DefaultMediaNotificationProvider(this)
+                .apply { setSmallIcon(com.example.R.drawable.ic_notification) },
+        )
         configureBackgroundExecutor(this)
 
         val trackSelector = DefaultTrackSelector(this)
