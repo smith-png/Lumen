@@ -118,10 +118,6 @@ internal class NatureArt(private val scene: Int) { // 0 aurora, 1 rain
             val x = w / 2 + cos(ang) * d; val y = hz + sin(ang) * d
             if (y < hz) disc(x, y, .5f + u * 1.3f, a(rgb(225, 236, 255), (1 - dayness) * min(1f, u * 5) * (.35f + .5f * wob(t + i, 3))))
         }
-        val q = if (clock) mod(p - .25f, .5f) * 2 else p
-        val ox = w * (.1f + .8f * q); val oy = hz - sin(PI.toFloat() * (.08f + .84f * q)) * (hz - h * .22f)
-        val orb = if (dayness > .5f) rgb(255, 230, 170) else rgb(243, 239, 217)
-        halo(ox, oy, m * .28f, orb, .22f); disc(ox, oy, m * .038f, orb)
 
         // Curtains are painted at a quarter of the size and scaled up with filtering, which keeps them soft.
         val aw = max(2, ceil(w / 4).toInt()); val ah = max(2, ceil(hz / 4).toInt())
