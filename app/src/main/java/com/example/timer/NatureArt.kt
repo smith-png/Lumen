@@ -3,8 +3,8 @@ package com.example.timer
 import android.graphics.*
 import kotlin.math.*
 
-/** Aurora, cherry blossom, pine forest and rainforest, ported from the approved HTML prototype. */
-internal class NatureArt(private val scene: Int) { // 0 aurora, 1 cherry, 2 pine, 3 rain
+/** Aurora and rainforest, ported from the approved HTML prototype. */
+internal class NatureArt(private val scene: Int) { // 0 aurora, 1 rain
     private var c = Canvas()
     private var w = 0f
     private var h = 0f
@@ -22,7 +22,7 @@ internal class NatureArt(private val scene: Int) { // 0 aurora, 1 cherry, 2 pine
     /** Draws one frame in a w by h space. Returns true when the sky is light, so controls use dark ink. */
     fun draw(canvas: Canvas, width: Float, height: Float, scale: Float, t: Float, p: Float, clock: Boolean): Boolean {
         c = canvas; w = width; h = height; r = scale
-        return when (scene) { 0 -> aurora(t, p, clock); 1 -> cherry(t, p, clock); 2 -> pines(t, p, clock); else -> rain(t, p, clock) }
+        return if (scene == 0) aurora(t, p, clock) else rain(t, p, clock)
     }
 
     // ---- small helpers ----
@@ -97,20 +97,6 @@ internal class NatureArt(private val scene: Int) { // 0 aurora, 1 cherry, 2 pine
         val x = w * (.12f + .76f * q); val y = horizon - sin(PI.toFloat() * (.08f + .84f * q)) * horizon * .75f
         halo(x, y, min(w, h) * .4f, col, .35f); disc(x, y, min(w, h) * .03f, col)
     }
-    private fun mist(y: Float, mh: Float, col: Int, alpha: Float, t: Float, seed: Int) {
-        for (i in 0 until 5) {
-            val mw = w * (.28f + .2f * nz(i, seed)); val x = mod(nz(seed, i) * (w + 2 * mw) + t * (5 + i * 2), w + 2 * mw) - mw
-            c.save(); c.translate(x, y); c.scale(1f, mh / mw); halo(0f, 0f, mw, col, alpha); c.restore()
-        }
-    }
-    private fun fireflies(t: Float, night: Float) {
-        for (i in 0 until 28) {
-            val x = w * nz(i, 211) + sin(t * .4f + i) * 24; val y = h * (.6f + .35f * nz(i, 212)) + cos(t * .5f + i * 2) * 14
-            val al = night * (.5f + .5f * sin(t * 1.7f + i * 3))
-            if (al > .05f) { halo(x, y, 9f, rgb(220, 255, 140), al * .5f); disc(x, y, 1.6f, a(rgb(240, 255, 180), al)) }
-        }
-    }
-
     // ---- aurora ----
     private var sheet: Bitmap? = null
     private var soft: Bitmap? = null
@@ -203,267 +189,6 @@ internal class NatureArt(private val scene: Int) { // 0 aurora, 1 cherry, 2 pine
             rn -= sp
         }
         return dayness > .6f
-    }
-
-    // ---- turf and grass, shared by the park and the pines ----
-    private fun at(x: Float, y: Float, z: Float, hz: Float, f: Float) = floatArrayOf(w / 2 + x * f / z, hz + (2.2f - y) * f / z)
-    private fun turf(e: Env, hz: Float, f: Float, road: (Float) -> Float) {
-        for (i in 0 until 220) {
-            val z = 2 + nz(i, 57).pow(1.5f) * 26; val x = (nz(i, 58) - .5f) * 24
-            if (abs(x - road(z)) < 2) continue
-            val s = at(x, 0f, z, hz, f); val rad = (.5f + nz(i, 59)) * f / z
-            c.save(); c.translate(s[0], s[1]); c.scale(1f, .22f)
-            halo(0f, 0f, rad, e.lit(if (nz(i, 56) > .5f) rgb(152, 166, 92) else rgb(62, 86, 48)), .3f); c.restore()
-        }
-    }
-    private fun blades(e: Env, hz: Float, f: Float, road: (Float) -> Float) {
-        val greens = intArrayOf(rgb(64, 88, 44), rgb(88, 112, 54), rgb(118, 140, 66), rgb(156, 164, 90)).map { e.lit(it) }
-        for (i in 0 until 4200) {
-            val z = 26 - 24 * (i / 4200f).pow(.6f); val x = (nz(i, 53) - .5f) * (z * 2.4f + 4)
-            if (abs(x - road(z)) < 1.12f + nz(i, 50) * .12f) continue
-            val s = at(x, 0f, z, hz, f); val k = f / z
-            if (s[0] < -20 || s[0] > w + 20 || s[1] > h + 30) continue
-            for (tone in 0 until 2) {
-                path.reset()
-                var j = tone
-                while (j < 7) {
-                    val bx = s[0] + (nz(i, j) - .5f) * .16f * k; val bh = (.05f + .1f * nz(j, i)) * k; val lean = (nz(i, j + 9) - .5f) * bh * 1.3f
-                    path.moveTo(bx, s[1]); path.quadTo(bx + lean * .2f, s[1] - bh * .8f, bx + lean, s[1] - bh)
-                    j += 2
-                }
-                c.drawPath(path, line(a(greens[floor(nz(i, 55) * 3).toInt() + tone], .85f * (1 - smooth(18f, 26f, z))), max(.6f, .011f * k)))
-            }
-        }
-    }
-
-    // ---- cherry blossom park ----
-    private class Tree(val wood: Bitmap, val crowns: List<Bitmap>, val forkX: Float, val forkY: Float)
-    private class Spot(val n: Int, val z: Float, val x: Float, val tree: Int, val size: Float)
-    private val trees by lazy { List(4) { makeTree(it) } }
-
-    private fun makeTree(v: Int): Tree {
-        val s = 1024f; val px = 768
-        fun bmp() = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
-        fun on(b: Bitmap) = Canvas(b).apply { scale(px / s, px / s) }
-        val wood = bmp(); val crownA = bmp(); val crownB = bmp()
-        val wc = on(wood); val ca = on(crownA); val cb = on(crownB)
-        val tips = ArrayList<FloatArray>(); var seed = 0
-        fun rnd() = nz(++seed, v * 17 + 3)
-        fun limb(x: Float, y: Float, a0: Float, a1: Float, len: Float, w0: Float, depth: Int) {
-            val cx = x + cos(a0) * len * .5f; val cy = y + sin(a0) * len * .5f
-            val ex = cx + cos(a1) * len * .5f; val ey = cy + sin(a1) * len * .5f
-            val w1 = w0 * (if (depth == 5) .3f else .64f)
-            val steps = ceil(len / 2).toInt()
-            val bark = fill(rgb(70, 52, 58))
-            for (i in 0..steps) {
-                val u = i / steps.toFloat(); val q = 1 - u
-                wc.drawCircle(q * q * x + 2 * q * u * cx + u * u * ex, q * q * y + 2 * q * u * cy + u * u * ey, max(.7f, lerp(w0, w1, u) / 2), bark)
-            }
-            if (depth >= 2) { tips.add(floatArrayOf(cx, cy)); tips.add(floatArrayOf(ex, ey)) }
-            if (depth == 5) return
-            val kids = if (depth == 0) 3 else 2
-            for (i in 0 until kids) {
-                var na = a1 + (i - (kids - 1) / 2f) * (if (depth == 0) .9f else .8f) + (rnd() - .5f) * .4f
-                na = lerp(na, -PI.toFloat() / 2, if (depth < 2) .12f else -.08f)
-                limb(ex, ey, lerp(a1, na, .35f), na, len * (.72f + rnd() * .16f), w1 * (if (i == 0) 1f else .85f), depth + 1)
-            }
-        }
-        val up = -PI.toFloat() / 2 + (rnd() - .5f) * .2f
-        limb(s / 2, s - 20, -PI.toFloat() / 2, up, s * .19f, s * .058f, 0)
-        val fleck = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP) }
-        for (i in 0 until 9000) {
-            fleck.color = if (nz(i, v + 91) > .5f) Color.argb(76, 130, 100, 100) else Color.argb(76, 24, 14, 18)
-            val x = nz(i, v + 92) * s; val y = nz(i, v + 93) * s
-            wc.drawRect(x, y, x + 1.6f, y + 5 + nz(i, v + 94) * 7, fleck)
-        }
-        val tones = pal("a86b80 c98fa1 e2b3bf efd0d6 fbeaec fffaf8")[0]
-        for (pass in 0 until 3) tips.forEachIndexed { i, tp ->
-            val g = if (i % 2 == 1) ca else cb
-            for (j in 0 until intArrayOf(14, 20, 12)[pass]) {
-                val ang = rnd() * 6.283f; val d = sqrt(rnd()) * 48
-                val x = tp[0] + cos(ang) * d * 1.15f; val y = tp[1] + sin(ang) * d * .8f + floatArrayOf(14f, 0f, -12f)[pass]
-                val tone = clamp(pass * 2 + floor(rnd() * 2.4f) - (if (y > s * .55f) 1 else 0), 0f, 5f).toInt()
-                val al = .55f + rnd() * .45f; val rx = 2 + rnd() * 3.4f; val ry = 1.6f + rnd() * 2.4f
-                g.save(); g.rotate(rnd() * 172, x, y); rect.set(x - rx, y - ry, x + rx, y + ry); g.drawOval(rect, fill(a(tones[tone], al))); g.restore()
-            }
-        }
-        return Tree(wood, listOf(crownA, crownB), s / 2, s - 20 - s * .19f)
-    }
-
-    private fun cherry(t: Float, time01: Float, clock: Boolean): Boolean {
-        val e = env(time01, clock); val p = e.p
-        val hz = h * .52f; val f = max(w, h) * .55f; val m = min(w, h)
-        fun road(z: Float) = sin(z * .17f) * 1.5f
-        fun gust(x: Float) = (.5f + .5f * sin(t * .55f - x * .28f)).pow(3)
-        val petals = intArrayOf(rgb(250, 226, 230), rgb(236, 190, 202), rgb(215, 155, 174)).map { e.lit(it) }
-        val spots = (24 downTo 3).map { n ->
-            val z = n * 1.7f
-            val x = road(z) + (if (n % 2 == 1) 1 else -1) * (3.3f + nz(n, 71) * (if (nz(n, 72) > .55f) 6.5f else 1.6f))
-            Spot(n, z, x, floor(nz(n, 73) * 4).toInt(), .8f + nz(n, 74) * .35f)
-        }
-        val glow = smooth(.3f, .9f, e.night)
-        val crop = { c.scale(1.14f, 1.14f, w / 2, h * .56f) }
-        fun tree(sp: Spot, sway: Boolean) {
-            val k = f / sp.z; val al = smooth(1.2f, 3f, sp.z) * (1 - smooth(30f, 40f, sp.z))
-            if (al <= .01f) return
-            val base = at(sp.x, 0f, sp.z, hz, f); val s = k * 8 * sp.size; val sc = s / 1024
-            val x = base[0] - s / 2; val y = base[1] - 1004 * sc
-            if (x > w || x + s < 0) return
-            val tr = trees[sp.tree]; val g = if (sway) gust(sp.x + sp.z * .3f) else 0f
-            fill(a(Color.BLACK, al)).colorFilter = LightingColorFilter(e.light and 0xFFFFFF, 0)
-            rect.set(x, y, x + s, y + s); c.drawBitmap(tr.wood, null, rect, paint)
-            val fx = x + tr.forkX * sc; val fy = y + tr.forkY * sc
-            tr.crowns.forEachIndexed { j, crown ->
-                c.save(); c.rotate(g * (.012f + .005f * j) * 57.3f, fx, fy); c.drawBitmap(crown, null, rect, paint); c.restore()
-            }
-            paint.colorFilter = null
-            if (sp.n % 4 == 0) { // park lamps beside the path
-                val lx = road(sp.z) + if (sp.n % 8 != 0) 1.5f else -1.5f
-                val foot = at(lx, 0f, sp.z, hz, f); val head = at(lx, 2.3f, sp.z, hz, f)
-                box(foot[0] - .025f * k, head[1], .05f * k, foot[1] - head[1], a(e.lit(rgb(52, 56, 60)), al))
-                disc(head[0], head[1], .09f * k, a(mix(e.lit(rgb(200, 200, 190)), rgb(255, 222, 170), glow), al))
-                halo(head[0], head[1], 1.1f * k, rgb(255, 196, 120), .4f * glow * al)
-            }
-        }
-        val still = layer("park", e.key) {
-            crop()
-            sky(e, clock, hz)
-            for (hill in 0..1) {
-                path.reset(); path.moveTo(0f, hz + 2)
-                for (s in 0..80) path.lineTo(w * s / 80, hz - h * ((if (hill == 0) .05f else .025f) + (if (hill == 0) .09f else .05f) * wob(s / 13f, 41 + hill * 2)))
-                path.lineTo(w, hz + 2); path.close()
-                c.drawPath(path, fill(mix(e.lit(if (hill == 0) rgb(104, 122, 140) else rgb(96, 116, 104)), e.low, if (hill == 0) .55f else .35f)))
-            }
-            for (i in 0 until 26) {
-                val tr = trees[i % 4]; val s = h * (.1f + .07f * nz(i, 45)); val x = i / 25f * w * 1.1f - w * .05f + (nz(i, 46) - .5f) * 30 - s / 2
-                rect.set(x, hz - s * (1 - 20 / 1024f) + 3, x + s, hz - s * (1 - 20 / 1024f) + 3 + s)
-                fill(a(Color.BLACK, .6f)).colorFilter = LightingColorFilter(e.light and 0xFFFFFF, 0)
-                c.drawBitmap(tr.wood, null, rect, paint); tr.crowns.forEach { c.drawBitmap(it, null, rect, paint) }
-                paint.colorFilter = null
-            }
-            val lawn = e.lit(e.land)
-            c.drawRect(0f, hz, w, h, vertical(hz, h, intArrayOf(mix(lawn, e.low, .55f), lawn, mix(lawn, rgb(8, 18, 14), .45f)), floatArrayOf(0f, .3f, 1f)))
-            turf(e, hz, f, ::road)
-            val far = intArrayOf(rgb(84, 108, 56), rgb(112, 134, 68), rgb(146, 158, 90)).map { e.lit(it) }
-            for (tone in 0 until 3) {
-                path.reset()
-                for (i in tone until 2400 step 3) {
-                    val z = 8 + nz(i, 351).pow(1.3f) * 48; val x = (nz(i, 352) - .5f) * z * 2
-                    if (abs(x - road(z)) < 1.2f) continue
-                    val s = at(x, 0f, z, hz, f); val bh = (.16f + .14f * nz(i, 353)) * f / z + 1.5f
-                    for (j in -2..2) { path.moveTo(s[0] + j * bh * .16f, s[1]); path.lineTo(s[0] + j * bh * .34f, s[1] - bh * (1 - abs(j) * .2f)) }
-                }
-                c.drawPath(path, line(a(mix(far[tone], e.low, .2f), .8f), 1f))
-            }
-            for (half in 0..1) {
-                val wide = if (half == 0) 1.12f else 1f
-                val zs = generateSequence(60f) { it * .92f }.takeWhile { it > .7f }.toList()
-                path.reset()
-                zs.forEachIndexed { i, z -> val s = at(road(z) - wide, 0f, z, hz, f); if (i == 0) path.moveTo(s[0], s[1]) else path.lineTo(s[0], s[1]) }
-                zs.asReversed().forEach { z -> val s = at(road(z) + wide, 0f, z, hz, f); path.lineTo(s[0], s[1]) }
-                path.close(); c.drawPath(path, fill(e.lit(if (half == 0) rgb(128, 112, 96) else rgb(186, 170, 152))))
-            }
-            for (i in 0 until 1400) {
-                val z = 2 + nz(i, 51).pow(1.6f) * 22; val s = at(road(z) + (nz(i, 52) - .5f) * 1.95f, 0f, z, hz, f); val k = f / z
-                box(s[0], s[1], .03f * k, .012f * k, a(e.lit(if (nz(i, 54) > .5f) rgb(136, 120, 106) else rgb(212, 198, 180)), .55f))
-            }
-            blades(e, hz, f, ::road)
-            for (sp in spots) {
-                val s = at(sp.x, 0f, sp.z, hz, f)
-                c.save(); c.translate(s[0], s[1]); c.scale(1f, .2f)
-                halo(0f, 0f, min(2.6f * sp.size * f / sp.z, w), rgb(6, 16, 14), .34f * (1 - smooth(20f, 40f, sp.z))); c.restore()
-            }
-            // petals gather on the ground as time passes
-            fun petal(x: Float, z: Float, size: Float, tone: Int) {
-                val s = at(x, 0f, z, hz, f); if (s[0] < -9 || s[0] > w + 9 || s[1] > h + 9) return
-                val rx = max(.6f, size * f / z); oval(s[0], s[1], rx, rx * .42f, a(petals[tone], .9f))
-            }
-            for (sp in spots) if (sp.z < 22) for (i in 0 until (p * (if (sp.z < 10) 420 else 170)).toInt()) {
-                val ang = nz(i, sp.n) * 6.283f; val d = nz(sp.n, i).pow(.6f) * 2.8f * sp.size; val z = sp.z + sin(ang) * d
-                if (z > .8f) petal(sp.x + cos(ang) * d, z, .024f + .018f * nz(i, sp.n + 5), i % 3)
-            }
-            for (i in 0 until (p * p * 1800).toInt()) petal((nz(i, 62) - .5f) * 13, 2 + nz(i, 61) * 18, .022f, i % 3)
-            for (sp in spots) if (sp.z >= 14) tree(sp, false)
-        }
-        blit(still)
-        c.save(); crop()
-        for (sp in spots) if (sp.z < 14) tree(sp, true)
-        for (i in 0 until (10 + p * 50).toInt()) {
-            val z = 3 + nz(i, 81) * 10; val k = f / z; val fall = .22f + nz(i, 84) * .3f
-            val x = mod(nz(i, 82) * 18 + t * (.35f + nz(i, 86) * .3f), 18f) - 9 + sin(t * 1.1f + i) * .25f
-            val y = mod(nz(i, 83) * 5 - t * fall, 5f); val s = at(x + gust(x) * .5f, y, z, hz, f)
-            val ang = t * (.8f + nz(i, 85) * 1.6f) + i; val rad = (.028f + .014f * nz(i, 87)) * k; val flip = .25f + .75f * abs(sin(ang * 1.7f))
-            c.save(); c.rotate(ang * 57.3f, s[0], s[1]); oval(s[0], s[1], rad, rad * .65f * flip, a(petals[i % 3], .95f * (1 - smooth(9f, 13f, z)) * smooth(0f, .3f, y))); c.restore()
-        }
-        c.restore()
-        if (e.night > 0) box(0f, 0f, w, h, a(rgb(8, 12, 34), e.night * .12f))
-        return e.night < .45f
-    }
-
-    // ---- pine forest ----
-    private val firs = HashMap<Long, Bitmap>()
-    private var firKey = ""
-    private fun fir(v: Int, col: Int) = firs.getOrPut(col.toLong() * 8 + v) {
-        val b = Bitmap.createBitmap(300, 640, Bitmap.Config.ARGB_8888); val g = Canvas(b)
-        val main = c; c = g
-        poly(floatArrayOf(150f, 10f, 157f + v, 640f, 143f - v, 640f), col)
-        val bare = floatArrayOf(.1f, .28f, .06f, .4f, .16f)[v]; val wide = floatArrayOf(125f, 95f, 142f, 80f, 112f)[v]
-        for (i in 0 until 90) {
-            val u = i / 90f; val y = 25 + u * 590 * (1 - bare); val s = if (i % 2 == 1) 1 else -1
-            val len = (12 + wide * u.pow(.8f)) * (.45f + .65f * nz(i, v + 401)); val droop = len * (.18f + .2f * nz(v, i))
-            path.reset(); path.moveTo(150f, y); path.quadTo(150 + s * len * .5f, y + droop * 1.2f, 150 + s * len, y + droop * .6f)
-            g.drawPath(path, line(col, 2f))
-            for (j in 1..9) {
-                val q = j / 9f; val x = 150 + s * len * q; val yy = y + droop * (2.4f * q * (1 - q) + .6f * q * q); val n = (1 - q * .7f) * (5 + 9 * u)
-                g.save(); g.rotate((s * .45f + nz(i, j) - .5f) * 57.3f, x, yy + n * .35f); oval(x, yy + n * .35f, n * 1.1f, n * .55f, col); g.restore()
-            }
-        }
-        c = main; b
-    }
-
-    private fun pines(t: Float, time01: Float, clock: Boolean): Boolean {
-        val e = env(time01, clock); val hz = h * .58f
-        val fog = mix(e.low, rgb(165, 188, 182), .45f * (1 - e.night))
-        fun tone(r0: Int, g0: Int, b0: Int, haze: Float) = mix(e.lit(rgb(r0, g0, b0)), fog, haze)
-        fun ground(x: Float, d: Float) = hz + h * d + (wob(x / w * 5, (d * 90).toInt()) - .5f) * h * .07f
-        fun hill(d: Float, col: Int) {
-            path.reset(); path.moveTo(0f, h)
-            for (i in 0..40) path.lineTo(w * i / 40, ground(w * i / 40, d))
-            path.lineTo(w, h); path.close(); c.drawPath(path, fill(col))
-        }
-        fun tree(i: Int, n: Int, d: Float, size: Float, col: Int, clear: Float, sway: Boolean) {
-            var u = nz(i, n + 171); if (abs(u - .5f) < clear) u += if (u < .5f) -clear else clear
-            val x = u * w; val th = h * size * (.45f + .9f * nz(i, n + 172).pow(1.5f)); val y = ground(x, d) + h * .03f * nz(i, n + 173)
-            val tw = th * .47f * (.8f + .4f * nz(n, i))
-            c.save(); c.translate(x, y)
-            if (sway) c.rotate((sin(t * .8f + i * 1.7f - x * .004f) * .012f + sin(t * .23f - x * .002f) * .008f) * 57.3f)
-            val shape = fir(floor(nz(i, n + 174) * 5).toInt(), col) // built first: building it uses rect
-            rect.set(-tw / 2, -th, tw / 2, 0f); c.drawBitmap(shape, null, rect, fill(Color.BLACK))
-            c.restore()
-        }
-        if (firKey != e.key) { firKey = e.key; firs.clear() }
-        blit(layer("pineFar", e.key) {
-            sky(e, clock, hz)
-            hill(-.06f, tone(60, 90, 88, .65f)); for (i in 0 until 110) tree(i, 1, -.04f, .13f, tone(52, 84, 80, .55f), 0f, false)
-            hill(.02f, tone(44, 74, 62, .45f)); for (i in 0 until 60) tree(i, 2, .02f, .24f, tone(36, 66, 58, .34f), .03f, false)
-            hill(.09f, tone(52, 76, 48, .14f))
-            val f = max(w, h) * .55f
-            turf(e, hz + h * .02f, f) { 1e6f }; blades(e, hz + h * .02f, f) { 1e6f }
-        })
-        mist(hz + h * .06f, h * .07f, fog, .45f, t, 191)
-        for (i in 0 until 22) tree(i, 3, .14f, .4f, tone(24, 52, 42, .12f), .17f, true)
-        mist(hz + h * .2f, h * .05f, fog, .28f, -t, 201)
-        for (i in 0 until 9) tree(i, 4, .4f, .72f, tone(10, 30, 26, 0f), .3f, true)
-        if (e.night < .5f) {
-            val bx = mod(t * 38, w * 1.8f) - w * .2f
-            for (i in 0 until 5) {
-                val x = bx - i * 26 - nz(i, 205) * 14; val y = h * .2f + i % 3 * 16 + sin(t + i) * 6; val flap = sin(t * 7 + i) * 5
-                path.reset(); path.moveTo(x - 8, y - flap); path.quadTo(x - 3, y - 4, x, y); path.quadTo(x + 3, y - 4, x + 8, y - flap)
-                c.drawPath(path, line(tone(30, 40, 45, .2f), 2f))
-            }
-        }
-        fireflies(t, e.night)
-        return e.night < .3f
     }
 
     // ---- rainforest: lying on the forest floor, looking straight up ----
