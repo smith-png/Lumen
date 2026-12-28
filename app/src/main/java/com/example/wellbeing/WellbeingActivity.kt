@@ -72,7 +72,7 @@ internal fun WellbeingPage() {
     Column(Modifier.fillMaxSize().systemBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             AppMenuButton()
-            Text("Digital wellbeing", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+            Text("Digital wellbeing", Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.headlineMedium)
             IconButton({
                 context.startActivity(
                     Intent(context, MainActivity::class.java).putExtra("settings", "WELLBEING")
@@ -166,7 +166,7 @@ private fun Chart(week: List<JSONObject>, end: Long, picked: Int, onPick: (Int) 
     Row(Modifier.fillMaxWidth().height(160.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         week.forEachIndexed { index, day ->
             Column(
-                Modifier.weight(1f).fillMaxHeight().clickable { onPick(index) }.alpha(if (index == picked) 1f else 0.45f),
+                Modifier.weight(1f).fillMaxHeight().clickable(interactionSource = null, indication = null) { onPick(index) }.alpha(if (index == picked) 1f else 0.45f),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Column(

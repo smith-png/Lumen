@@ -550,11 +550,9 @@ fun LumenAppScreen(
                                         if (isTablet) {
                                             ModuleRailFrame(
                                                 bare = MenuLock.locked,
-                                                onSelectTab = { tab ->
-                                                    viewModel.selectTab(tab)
-                                                    showHome = false
-                                                    modulePage = null
-                                                },
+                                                current = open,
+                                                onModule = openModule,
+                                                onHome = { modulePage = null; showHome = true },
                                                 onOpenSettings = { settingsPage = it },
                                                 content = page,
                                             )

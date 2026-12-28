@@ -161,7 +161,7 @@ internal fun ShareScreen(onBack: () -> Unit) {
             if (session.phase == Phase.IDLE && !ready && !scanning) AppMenuButton()
             else IconButton({ back() }) { Icon(Ph.ArrowLeft, "Back") }
             Text(
-                title, style = MaterialTheme.typography.headlineSmall, maxLines = 1,
+                title, style = MaterialTheme.typography.headlineMedium, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp),
             )
         }

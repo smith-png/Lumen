@@ -1,5 +1,7 @@
 package com.example.timer
 
+import androidx.compose.ui.zIndex
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -165,6 +167,8 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
         tween(if (immersive) 450 else 350, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)),
         label = "immersive",
     )
+    var upPull by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(upPull >= 1f) { if (upPull >= 1f) view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) }
     val dialBounds = remember { mutableStateOf<Rect?>(null) }
     var rootAt by remember { mutableStateOf(Offset.Zero) }
     val resting by remember { derivedStateOf { progress == 0f } }
@@ -212,12 +216,18 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
     }
     }
     Box(Modifier.fillMaxSize().onGloballyPositioned { rootAt = it.positionInRoot() }) {
+    AnimatedVisibility(
+        upPull > 0f && !immersive,
+        Modifier.align(Alignment.BottomCenter).zIndex(1f).navigationBarsPadding().padding(bottom = 32.dp),
+        enter = fadeIn() + slideInVertically { it / 2 },
+        exit = fadeOut(),
+    ) { PullHint(upPull >= 1f, upPull, "\u2191 Swipe up for immersive", "Release to enter") }
     // Stays composed under the immersive view, so the ticks and digit positions survive.
     BoxWithConstraints(
         Modifier.fillMaxSize()
             .windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility)
             .graphicsLayer { alpha = if (covered) 0f else 1f }
-            .then(if (immersive) Modifier else Modifier.swipeUp { immersive = true })
+            .then(if (immersive) Modifier else Modifier.swipeUp({ upPull = it }) { immersive = true })
             .then(if (covered) Modifier.clearAndSetSemantics {} else Modifier),
     ) {
         val wide = maxWidth >= 720.dp
@@ -231,7 +241,7 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
             Row(slide(0f, -2f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 AppMenuButton()
                 AnimatedContent(titles[mode], transitionSpec = { modeChange() }, label = "title") {
-                    Text(it, style = MaterialTheme.typography.titleLarge)
+                    Text(it, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.headlineMedium)
                 }
                 if (wide) {
                     Spacer(Modifier.weight(1f))
@@ -533,30 +543,7 @@ private fun ImmersiveView(
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
-            val colors = MaterialTheme.colorScheme
-            Surface(
-                shape = CircleShape,
-                color = if (ready) colors.primary else colors.surfaceContainerHigh,
-                contentColor = if (ready) colors.onPrimary else colors.onSurface,
-            ) {
-                Column(
-                    Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        if (ready) "Release to exit" else "\u2193 Swipe down to exit",
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                    LinearProgressIndicator(
-                        progress = { (pull / limit).coerceIn(0f, 1f) },
-                        modifier = Modifier.width(120.dp),
-                        color = if (ready) colors.onPrimary else colors.primary,
-                        trackColor = colors.outlineVariant,
-                        drawStopIndicator = {},
-                    )
-                }
-            }
+            PullHint(ready, (pull / limit).coerceIn(0f, 1f), "\u2193 Swipe down to exit", "Release to exit")
         }
         AnimatedVisibility(
             controls,
@@ -956,34 +943,76 @@ private fun PanelCard(title: String, content: @Composable ColumnScope.() -> Unit
     }
 }
 
-/** A deliberate upward pull. It waits for a scrolling page to reach its end before counting. */
+/** The card that follows a pull, and says when letting go will act. */
 @Composable
-private fun Modifier.swipeUp(onSwipe: () -> Unit): Modifier {
+private fun PullHint(ready: Boolean, part: Float, idle: String, armed: String) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = CircleShape,
+        color = if (ready) colors.primary else colors.surfaceContainerHigh,
+        contentColor = if (ready) colors.onPrimary else colors.onSurface,
+    ) {
+        Column(
+            Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(if (ready) armed else idle, style = MaterialTheme.typography.labelLarge)
+            LinearProgressIndicator(
+                progress = { part },
+                modifier = Modifier.width(120.dp),
+                color = if (ready) colors.onPrimary else colors.primary,
+                trackColor = colors.outlineVariant,
+                drawStopIndicator = {},
+            )
+        }
+    }
+}
+
+/** A deliberate upward pull, acted on at release. A scrolling page has to reach its end first. */
+@Composable
+private fun Modifier.swipeUp(onPull: (Float) -> Unit, onSwipe: () -> Unit): Modifier {
     val action by rememberUpdatedState(onSwipe)
+    val report by rememberUpdatedState(onPull)
     val limit = with(LocalDensity.current) { 120.dp.toPx() }
     val pull = remember { floatArrayOf(0f) }
     fun add(dy: Float) {
-        if (pull[0] < 0f) return // already fired for this drag
-        pull[0] = (pull[0] - dy).coerceAtLeast(0f)
-        if (pull[0] >= limit) {
-            pull[0] = -1f
-            action()
-        }
+        pull[0] = (pull[0] - dy).coerceIn(0f, limit)
+        report(pull[0] / limit)
     }
-    val leftover = remember {
+    fun end(act: Boolean) {
+        val go = act && pull[0] >= limit
+        pull[0] = 0f
+        report(0f)
+        if (go) action()
+    }
+    val leftover = remember(limit) {
         object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                // Pulling back down cancels before the page scrolls.
+                if (source == NestedScrollSource.UserInput && available.y > 0f && pull[0] > 0f) {
+                    add(available.y)
+                    return Offset(0f, available.y)
+                }
+                return Offset.Zero
+            }
+
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (source == NestedScrollSource.UserInput) add(available.y)
+                if (source == NestedScrollSource.UserInput && available.y < 0f) add(available.y)
                 return Offset.Zero
             }
 
             override suspend fun onPreFling(available: Velocity): Velocity {
-                pull[0] = 0f
+                end(true)
                 return Velocity.Zero
             }
         }
     }
-    return nestedScroll(leftover).pointerInput(Unit) {
-        detectVerticalDragGestures(onDragStart = { pull[0] = 0f }) { _, dy -> add(dy) }
+    return nestedScroll(leftover).pointerInput(limit) {
+        detectVerticalDragGestures(
+            onDragStart = { end(false) },
+            onDragEnd = { end(true) },
+            onDragCancel = { end(false) },
+        ) { _, dy -> add(dy) }
     }
 }

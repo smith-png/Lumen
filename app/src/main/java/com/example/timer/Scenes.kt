@@ -142,7 +142,7 @@ internal fun SceneBackground(scene: Scene, progress: () -> Float, modifier: Modi
         }
     }
     // The city is soft, so it does not pull the eye. Blur needs Android 12; older versions stay sharp.
-    val canvas = if (scene == Scene.CITY) modifier.blur(4.dp) else modifier
+    val canvas = if (scene == Scene.CITY) modifier.blur(2.dp) else modifier
     Canvas(canvas) {
         val w = size.width
         val h = size.height

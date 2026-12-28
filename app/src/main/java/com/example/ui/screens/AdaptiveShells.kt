@@ -269,7 +269,9 @@ private fun tabLabelRes(tab: LibraryTab): Int = when (tab) {
 @Composable
 internal fun ModuleRailFrame(
     bare: Boolean,
-    onSelectTab: (LibraryTab) -> Unit,
+    current: HomeModule,
+    onModule: (HomeModule) -> Unit,
+    onHome: () -> Unit,
     onOpenSettings: (SettingsPage) -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -298,9 +300,11 @@ internal fun ModuleRailFrame(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        LibraryTab.entries.forEach { tab ->
-                            RailPill(tabIcon(tab, false), stringResource(tabLabelRes(tab)), false,
-                                "rail_tab_${tab.name.lowercase()}") { onSelectTab(tab) }
+                        RailPill(Ph.House, "Home", false, "rail_home", onHome)
+                        HomeModule.shown.forEach { module ->
+                            RailPill(moduleIcon(module), module.title, module == current, "rail_${module.name.lowercase()}") {
+                                onModule(module)
+                            }
                         }
                     }
                     SettingsPill(onOpenSettings)
