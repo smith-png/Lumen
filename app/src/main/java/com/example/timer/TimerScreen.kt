@@ -1,5 +1,8 @@
 package com.example.timer
 
+import androidx.compose.foundation.border
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import com.example.ui.components.PageTitle
 import com.example.ui.components.PageHeader
 import androidx.compose.ui.zIndex
@@ -144,24 +147,18 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
     }
 
     val titles = listOf("Pomodoro", "Timer", "Clock")
+    var picking by remember { mutableStateOf(false) }
     val viewChips: @Composable () -> Unit = {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ThemeChip()
-            LumenChip("Immersive", false, { immersive = true })
-        }
-    }
-    val sceneRow: @Composable () -> Unit = {
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Scene", style = MaterialTheme.typography.labelLarge)
-            Scene.entries.forEach { s ->
-                LumenChip(s.label, scene == s, { TimerPrefs.updateScene(s.ordinal) })
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            LumenChip("Scene", false, { picking = true })
+            FilledTonalIconButton({ immersive = true }, Modifier.size(48.dp).semantics { contentDescription = "Immersive" }) {
+                Text("\u26F6", style = MaterialTheme.typography.titleLarge)
             }
         }
     }
+    // Read outside SceneTheme, so "None" shows the app's own light, dark or pure black background.
+    val plain = MaterialTheme.colorScheme.background
+    if (picking) SceneTheme(scene) { ScenePicker(scene, plain) { picking = false } }
 
     // 0 is the normal screen, 1 is immersive. Reversing mid-way carries on from the current value.
     val progress by animateFloatAsState(
@@ -279,7 +276,6 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
                         viewChips()
                         Spacer(Modifier.width(16.dp))
                     }
-                    sceneRow()
                 }
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
@@ -359,7 +355,6 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
             ) {
                 tabs()
                 viewChips()
-                sceneRow()
                 AnimatedContent(mode, transitionSpec = { modeChange() }, label = "page") { m ->
                     val spare = remember { mutableStateOf<Rect?>(null) }
                     val bounds = if (m == mode) dialBounds else spare
@@ -1023,5 +1018,55 @@ private fun Modifier.swipeUp(onPull: (Float) -> Unit, onSwipe: () -> Unit): Modi
             onDragEnd = { end(true) },
             onDragCancel = { end(false) },
         ) { _, dy -> add(dy) }
+    }
+}
+
+/** Scene thumbnails and the theme: a bottom sheet on a phone, a side panel on a tablet. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ScenePicker(current: Scene, plain: Color, onDone: () -> Unit) {
+    val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 720
+    val body: @Composable () -> Unit = {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Scene", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                TextButton(onDone) { Text("Done") }
+            }
+            Scene.entries.chunked(if (wide) 2 else 3).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { s ->
+                        val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+                        androidx.compose.foundation.layout.Box(
+                            Modifier.weight(1f).height(84.dp).clip(shape)
+                                .background(plain)
+                                .border(3.dp, if (s == current) MaterialTheme.colorScheme.primary else Color.Transparent, shape)
+                                .clickable { TimerPrefs.updateScene(s.ordinal) },
+                            contentAlignment = Alignment.BottomCenter,
+                        ) {
+                            // The same drawing code as the full screen, held still.
+                            if (s != Scene.OFF) SceneBackground(s, { 0.4f }, Modifier.fillMaxSize(), still = true, thumbnail = true)
+                            Text(
+                                s.label, Modifier.fillMaxWidth().background(Color(0x73000000)).padding(4.dp), color = Color.White,
+                                style = MaterialTheme.typography.labelMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            )
+                        }
+                    }
+                }
+            }
+            ThemeChip()
+        }
+    }
+    if (wide) {
+        Dialog(onDone, DialogProperties(usePlatformDefaultWidth = false)) {
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().clickable(onClick = onDone))
+                Surface(
+                    Modifier.align(Alignment.CenterEnd).width(360.dp).fillMaxHeight(),
+                    color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 1f),
+                ) { body() }
+            }
+        }
+    } else {
+        ModalBottomSheet(onDone, containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 1f)) { body() }
     }
 }

@@ -54,7 +54,6 @@ class LumenPlaybackService : MediaSessionService() {
             object : Player.Listener {
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                     SyncDelays.load(this@LumenPlaybackService, mediaItem?.mediaId)
-                    ResumeWidget.remember(this@LumenPlaybackService, mediaItem)
                     val lang = PlayerPrefs.captionLanguage
                     player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                         .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !PlayerPrefs.captionsOn)
@@ -97,7 +96,6 @@ class LumenPlaybackService : MediaSessionService() {
             },
         )
 
-        NowPlayingWidget.player = player
         player.addListener(object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) {
                 if (!events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) return
@@ -105,18 +103,6 @@ class LumenPlaybackService : MediaSessionService() {
                     player.isPlaying,
                     player.currentMediaItem?.mediaMetadata?.mediaType == MediaMetadata.MEDIA_TYPE_VIDEO,
                 )
-            }
-        })
-        player.addListener(object : Player.Listener {
-            override fun onEvents(player: Player, events: Player.Events) {
-                if (events.containsAny(
-                        Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_IS_PLAYING_CHANGED,
-                        Player.EVENT_MEDIA_METADATA_CHANGED,
-                    )
-                ) NowPlayingWidget.update(this@LumenPlaybackService)
-                if (events.contains(Player.EVENT_IS_PLAYING_CHANGED) && !player.isPlaying) {
-                    ResumeWidget.refresh(this@LumenPlaybackService)
-                }
             }
         })
 
@@ -182,8 +168,6 @@ class LumenPlaybackService : MediaSessionService() {
         PlayerTools.cancelSleep()
         AudioEffects.release()
         com.example.wellbeing.Wellbeing.playback(false, false)
-        NowPlayingWidget.player = null
-        NowPlayingWidget.draw(this)
         mediaSession?.run {
             player.release()
             release()

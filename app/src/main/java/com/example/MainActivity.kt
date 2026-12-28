@@ -114,7 +114,5 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         if (!isChangingConfigurations) AccentStore.syncLauncherIcon(this)
         // Widgets pick up a new accent, scene or resume point once you leave the app.
-        com.example.playback.ResumeWidget.refresh(this)
-        com.example.playback.NowPlayingWidget.draw(this)
     }
 }

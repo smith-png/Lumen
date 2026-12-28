@@ -204,7 +204,6 @@ object Wellbeing {
                 account()
                 visible = (visible - 1).coerceAtLeast(0)
                 schedule()
-                if (visible == 0) WellbeingWidget.update(app)
             }
 
             override fun onActivityCreated(activity: Activity, state: Bundle?) {}

@@ -113,9 +113,10 @@ internal fun SceneBackground(scene: Scene, progress: () -> Float, modifier: Modi
     still: Boolean = false,
     lift: () -> Float = { 0f }, // 1 keeps the sun above the immersive digits
     clock: Boolean = false, // the nature scenes use different skies for the clock
+    thumbnail: Boolean = false, // a small preview must not change the screen's day or night colours
 ) {
     if (scene >= Scene.AURORA) {
-        NatureBackground(scene, progress, clock, still, modifier)
+        NatureBackground(scene, progress, clock, still, modifier, thumbnail)
         return
     }
     var time by remember { mutableFloatStateOf(0f) }
@@ -301,7 +302,7 @@ internal fun SceneBackground(scene: Scene, progress: () -> Float, modifier: Modi
 internal var natureDay by mutableStateOf(true)
 
 @Composable
-private fun NatureBackground(scene: Scene, progress: () -> Float, clock: Boolean, still: Boolean, modifier: Modifier) {
+private fun NatureBackground(scene: Scene, progress: () -> Float, clock: Boolean, still: Boolean, modifier: Modifier, thumbnail: Boolean = false) {
     val art = remember(scene) { NatureArt(scene.ordinal - Scene.AURORA.ordinal) }
     val target by rememberUpdatedState(progress)
     val isClock by rememberUpdatedState(clock)
@@ -330,7 +331,7 @@ private fun NatureBackground(scene: Scene, progress: () -> Float, clock: Boolean
             native.scale(density, density)
             val day = art.draw(native, size.width / density, size.height / density, minOf(density, 2f), t, p, isClock)
             native.restore()
-            if (day != natureDay) natureDay = day
+            if (!thumbnail && day != natureDay) natureDay = day
         }
     }
 }
