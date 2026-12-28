@@ -37,12 +37,13 @@ private val shades = listOf(1f, 0.7f, 0.45f, 0.25f)
 class WellbeingActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        setContent {
-            LumenTheme {
-                LumenPage(HomeModule.WELLBEING) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { WellbeingPage() } }
-            }
-        }
+        startActivity(
+            android.content.Intent(this, com.example.MainActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra("module", "WELLBEING")
+                .putExtra("mode", intent.getIntExtra("mode", 0)),
+        )
+        finish()
     }
 }
 

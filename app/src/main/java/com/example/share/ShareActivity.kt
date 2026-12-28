@@ -18,25 +18,13 @@ import com.example.ui.theme.LumenTheme
 class ShareActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (Build.VERSION.SDK_INT < 29) {
-            finish()
-            return
-        }
-        enableEdgeToEdge()
-        setContent {
-            LumenTheme {
-                LumenPage(HomeModule.SHARE) { Surface(Modifier.fillMaxSize()) { ShareScreen(onBack = ::finish) } }
-            }
-        }
-    }
-
-    override fun onDestroy() {
-        // Leaving while the code is still up removes the group. A transfer carries on.
-        val phase = ShareState.session.phase
-        if (Build.VERSION.SDK_INT >= 29 && isFinishing && (phase == Phase.STARTING || phase == Phase.SHOWING_CODE)) {
-            ShareService.cancel(this)
-        }
-        super.onDestroy()
+        startActivity(
+            android.content.Intent(this, com.example.MainActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra("module", "SHARE")
+                .putExtra("mode", intent.getIntExtra("mode", 0)),
+        )
+        finish()
     }
 
     companion object {

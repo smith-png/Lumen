@@ -77,7 +77,7 @@ internal fun ModuleHost(
                                 (context as? Activity)?.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
                             }
                         }
-                        TimeScreen(timerMode, onBack = onClose)
+                        key(timerMode) { TimeScreen(timerMode, onBack = onClose) }
                     }
                     HomeModule.MEDIA -> Unit
                 }

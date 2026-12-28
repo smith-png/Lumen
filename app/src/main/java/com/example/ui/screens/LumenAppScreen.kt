@@ -148,9 +148,11 @@ fun LumenAppScreen(
     }
     var modulePage by rememberSaveable { mutableStateOf<HomeModule?>(null) }
     var timerMode by rememberSaveable { mutableIntStateOf(0) }
+    var resumePlayer by rememberSaveable { mutableStateOf(false) } // a page was opened over a video
     var defaultOpened by rememberSaveable { mutableStateOf(external) }
     val openModule: (HomeModule) -> Unit = { module ->
         // Other modules sit over the page you came from, so Back returns there.
+        resumePlayer = false
         if (module == HomeModule.MEDIA) {
             showHome = false
             modulePage = null
@@ -162,7 +164,14 @@ fun LumenAppScreen(
     LaunchedEffect(HomeRoute.module, HomeRoute.settings, HomeRoute.home) {
         HomeRoute.module?.let {
             defaultOpened = true
+            val overPlayer = uiState.isPlayerFullScreen && uiState.playbackSession != null
             openModule(it)
+            timerMode = HomeRoute.timerMode
+            HomeRoute.timerMode = 0
+            if (overPlayer) {
+                viewModel.minimizePlayer()
+                resumePlayer = true
+            }
             HomeRoute.module = null
         }
         HomeRoute.settings?.let {
@@ -190,6 +199,8 @@ fun LumenAppScreen(
     }
 
     var mediaController by remember { mutableStateOf<MediaController?>(null) }
+    // A page opened over a video pauses it until you come back.
+    LaunchedEffect(resumePlayer) { if (resumePlayer) mediaController?.pause() }
     var preparedSessionId by remember { mutableStateOf<Long?>(null) }
     var isPlaybackActive by remember { mutableStateOf(false) }
 
@@ -509,7 +520,14 @@ fun LumenAppScreen(
                                     }
                                 }
 
-                                BackHandler(modulePage != null) { modulePage = null }
+                                val closeModule: () -> Unit = {
+                                    modulePage = null
+                                    if (resumePlayer) {
+                                        resumePlayer = false
+                                        viewModel.expandPlayer()
+                                    }
+                                }
+                                BackHandler(modulePage != null, closeModule)
                                 AnimatedContent(
                                     targetState = modulePage,
                                     transitionSpec = {
@@ -527,7 +545,7 @@ fun LumenAppScreen(
                                         onOpenSettings = { settingsPage = it },
                                     ) {
                                         val page: @Composable () -> Unit = {
-                                            ModuleHost(open, timerMode, miniPlayerSession != null, miniBarContent) { modulePage = null }
+                                            ModuleHost(open, timerMode, miniPlayerSession != null, miniBarContent, closeModule)
                                         }
                                         if (isTablet) {
                                             ModuleRailFrame(

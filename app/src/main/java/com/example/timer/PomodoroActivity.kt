@@ -16,17 +16,12 @@ import com.example.ui.theme.LumenTheme
 class PomodoroActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        Pomodoro.load(this)
-        CountdownTimer.load(this)
-        if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-        val start = intent.getIntExtra("mode", 0)
-        setContent {
-            LumenTheme {
-                Surface(Modifier.fillMaxSize()) {
-                    LumenPage(HomeModule.TIMERS) { TimeScreen(start, onBack = ::finish) }
-                }
-            }
-        }
+        startActivity(
+            android.content.Intent(this, com.example.MainActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra("module", "TIMERS")
+                .putExtra("mode", intent.getIntExtra("mode", 0)),
+        )
+        finish()
     }
 }

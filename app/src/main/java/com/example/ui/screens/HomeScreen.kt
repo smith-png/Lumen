@@ -304,9 +304,11 @@ internal object HomeRoute {
     var module by mutableStateOf<HomeModule?>(null)
     var settings by mutableStateOf<SettingsPage?>(null)
     var home by mutableStateOf(false)
+    var timerMode = 0
 
     fun read(intent: Intent?) {
         if (intent == null) return
+        timerMode = intent.getIntExtra("mode", 0)
         intent.getStringExtra("module")?.let { name -> module = HomeModule.entries.firstOrNull { it.name == name } }
         intent.getStringExtra("settings")?.let { name -> settings = SettingsPage.entries.firstOrNull { it.name == name } }
         if (intent.getBooleanExtra("home", false)) home = true
