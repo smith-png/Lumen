@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import kotlin.math.*
 
 internal enum class Scene(
@@ -24,6 +25,10 @@ internal enum class Scene(
     NIGHT("Moonlit night", Color(0xFF0A1130), Color(0xFF1D2C58), Color(0xFFF3EFD9), Color(0xFF060C22), Color(0xFF3A508C)),
     CITY("City skyline", Color(0xFF4A3A70), Color(0xFFF0A27C), Color.Transparent, Color(0xFF141028), Color(0xFF553A6E)),
     OCEAN("Ocean sunset", Color(0xFF7B5A92), Color(0xFFF6A466), Color(0xFFFFE3A0), Color(0xFF2C3570), Color(0xFF8A5A78)),
+    AURORA("Aurora night", Color(0xFF07102C), Color(0xFF173258), Color(0xFFF3EFD9), Color(0xFF070F22), Color(0xFF3CE1BE)),
+    CHERRY("Cherry blossom", Color(0xFF9DB8D6), Color(0xFFE9E4E2), Color(0xFFFFF6D6), Color(0xFF46343A), Color(0xFFE2B3BF)),
+    PINE("Pine forest", Color(0xFF9DB8D6), Color(0xFFE9E4E2), Color(0xFFFFF6D6), Color(0xFF0A1E1A), Color(0xFF34544E)),
+    RAIN("Rainforest", Color(0xFF9DB8D6), Color(0xFFE9E4E2), Color.Transparent, Color(0xFF124224), Color(0xFF407A46)),
 }
 
 /** Colours that stay readable over a scene. Layouts are untouched. */
@@ -69,6 +74,14 @@ internal fun SceneTheme(scene: Scene, content: @Composable () -> Unit) {
             surfaceContainerHigh = Color(0xB32A2555), secondaryContainer = Color(0xFF3D3670),
             onSurface = Color(0xFFFFF3E6), outlineVariant = Color(0x4DFFFFFF),
         )
+        // These follow the time of day, so the ink follows the sky.
+        Scene.AURORA, Scene.CHERRY, Scene.PINE, Scene.RAIN -> if (natureDay) lightColorScheme(
+            primary = Color(0xFF4B3F86), onSurface = Color(0xFF2D1F3D), onSurfaceVariant = Color(0xFF3F3352),
+            surfaceContainerLow = Color(0xB8FFFFFF), surfaceContainer = Color(0xD9FFF8F4), outlineVariant = Color(0x592D1F3D),
+        ) else darkColorScheme(
+            primary = Color(0xFFFFCF7A), onPrimary = Color(0xFF1C1740), onSurface = Color(0xFFFFF5EA),
+            surfaceContainerLow = Color(0x9E161230), surfaceContainer = Color(0xD9161230), outlineVariant = Color(0x4DFFFFFF),
+        )
     }
     // Colours glide when the scene or theme changes.
     @Composable
@@ -102,7 +115,12 @@ internal fun noise(a: Int, b: Int): Float {
 internal fun SceneBackground(scene: Scene, progress: () -> Float, modifier: Modifier = Modifier,
     still: Boolean = false,
     lift: () -> Float = { 0f }, // 1 keeps the sun above the immersive digits
+    clock: Boolean = false, // the nature scenes use different skies for the clock
 ) {
+    if (scene >= Scene.AURORA) {
+        NatureBackground(scene, progress, clock, still, modifier)
+        return
+    }
     var time by remember { mutableFloatStateOf(0f) }
     // The sun is read every frame, so it moves evenly. After a reset it sets, then rises from the start.
     val target by rememberUpdatedState(progress)
@@ -278,6 +296,44 @@ internal fun SceneBackground(scene: Scene, progress: () -> Float, modifier: Modi
                 alpha = appear,
             )
             n -= spacing
+        }
+    }
+}
+
+/** True while the showing nature scene has a light sky. */
+internal var natureDay by mutableStateOf(true)
+
+@Composable
+private fun NatureBackground(scene: Scene, progress: () -> Float, clock: Boolean, still: Boolean, modifier: Modifier) {
+    val art = remember(scene) { NatureArt(scene.ordinal - Scene.AURORA.ordinal) }
+    val target by rememberUpdatedState(progress)
+    val isClock by rememberUpdatedState(clock)
+    var time by remember(scene) { mutableFloatStateOf(0f) }
+    var shown by remember(scene) { mutableFloatStateOf(progress().coerceIn(0f, 1f)) }
+    LaunchedEffect(scene, still) {
+        if (still) return@LaunchedEffect
+        val start = withFrameNanos { it }
+        var last = start
+        while (true) withFrameNanos { frame ->
+            val step = ((frame - last) / 1e9f).coerceIn(0f, 0.05f)
+            last = frame
+            time = (frame - start) / 1e9f
+            var gap = target().coerceIn(0f, 1f) - shown
+            if (isClock && abs(gap) > 0.5f) gap -= sign(gap) // the short way round midnight
+            shown += gap * (1f - exp(-2.5f * step)) // reset and jumps glide
+            if (isClock) shown = (shown + 1f) % 1f
+        }
+    }
+    Canvas(modifier) {
+        val p = if (still) target().coerceIn(0f, 1f) else shown
+        val t = time // read here, so each frame redraws
+        drawIntoCanvas {
+            val native = it.nativeCanvas
+            native.save()
+            native.scale(density, density)
+            val day = art.draw(native, size.width / density, size.height / density, minOf(density, 2f), t, p, isClock)
+            native.restore()
+            if (day != natureDay) natureDay = day
         }
     }
 }

@@ -182,6 +182,7 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
         Scene.DUSK -> false
         Scene.MOUNTAIN -> true
         Scene.NIGHT, Scene.CITY, Scene.OCEAN -> false
+        Scene.AURORA, Scene.CHERRY, Scene.PINE, Scene.RAIN -> natureDay
     }
     SideEffect {
         (view.context as? Activity)?.window?.let {
@@ -212,7 +213,7 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
                     .toNanoOfDay() / 86_400e9f
             }
         }
-        SceneBackground(shownScene, sunAt, Modifier.fillMaxSize())
+        SceneBackground(shownScene, sunAt, Modifier.fillMaxSize(), clock = mode == 2)
     }
     }
     Box(Modifier.fillMaxSize().onGloballyPositioned { rootAt = it.positionInRoot() }) {
