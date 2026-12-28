@@ -3,8 +3,8 @@ package com.example.timer
 import android.graphics.*
 import kotlin.math.*
 
-/** Aurora and rainforest, ported from the approved HTML prototype. */
-internal class NatureArt(private val scene: Int) { // 0 aurora, 1 rain
+/** Aurora, ported from the approved HTML prototype. */
+internal class NatureArt(private val scene: Int) { // 0 aurora
     private var c = Canvas()
     private var w = 0f
     private var h = 0f
@@ -22,7 +22,7 @@ internal class NatureArt(private val scene: Int) { // 0 aurora, 1 rain
     /** Draws one frame in a w by h space. Returns true when the sky is light, so controls use dark ink. */
     fun draw(canvas: Canvas, width: Float, height: Float, scale: Float, t: Float, p: Float, clock: Boolean): Boolean {
         c = canvas; w = width; h = height; r = scale
-        return if (scene == 0) aurora(t, p, clock) else rain(t, p, clock)
+        return aurora(t, p, clock)
     }
 
     // ---- small helpers ----
@@ -185,60 +185,5 @@ internal class NatureArt(private val scene: Int) { // 0 aurora, 1 rain
             rn -= sp
         }
         return dayness > .6f
-    }
-
-    // ---- rainforest: lying on the forest floor, looking straight up ----
-    private fun leaf(x: Float, y: Float, len: Float, ang: Float, col: Int) {
-        c.save(); c.translate(x, y); c.rotate(ang * 57.3f)
-        path.reset(); path.moveTo(0f, 0f); path.quadTo(len * .45f, -len * .32f, len, 0f); path.quadTo(len * .45f, len * .32f, 0f, 0f)
-        c.drawPath(path, fill(col)); c.restore()
-    }
-    private fun rain(t: Float, time01: Float, clock: Boolean): Boolean {
-        // A countdown keeps one daylight, so the leaf layers are painted once. The clock still follows the day.
-        val e = env(if (clock) time01 else 0f, clock); val m = min(w, h); val cx = w / 2; val cy = h * .48f; val far = hypot(w, h) / 2
-        fun tone(col: Int, haze: Float) = mix(e.lit(col), e.low, haze)
-        fun px(ang: Float, d: Float) = cx + cos(ang) * d * if (w > h) 1.25f else 1f
-        fun py(ang: Float, d: Float) = cy + sin(ang) * d
-        fun ring(id: String, n: Int, inner: Float, size: Float, col: Int, haze: Float) = layer(id, e.key) {
-            for (i in 0 until n) {
-                val ang = nz(i, n) * 6.283f; val d = far * (inner + (1.05f - inner) * nz(n, i).pow(.7f))
-                for (j in 0 until 8) leaf(px(ang, d), py(ang, d), m * size * (.6f + .7f * nz(i, j)), j * .79f + nz(j, i), tone(mix(col, rgb(140, 184, 60), nz(i, j + 3) * .4f), haze))
-            }
-        }
-        fun sway(b: Bitmap, i: Int) {
-            c.save(); c.rotate(sin(t * .35f + i * 2) * .008f * i * 57.3f, cx, cy)
-            val s = 1.05f + sin(t * .5f + i) * .006f * i; c.scale(s, s, cx, cy); blit(b); c.restore()
-        }
-        blit(layer("upSky", e.key) { sky(e, clock, h, false) })
-        sway(ring("far", 520, .27f, .055f, rgb(64, 122, 70), .45f), 1)
-        sway(ring("mid", 300, .47f, .075f, rgb(36, 96, 52), .18f), 2)
-        for (i in 0 until 46) {
-            val u = mod(nz(i, 331) + t * (.18f + .14f * nz(i, 332)), 1f); val ang = nz(i, 333) * 6.283f; val d = far * (.02f + u * u)
-            val d2 = d + u * u * m * .05f
-            c.drawLine(px(ang, d), py(ang, d), px(ang, d2), py(ang, d2), line(a(rgb(230, 246, 255), .5f * u), .5f + u * 2.5f))
-        }
-        sway(ring("near", 120, .74f, .11f, rgb(18, 66, 36), 0f), 3)
-        for (i in 0 until 5) {
-            val ang = i * 1.3f + .5f; val x = px(ang, far * 1.02f); val y = py(ang, far * 1.02f)
-            val dir = atan2(cy - y, cx - x) + sin(t * .6f + i) * .04f; val len = m * .42f
-            for (j in 1 until 14) {
-                val u = j / 14f; val lx = x + cos(dir) * len * u; val ly = y + sin(dir) * len * u + sin(u * 3) * len * .08f
-                for (side in intArrayOf(-1, 1)) leaf(lx, ly, len * .3f * (1 - u * .7f), dir + side * .9f, tone(rgb(30, 88 + i * 6, 44), 0f))
-            }
-        }
-        val wings = pal("3296f0 1e64c8", "faaa3c d6701e", "f5f5eb bec8be")
-        for (b in 0 until 3) {
-            fun fx(u: Float) = cx + sin(u * (.19f + b * .04f) + b * 2.1f) * w * (.36f - b * .06f)
-            fun fy(u: Float) = cy + sin(u * (.31f + b * .05f) + b * 4) * h * (.27f + b * .03f)
-            val x = fx(t); val y = fy(t); val flap = .25f + .75f * abs(sin(t * (6 + b) + b)); val s = m * (.03f - b * .004f)
-            c.save(); c.translate(x, y); c.rotate((atan2(fy(t + .3f) - y, fx(t + .3f) - x) + PI.toFloat() / 2) * 57.3f)
-            for (d in intArrayOf(-1, 1)) {
-                val base = if (d < 0) PI.toFloat() else 0f
-                leaf(0f, 0f, s * (.3f + 1.1f * flap), base - d * .45f, tone(wings[b][0], 0f))
-                leaf(0f, 0f, s * (.3f + .8f * flap), base + d * .65f, tone(wings[b][1], 0f))
-            }
-            c.restore()
-        }
-        return e.night < .3f
     }
 }

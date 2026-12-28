@@ -26,7 +26,6 @@ internal enum class Scene(
     CITY("City skyline", Color(0xFF4A3A70), Color(0xFFF0A27C), Color.Transparent, Color(0xFF141028), Color(0xFF553A6E)),
     OCEAN("Ocean sunset", Color(0xFF7B5A92), Color(0xFFF6A466), Color(0xFFFFE3A0), Color(0xFF2C3570), Color(0xFF8A5A78)),
     AURORA("Aurora night", Color(0xFF07102C), Color(0xFF173258), Color(0xFFF3EFD9), Color(0xFF070F22), Color(0xFF3CE1BE)),
-    RAIN("Rainforest", Color(0xFF9DB8D6), Color(0xFFE9E4E2), Color.Transparent, Color(0xFF124224), Color(0xFF407A46)),
 }
 
 /** Colours that stay readable over a scene. Layouts are untouched. */
@@ -73,7 +72,7 @@ internal fun SceneTheme(scene: Scene, content: @Composable () -> Unit) {
             onSurface = Color(0xFFFFF3E6), outlineVariant = Color(0x4DFFFFFF),
         )
         // These follow the time of day, so the ink follows the sky.
-        Scene.AURORA, Scene.RAIN -> if (natureDay) lightColorScheme(
+        Scene.AURORA -> if (natureDay) lightColorScheme(
             primary = Color(0xFF4B3F86), onSurface = Color(0xFF2D1F3D), onSurfaceVariant = Color(0xFF3F3352),
             surfaceContainerLow = Color(0xB8FFFFFF), surfaceContainer = Color(0xD9FFF8F4), outlineVariant = Color(0x592D1F3D),
         ) else darkColorScheme(
@@ -318,8 +317,7 @@ private fun NatureBackground(scene: Scene, progress: () -> Float, clock: Boolean
             time = (frame - start) / 1e9f
             var gap = target().coerceIn(0f, 1f) - shown
             if (isClock && abs(gap) > 0.5f) gap -= sign(gap) // the short way round midnight
-            // Rainforest does not glide: every in-between colour would repaint all its leaves.
-            shown += if (scene == Scene.RAIN) gap else gap * (1f - exp(-2.5f * step)) // reset and jumps glide
+            shown += gap * (1f - exp(-2.5f * step)) // reset and jumps glide
             if (isClock) shown = (shown + 1f) % 1f
         }
     }

@@ -184,7 +184,7 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
         Scene.DUSK -> false
         Scene.MOUNTAIN -> true
         Scene.NIGHT, Scene.CITY, Scene.OCEAN -> false
-        Scene.AURORA, Scene.RAIN -> natureDay
+        Scene.AURORA -> natureDay
     }
     SideEffect {
         (view.context as? Activity)?.window?.let {
@@ -228,7 +228,8 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
     // Stays composed under the immersive view, so the ticks and digit positions survive.
     BoxWithConstraints(
         Modifier.fillMaxSize()
-            .windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility)
+            // The bottom inset is applied inside each layout, so scrolling content reaches the screen edge.
+            .windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility.only(androidx.compose.foundation.layout.WindowInsetsSides.Top + androidx.compose.foundation.layout.WindowInsetsSides.Horizontal))
             .graphicsLayer { alpha = if (covered) 0f else 1f }
             .then(if (immersive) Modifier else Modifier.swipeUp({ upPull = it }) { immersive = true })
             .then(if (covered) Modifier.clearAndSetSemantics {} else Modifier),
@@ -267,7 +268,7 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
             else PanelCard("Calendar") { CalendarCard(today(now)) }
         }
         if (wide) {
-            Column(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility.only(androidx.compose.foundation.layout.WindowInsetsSides.Bottom))) {
             header()
             Column(
                 Modifier.weight(1f).padding(start = 24.dp, end = 24.dp, top = 10.dp, bottom = 24.dp),
@@ -352,7 +353,7 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
             Column(slide(0f, 0f).fillMaxSize().verticalScroll(rememberScrollState())) {
             header()
             Column(
-                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 20.dp),
+                Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility.only(androidx.compose.foundation.layout.WindowInsetsSides.Bottom)).padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {

@@ -82,7 +82,7 @@ internal fun ModuleHost(
                     HomeModule.MEDIA -> Unit
                 }
             }
-            Box(Modifier.navigationBarsPadding()) { if (miniPlayerShown) miniPlayer() }
+            if (miniPlayerShown) Box(Modifier.navigationBarsPadding()) { miniPlayer() }
         }
     }
 }

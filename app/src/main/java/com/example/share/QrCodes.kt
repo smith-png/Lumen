@@ -74,5 +74,9 @@ internal fun QrScanner(accept: (String) -> Boolean, modifier: Modifier = Modifie
             worker.shutdown()
         }
     }
-    AndroidView({ PreviewView(it).also { view -> view.controller = controller } }, modifier)
+    AndroidView({ PreviewView(it).also { view ->
+        // TextureView draws correctly inside clipped, animated Compose layouts.
+        view.implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+        view.controller = controller
+    } }, modifier)
 }

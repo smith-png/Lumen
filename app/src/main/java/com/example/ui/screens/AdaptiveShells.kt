@@ -278,8 +278,11 @@ internal fun TabletRailFrame(
             }
             Box(
                 Modifier.weight(1f).fillMaxHeight().then(
-                    if (bare) Modifier else Modifier.padding(top = 4.dp, end = 8.dp, bottom = 8.dp).clip(panelShape)
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, panelShape),
+                    if (bare) Modifier else Modifier.padding(top = 4.dp, end = 8.dp, bottom = 8.dp)
+                        // Content sits inside the border, so bright scenes can't bleed past its curved edge.
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, panelShape)
+                        .padding(1.dp)
+                        .clip(RoundedCornerShape(23.dp)),
                 ),
             ) {
                 // The rail already has the menu button, so pages leave theirs out.
