@@ -140,7 +140,7 @@ private fun MenuRow(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ThemeSwitch() {
+internal fun ThemeSwitch() {
     val context = LocalContext.current
     val haptics = rememberLumenHaptics()
     HorizontalDivider(Modifier.padding(horizontal = 12.dp))

@@ -156,9 +156,8 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
             }
         }
     }
-    // Read outside SceneTheme, so "None" shows the app's own light, dark or pure black background.
-    val plain = MaterialTheme.colorScheme.background
-    if (picking) SceneTheme(scene) { ScenePicker(scene, plain) { picking = false } }
+    // Outside SceneTheme on purpose: the panel follows the app theme, like the menu.
+    if (picking) ScenePicker(scene) { picking = false }
 
     // 0 is the normal screen, 1 is immersive. Reversing mid-way carries on from the current value.
     val progress by animateFloatAsState(
@@ -1018,54 +1017,88 @@ private fun Modifier.swipeUp(onPull: (Float) -> Unit, onSwipe: () -> Unit): Modi
     }
 }
 
-/** Scene thumbnails and the theme: a bottom sheet on a phone, a side panel on a tablet. */
+/** Scenes, styled like the menu: a side panel on a tablet, a bottom sheet on a phone. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ScenePicker(current: Scene, plain: Color, onDone: () -> Unit) {
+private fun ScenePicker(current: Scene, onDone: () -> Unit) {
     val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 720
-    val body: @Composable () -> Unit = {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Scene", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                TextButton(onDone) { Text("Done") }
+    val accent = MaterialTheme.colorScheme.primary
+    val rows: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
+        Text(
+            "Scene", Modifier.padding(24.dp, 20.dp),
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
+        )
+        HorizontalDivider(Modifier.padding(horizontal = 12.dp))
+        Column(Modifier.weight(1f, fill = wide).verticalScroll(rememberScrollState()).padding(12.dp)) {
+            Scene.entries.forEach { s ->
+                NavigationDrawerItem(
+                    label = { Text(s.label, style = MaterialTheme.typography.titleMedium) },
+                    icon = { SceneSwatch(s) },
+                    selected = s == current,
+                    onClick = { TimerPrefs.updateScene(s.ordinal) },
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+                    colors = NavigationDrawerItemDefaults.colors(
+                        selectedContainerColor = accent.copy(alpha = 0.14f),
+                        selectedTextColor = accent,
+                    ),
+                )
             }
-            val columns = if (wide) 2 else 3
-            Scene.entries.chunked(columns).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEach { s ->
-                        val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
-                        androidx.compose.foundation.layout.Box(
-                            Modifier.weight(1f).height(84.dp).clip(shape)
-                                .background(plain)
-                                .border(3.dp, if (s == current) MaterialTheme.colorScheme.primary else Color.Transparent, shape)
-                                .clickable { TimerPrefs.updateScene(s.ordinal) },
-                            contentAlignment = Alignment.BottomCenter,
-                        ) {
-                            // The same drawing code as the full screen, held still.
-                            if (s != Scene.OFF) SceneBackground(s, { 0.4f }, Modifier.fillMaxSize(), still = true, thumbnail = true)
-                            Text(
-                                s.label, Modifier.fillMaxWidth().background(Color(0x73000000)).padding(4.dp), color = Color.White,
-                                style = MaterialTheme.typography.labelMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            )
-                        }
-                    }
-                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-            ThemeChip()
         }
+        com.example.ui.components.ThemeSwitch()
     }
     if (wide) {
+        var shown by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { shown = true }
         Dialog(onDone, DialogProperties(usePlatformDefaultWidth = false)) {
             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
                 androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().clickable(onClick = onDone))
-                Surface(
-                    Modifier.align(Alignment.CenterEnd).width(360.dp).fillMaxHeight(),
-                    color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 1f),
-                ) { body() }
+                androidx.compose.animation.AnimatedVisibility(
+                    shown, Modifier.align(Alignment.CenterEnd),
+                    enter = androidx.compose.animation.slideInHorizontally { it },
+                ) {
+                    Surface(
+                        Modifier.width(300.dp).fillMaxHeight(),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ) { Column(content = rows) }
+                }
             }
         }
     } else {
-        ModalBottomSheet(onDone, containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 1f)) { body() }
+        ModalBottomSheet(onDone, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) { rows() }
+    }
+}
+
+/** A small stand-in for a scene: its sky, sun or moon, and horizon. */
+@Composable
+private fun SceneSwatch(scene: Scene) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+    val outline = MaterialTheme.colorScheme.outlineVariant
+    val plain = MaterialTheme.colorScheme.background
+    androidx.compose.foundation.Canvas(Modifier.width(56.dp).height(44.dp).clip(shape).border(1.dp, outline, shape)) {
+        val w = size.width
+        val h = size.height
+        fun at(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(w * x, h * y)
+        fun block(x: Float, y: Float, width: Float, color: Color) =
+            drawRect(color, at(x, y), androidx.compose.ui.geometry.Size(w * width, h * (1f - y)))
+        if (scene == Scene.OFF) {
+            drawRect(plain)
+            return@Canvas
+        }
+        drawRect(Brush.verticalGradient(listOf(scene.top, scene.low)))
+        drawCircle(scene.orb, h * 0.13f, at(0.68f, 0.32f))
+        when (scene) {
+            Scene.CITY -> {
+                block(0.05f, 0.45f, 0.25f, scene.near)
+                block(0.34f, 0.62f, 0.22f, scene.far)
+                block(0.62f, 0.52f, 0.3f, scene.near)
+                block(0f, 0.8f, 1f, scene.near)
+            }
+            Scene.OCEAN -> block(0f, 0.62f, 1f, scene.near)
+            else -> {
+                drawCircle(scene.far, w * 0.5f, at(0.25f, 1.25f))
+                drawCircle(scene.near, w * 0.55f, at(0.85f, 1.45f))
+            }
+        }
     }
 }
