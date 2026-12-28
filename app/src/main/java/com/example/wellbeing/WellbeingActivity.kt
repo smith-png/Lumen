@@ -1,5 +1,10 @@
 package com.example.wellbeing
 
+import com.example.ui.components.LumenPage
+import com.example.ui.components.AppMenuButton
+import com.example.ui.screens.HomeModule
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.alpha
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -35,14 +40,14 @@ class WellbeingActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             LumenTheme {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Page(::finish) }
+                LumenPage(HomeModule.WELLBEING) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Page() } }
             }
         }
     }
 }
 
 @Composable
-private fun Page(onBack: () -> Unit) {
+private fun Page() {
     val context = LocalContext.current
     var now by remember { mutableLongStateOf(0L) }
     LaunchedEffect(Unit) {
@@ -52,14 +57,20 @@ private fun Page(onBack: () -> Unit) {
         }
     }
     val today = LocalDate.now().toEpochDay()
-    // Six days back to today, then the seven days before those.
-    val week = remember(now) { (6 downTo 0).map { Wellbeing.day(context, today - it) } }
-    val previous = remember(now) { (13 downTo 7).map { Wellbeing.day(context, today - it) } }
-    val current = week.last()
+    var back by remember { mutableIntStateOf(0) } // weeks before this one
+    var picked by remember { mutableIntStateOf(6) }
+    val oldest = (Wellbeing.keepDays(context) - 1) / 7
+    val end = today - back * 7L
+    val week = remember(now, back) { (6 downTo 0).map { Wellbeing.day(context, end - it) } }
+    val previous = remember(now, back) { (13 downTo 7).map { Wellbeing.day(context, end - it) } }
+    val current = week[picked]
+    val date = end - 6 + picked
+    val name = if (date == today) "Today" else LocalDate.ofEpochDay(date)
+        .format(java.time.format.DateTimeFormatter.ofPattern("EEE, d MMM"))
 
     Column(Modifier.fillMaxSize().systemBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onBack) { Icon(Ph.ArrowLeft, "Back") }
+            AppMenuButton()
             Text("Digital wellbeing", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
             IconButton({
                 context.startActivity(
@@ -73,37 +84,42 @@ private fun Page(onBack: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Block("Today") {
-                Text(usageTime(Wellbeing.total(current)), style = MaterialTheme.typography.displaySmall)
+            Block(name) {
+                Text(usageTime(areas.sumOf { current.optLong(it.first) / 60_000L } * 60_000L), style = MaterialTheme.typography.displaySmall)
                 areas.forEachIndexed { i, (key, label) -> Line(label, usageTime(current.optLong(key)), shades[i]) }
                 Line("Background playback", usageTime(current.optLong("bg")))
                 val limit = Wellbeing.setting(context, "gameLimit")
                 if (limit > 0) Goal("Game limit", current.optLong("games"), limit)
             }
-            Block("This week") {
-                Chart(week, today)
+            Block(if (back == 0) "This week" else "Earlier") {
+                Chart(week, end, picked) { picked = it }
+                Row {
+                    TextButton({ back++; picked = 6 }, enabled = back < oldest) { Text("Previous week") }
+                    Spacer(Modifier.weight(1f))
+                    TextButton({ back--; picked = 6 }, enabled = back > 0) { Text("Next week") }
+                }
                 val thisWeek = week.sumOf { Wellbeing.total(it) }
                 val lastWeek = previous.sumOf { Wellbeing.total(it) }
                 Text(
                     when {
                         Wellbeing.keepDays(context) < 14 -> "Keep 2 weeks or more to compare with last week."
-                        lastWeek == 0L -> "No data from last week yet."
+                        lastWeek == 0L -> "No data from the week before."
                         else -> usageTime(kotlin.math.abs(thisWeek - lastWeek)) +
-                            (if (thisWeek >= lastWeek) " more" else " less") + " than last week"
+                            (if (thisWeek >= lastWeek) " more" else " less") + " than the week before"
                     },
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
             Block("Focus") {
-                Line("Pomodoro sessions today", current.optLong("sessions").toString())
-                Line("Focus time today", usageTime(current.optLong("focus")))
+                Line("Pomodoro sessions", current.optLong("sessions").toString())
+                Line("Focus time", usageTime(current.optLong("focus")))
                 Line("Current streak", Wellbeing.streak(context).let { if (it == 1) "1 day" else "$it days" })
                 val goal = Wellbeing.setting(context, "focusGoal")
                 if (goal > 0) Goal("Daily goal", current.optLong("focus"), goal)
             }
             Block("Watching and listening") {
-                Line("Video today", usageTime(current.optLong("video")))
-                Line("Music today", usageTime(current.optLong("music")))
+                Line("Video", usageTime(current.optLong("video")))
+                Line("Music", usageTime(current.optLong("music")))
                 Line("Late night, 11 pm to 5 am", usageTime(current.optLong("late")))
             }
         }
@@ -144,11 +160,14 @@ private fun Goal(label: String, spent: Long, minutes: Int) {
 }
 
 @Composable
-private fun Chart(week: List<JSONObject>, today: Long) {
+private fun Chart(week: List<JSONObject>, end: Long, picked: Int, onPick: (Int) -> Unit) {
     val most = week.maxOf { Wellbeing.total(it) }.coerceAtLeast(60_000L)
     Row(Modifier.fillMaxWidth().height(160.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         week.forEachIndexed { index, day ->
-            Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                Modifier.weight(1f).fillMaxHeight().clickable { onPick(index) }.alpha(if (index == picked) 1f else 0.45f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 Column(
                     Modifier.weight(1f).fillMaxWidth(),
                     verticalArrangement = Arrangement.Bottom,
@@ -164,7 +183,7 @@ private fun Chart(week: List<JSONObject>, today: Long) {
                     }
                 }
                 Text(
-                    LocalDate.ofEpochDay(today - 6 + index).dayOfWeek
+                    LocalDate.ofEpochDay(end - 6 + index).dayOfWeek
                         .getDisplayName(TextStyle.NARROW, Locale.getDefault()),
                     style = MaterialTheme.typography.labelMedium,
                 )

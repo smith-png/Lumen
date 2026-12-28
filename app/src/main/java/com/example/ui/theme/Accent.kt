@@ -45,21 +45,37 @@ object AccentStore {
     var themeMode by mutableStateOf("System")
         private set
 
+    /** Android 12+: lets the system's own launch frame follow the in-app theme. */
+    private fun applyNight(context: Context) {
+        if (android.os.Build.VERSION.SDK_INT < 31) return
+        val ui = context.getSystemService(android.app.UiModeManager::class.java)
+        ui.setApplicationNightMode(
+            when {
+                themeMode == "Dark" || (themeMode == "System" && amoled) -> android.app.UiModeManager.MODE_NIGHT_YES
+                themeMode == "Light" -> android.app.UiModeManager.MODE_NIGHT_NO
+                else -> android.app.UiModeManager.MODE_NIGHT_AUTO
+            },
+        )
+    }
+
     fun setTheme(context: Context, mode: String) {
         themeMode = mode
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("theme", mode).apply()
+        applyNight(context)
     }
 
     fun setAmoled(context: Context, enabled: Boolean) {
         amoled = enabled
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putBoolean("amoled", enabled).apply()
+        applyNight(context)
     }
 
     fun load(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         amoled = prefs.getBoolean("amoled", false)
         themeMode = prefs.getString("theme", "System") ?: "System"
+        applyNight(context)
         val saved = prefs.getString(KEY, null)
         current = AccentColor.entries.firstOrNull { it.name == saved } ?: AccentColor.TEAL
     }

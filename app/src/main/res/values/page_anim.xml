@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="LumenPages" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/page_open_in</item>
+        <item name="android:activityOpenExitAnimation">@anim/page_open_out</item>
+        <item name="android:activityCloseEnterAnimation">@anim/page_close_in</item>
+        <item name="android:activityCloseExitAnimation">@anim/page_close_out</item>
+    </style>
+</resources>

@@ -385,51 +385,6 @@ internal fun DrawScope.drawOcean(time: Float, sink: Float, night: Float, lift: F
     fun oval(colour: Color, x: Float, y: Float, rx: Float, ry: Float, blend: BlendMode = BlendMode.SrcOver) =
         drawOval(colour, Offset(x - rx, y - ry), Size(rx * 2, ry * 2), blendMode = blend)
 
-    // Waves arrive in sets: three crests together, then calmer water.
-    val roll = time * 0.5f
-    val gap = 4.5f
-    val crest = Path()
-    val crestColour = lerp(low, Color(0xFFFFD6B4), 0.3f)
-    var set = ceil(roll / gap).toInt() + 4
-    while (set * gap + 2 > roll) {
-        for (k in 2 downTo 0) {
-            val m = set * gap + k * 0.75f - roll
-            if (m < -0.6f || m > 18f) continue
-            val d = exp(-m * 0.22f)
-            val strength = ((18 - m) / 6).coerceIn(0f, 1f) * (m + 0.6f).coerceIn(0f, 1f) *
-                (if (k == 1) 1f else if (k == 0) 0.7f else 0.6f)
-            val seed = set * 31 + k * 7
-            for (piece in -7..7) {
-                val id = seed * 17 + piece
-                if (noise(id, 41) < 0.3f) continue
-                val x = cx + (piece + (noise(id, 43) - 0.5f) * 0.9f) * w * 0.42f * d
-                val len = w * (0.1f + noise(id, 47) * 0.22f) * d
-                if (x + len < 0f || x - len > w) continue
-                val tall = (1 + d * 11 * (0.6f + noise(id, 53) * 0.6f)) * u
-                val y = horizon + d * sea + ((noise(id, 59) - 0.5f) * d * 14 + sin(time * 1.3f + id) * d * 2) * u
-                val tilt = (noise(id, 61) - 0.5f) * tall * 0.8f
-                fun shape(colour: Color, alpha: Float, top: Float, bottom: Float, dy: Float) {
-                    val base = y + dy
-                    crest.reset()
-                    crest.moveTo(x - len, base)
-                    crest.cubicTo(x - len * 0.4f, base - top * 0.3f + tilt, x - len * 0.15f, base - top, x + len * 0.1f, base - top * 0.8f)
-                    crest.cubicTo(x + len * 0.4f, base - top * 0.45f, x + len * 0.65f, base - tilt, x + len, base)
-                    crest.quadraticBezierTo(x, base + bottom, x - len, base)
-                    drawPath(
-                        crest,
-                        Brush.horizontalGradient(
-                            0f to colour.copy(alpha = 0f), 0.45f to colour.copy(alpha = alpha),
-                            1f to colour.copy(alpha = 0f), startX = x - len, endX = x + len,
-                        ),
-                    )
-                }
-                shape(Color(0xFF04061A), 0.55f * strength, tall * 0.25f, tall * 1.3f, tall * 0.25f) // trough
-                shape(crestColour, 0.42f * strength, tall, -tall * 0.45f, 0f) // lit crest
-            }
-        }
-        set--
-    }
-
     // The sun's reflection: broken slivers that reach further as time passes.
     val q = sink.coerceIn(0f, 1f)
     val reach = sea * (0.25f + 0.75f * q * q * (3 - 2 * q))
@@ -450,13 +405,12 @@ internal fun DrawScope.drawOcean(time: Float, sink: Float, night: Float, lift: F
         val half = r * (0.85f + d * 1.5f)
         val thick = (1 + d * 4) * u
         val sway = (wobble(n * 0.7f + time * 1.3f, 11) - 0.5f) * r * (0.2f + d * 1.4f)
-        val wave = sin(9f / (d + 0.09f) + time * 2.4f) * 0.5f + 0.5f
         repeat(3 + (d * 5).toInt()) { s ->
             val id = n * 13 + s
             val across = wobble(id + time * 0.55f, 13) * 2 - 1
             val flick = wobble(id * 3.7f + time * 2.2f, 17)
             val centre = 1 - abs(across) * 0.75f
-            val a = power * tail * centre * (0.3f + 0.7f * flick) * (0.45f + 0.55f * wave)
+            val a = power * tail * centre * (0.3f + 0.7f * flick) * 0.75f
             oval(
                 lerp(hot, Color(0xFFFFF0C8), flick * centre * 0.5f).copy(alpha = a * 0.85f),
                 cx + sway + across * half, y + (noise(id, 19) - 0.5f) * thick * 1.6f,

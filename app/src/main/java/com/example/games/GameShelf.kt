@@ -1,5 +1,6 @@
 package com.example.games
 
+import com.example.ui.components.AppMenuButton
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -30,7 +31,7 @@ internal fun Shelf(onBack: () -> Unit, onPlay: (Int) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        GameTopBar("Games", onBack)
+        GameTopBar("Games", onBack, menu = true)
         Row(
             Modifier.widthIn(max = 900.dp).fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -71,7 +72,9 @@ private fun GameCard(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(title, style = MaterialTheme.typography.titleLarge)
-        Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, minLines = 2)
+        val score = detail.removePrefix("Best ")
+        Text(if (score == detail) "–" else score, style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
+        Text(if (score == detail) detail else "Best", color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         Button(onClick, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(if (resume) "Continue" else "Play") }
     }
 }

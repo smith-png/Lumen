@@ -97,10 +97,12 @@ object CountdownTimer {
             endAt = System.currentTimeMillis() + left
             TimerAlarms.schedule(c, ALARM_ID, endAt)
             save(c)
+            AlarmState.ended = clockOf(steps[step - 1])
             TimerAlarms.ring(c, KIND_TIMER, "Step $step done. Next: ${lengthOf(total)}")
             return
         }
         // A finished sequence goes back to its start, ready to run again.
+        AlarmState.ended = clockOf(if (steps.size > 1) steps.sum() else total)
         if (steps.size > 1) {
             load(c, TimerSequence(sequence, steps.map { (it / 60_000L).toInt() }))
             TimerAlarms.ring(c, KIND_TIMER, "$sequence finished")

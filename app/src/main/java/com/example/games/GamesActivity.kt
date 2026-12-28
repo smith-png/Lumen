@@ -1,5 +1,9 @@
 package com.example.games
 
+import com.example.ui.components.LumenPage
+import com.example.ui.components.AppMenuButton
+import com.example.ui.screens.HomeModule
+import com.example.ui.components.MenuLock
 import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -35,7 +39,9 @@ class GamesActivity : ComponentActivity() {
                 // 0 is the shelf, 1 is 2048, 2 is the cube.
                 var playing by rememberSaveable { mutableIntStateOf(0) }
                 BackHandler(playing != 0) { playing = 0 }
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                LumenPage(HomeModule.GAMES) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    // Game swipes must not open the menu.
+                    SideEffect { MenuLock.locked = playing != 0 }
                     AnimatedContent(
                         playing,
                         transitionSpec = {
@@ -50,7 +56,7 @@ class GamesActivity : ComponentActivity() {
                             else -> Shelf(onBack = ::finish, onPlay = { playing = it })
                         }
                     }
-                }
+                } }
             }
         }
     }
@@ -58,9 +64,9 @@ class GamesActivity : ComponentActivity() {
 
 /** Back and title, top left on every games page. */
 @Composable
-internal fun GameTopBar(title: String, onBack: () -> Unit) {
+internal fun GameTopBar(title: String, onBack: () -> Unit, menu: Boolean = false) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onBack) { Icon(Ph.ArrowLeft, "Back") }
+        if (menu) AppMenuButton() else IconButton(onBack) { Icon(Ph.ArrowLeft, "Back") }
         Text(title, style = MaterialTheme.typography.headlineMedium)
     }
 }

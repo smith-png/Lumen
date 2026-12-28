@@ -78,10 +78,16 @@ object Pomodoro {
         if (endAt == 0L || System.currentTimeMillis() < endAt - 500L) return
         val wasFocus = phase == Phase.FOCUS
         if (wasFocus) com.example.wellbeing.Wellbeing.focusDone(c, total(Phase.FOCUS), endAt)
+        AlarmState.ended = clockOf(total(phase))
         advance(c)
         if (wasFocus && TimerPrefs.pauseMedia) PlayerTools.pauseRequest = true
         if (TimerPrefs.autoStart) start(c, silence = false)
         val done = if (wasFocus) "Focus done" else "Break over"
         TimerAlarms.ring(c, KIND_POMODORO, done + ". Next: " + phase.label)
     }
+}
+
+internal fun clockOf(ms: Long): String {
+    val s = ms / 1000
+    return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%02d:%02d".format(s / 60, s % 60)
 }

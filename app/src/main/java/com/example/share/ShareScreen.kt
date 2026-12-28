@@ -1,5 +1,6 @@
 package com.example.share
 
+import com.example.ui.components.AppMenuButton
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.lerp
@@ -147,7 +148,8 @@ internal fun ShareScreen(onBack: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton({ back() }) { Icon(Ph.ArrowLeft, "Back") }
+            if (session.phase == Phase.IDLE && !ready && !scanning) AppMenuButton()
+            else IconButton({ back() }) { Icon(Ph.ArrowLeft, "Back") }
             Text(
                 title, style = MaterialTheme.typography.headlineSmall, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp),
@@ -204,7 +206,9 @@ internal fun ShareScreen(onBack: () -> Unit) {
                             start(Want.RECEIVE)
                         }
                     }
-                    if (history.isNotEmpty()) {
+                    if (history.isEmpty()) {
+                        Note("Files you send and receive will show up here")
+                    } else {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text("Recent", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                             TextButton({
@@ -399,6 +403,7 @@ private fun Tile(title: String, detail: String, strong: Boolean, modifier: Modif
         contentColor = if (strong) scheme.onPrimary else scheme.onSurface,
     ) {
         Column(Modifier.padding(horizontal = 18.dp, vertical = 28.dp)) {
+            Icon(if (strong) Ph.ArrowUp else Ph.ArrowDown, null, Modifier.padding(bottom = 24.dp).size(36.dp))
             Text(title, style = MaterialTheme.typography.titleLarge)
             Text(detail, style = MaterialTheme.typography.bodySmall)
         }

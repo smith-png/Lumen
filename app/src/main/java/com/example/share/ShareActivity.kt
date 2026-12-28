@@ -1,5 +1,7 @@
 package com.example.share
 
+import com.example.ui.components.LumenPage
+import com.example.ui.screens.HomeModule
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -23,7 +25,7 @@ class ShareActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             LumenTheme {
-                Surface(Modifier.fillMaxSize()) { ShareScreen(onBack = ::finish) }
+                LumenPage(HomeModule.SHARE) { Surface(Modifier.fillMaxSize()) { ShareScreen(onBack = ::finish) } }
             }
         }
     }

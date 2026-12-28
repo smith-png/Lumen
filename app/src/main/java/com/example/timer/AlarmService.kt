@@ -9,9 +9,10 @@ import android.os.*
 import androidx.compose.runtime.*
 
 /** What is ringing right now; the full-screen page follows this. */
-internal data class Ring(val kind: Int, val detail: String, val alarm: Int = 0)
+internal data class Ring(val kind: Int, val detail: String, val alarm: Int = 0, val ended: String = AlarmState.ended)
 
 internal object AlarmState {
+    var ended = ""
     var current by mutableStateOf<Ring?>(null)
 }
 
@@ -192,6 +193,7 @@ class AlarmService : Service() {
         val ring = AlarmState.current
         quiet()
         AlarmState.current = null
+        AlarmState.ended = ""
         stopForeground(STOP_FOREGROUND_REMOVE)
         if (missed && ring != null) {
             getSystemService(NotificationManager::class.java)

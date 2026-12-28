@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
@@ -71,12 +72,14 @@ internal fun LumenSplashOverlay(animationsEnabled: Boolean, onPlayed: () -> Unit
 
     val pane = ImageBitmap.imageResource(AccentStore.current.pane)
     val measurer = rememberTextMeasurer()
+    val backdrop = MaterialTheme.colorScheme.background
+    val ink = MaterialTheme.colorScheme.onBackground
     val description = stringResource(R.string.cd_lumen_logo)
 
     Canvas(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(backdrop)
             // Swallow touches so nothing underneath reacts while the splash is up.
             .pointerInput(Unit) {
                 awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
@@ -92,7 +95,7 @@ internal fun LumenSplashOverlay(animationsEnabled: Boolean, onPlayed: () -> Unit
         val text = measurer.measure(
             text = "lumen",
             style = TextStyle(
-                color = LumenCream,
+                color = ink,
                 fontFamily = SyneFontFamily,
                 fontWeight = FontWeight.Medium,
                 // From dp, so the system font scale can't break the lockup.

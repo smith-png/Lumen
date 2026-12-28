@@ -224,7 +224,6 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
         }
         val header: @Composable () -> Unit = {
             Row(slide(0f, -2f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onBack) { Icon(Ph.ArrowLeft, "Back") }
                 AppMenuButton()
                 AnimatedContent(titles[mode], transitionSpec = { modeChange() }, label = "title") {
                     Text(it, style = MaterialTheme.typography.titleLarge)
