@@ -308,7 +308,7 @@ internal class Transfer(private val context: Context) {
                     ),
                 )
             }
-            update { it.copy(phase = Phase.AWAITING, count = files.size, total = total) }
+            update { it.copy(phase = Phase.AWAITING, count = files.size, total = total, offered = files.map { f -> f.name to f.size }) }
             socket.soTimeout = 120_000
             val reply = input.receive()
             if (reply.getString("type") != "ACCEPT") throw ShareException(reply.optString("reason", "Declined"))

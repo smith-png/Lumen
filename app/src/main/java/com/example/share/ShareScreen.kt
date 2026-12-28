@@ -154,19 +154,13 @@ internal fun ShareScreen(onBack: () -> Unit) {
         }
     }
     val wide = LocalConfiguration.current.screenWidthDp >= 840
-    Column(
-        Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        val home = session.phase == Phase.IDLE && !ready && !scanning
+    val home = session.phase == Phase.IDLE && !ready && !scanning
+    Column(Modifier.fillMaxSize().systemBarsPadding()) {
         PageHeader(title, back = if (home) null else ({ back() }))
-        Column(
-            Modifier.widthIn(max = if (wide && home) 1000.dp else 520.dp).fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            when {
-                scanning -> {
+        val area = Modifier.weight(1f).fillMaxWidth()
+        when {
+            scanning -> Panes(wide, area, left = {
+                Box(Modifier.widthIn(max = 420.dp)) {
                     QrScanner(
                         accept = { text ->
                             val invite = Invite.decode(text)
@@ -179,57 +173,69 @@ internal fun ShareScreen(onBack: () -> Unit) {
                             }
                             invite != null
                         },
-                        modifier = Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(RoundedCornerShape(28.dp)),
+                        modifier = Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(RoundedCornerShape(24.dp)),
                     )
-                    Note("Point at the code on the other device")
-                    Quiet("Cancel") { scanning = false }
+                    Canvas(Modifier.matchParentSize().padding(48.dp)) {
+                        val arm = 40.dp.toPx()
+                        for (x in listOf(0f, size.width)) for (y in listOf(0f, size.height)) {
+                            val dx = if (x == 0f) arm else -arm
+                            val dy = if (y == 0f) arm else -arm
+                            drawLine(Color.White, Offset(x, y), Offset(x + dx, y), 4.dp.toPx())
+                            drawLine(Color.White, Offset(x, y), Offset(x, y + dy), 4.dp.toPx())
+                        }
+                    }
                 }
+            }, right = {
+                Note("1. On the other device, tap Receive")
+                Note("2. Point the camera at its code")
+                picked.forEach { FileRow(it.name, size(context, it.size)) }
+            }, foot = { Quiet("Cancel") { scanning = false } })
 
-                ready -> {
-                    picked.forEach { file ->
-                        FileCard(file.name, size(context, file.size)) {
-                            IconButton({
-                                ShareState.release(context, listOf(file))
-                                ShareState.picked = ShareState.picked - file
-                            }) { Icon(Ph.X, "Remove") }
-                        }
+            ready -> Panes(wide, area, left = {
+                Text(files(picked.size), style = MaterialTheme.typography.headlineMedium)
+                Note("${size(context, picked.sumOf { it.size })} in total")
+            }, right = {
+                picked.forEach { file ->
+                    FileRow(file.name, size(context, file.size)) {
+                        IconButton({
+                            ShareState.release(context, listOf(file))
+                            ShareState.picked = ShareState.picked - file
+                        }) { Icon(Ph.X, "Remove") }
                     }
-                    Note("${files(picked.size)}, ${size(context, picked.sumOf { it.size })}")
-                    Main("Scan their code") { start(Want.SEND) }
-                    Quiet("Add more files") { pick.launch(arrayOf("*/*")) }
-                    Quiet("Cancel") { drop() }
                 }
+            }, foot = {
+                Main("Scan their code") { start(Want.SEND) }
+                Quiet("Add more files") { pick.launch(arrayOf("*/*")) }
+            })
 
-                session.phase == Phase.IDLE -> {
-                    val main: @Composable () -> Unit = {
-                    FileCard(ShareName.get(context), if (wifiOn) "Others see this name. Wi-Fi is on" else "Wi-Fi is off. Turn it on to share", ShareName.get(context)) {
-                        IconButton({ editing = ShareName.saved(context) }) { Icon(Ph.PencilSimple, "Change name") }
+            session.phase == Phase.IDLE -> Panes(wide, area, left = {
+                FileCard(ShareName.get(context), if (wifiOn) "Others see this name. Wi-Fi is on" else "Wi-Fi is off. Turn it on to share", ShareName.get(context)) {
+                    IconButton({ editing = ShareName.saved(context) }) { Icon(Ph.PencilSimple, "Change name") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Tile("Send", "Choose files", true, Modifier.weight(1f)) { pick.launch(arrayOf("*/*")) }
+                    Tile("Receive", "Show my code", false, Modifier.weight(1f)) {
+                        hotspot = false
+                        start(Want.RECEIVE)
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Tile("Send", "Choose files", true, Modifier.weight(1f)) { pick.launch(arrayOf("*/*")) }
-                        Tile("Receive", "Show my code", false, Modifier.weight(1f)) {
-                            hotspot = false
-                            start(Want.RECEIVE)
-                        }
-                    }
-                    }
-                    val recent: @Composable () -> Unit = {
-                    if (history.isEmpty()) {
-                        Note("Files you send and receive will show up here")
-                    } else {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Recent", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                            TextButton({
-                                ShareHistory.clear(context)
-                                history = emptyList()
-                            }) { Text("Clear") }
-                        }
-                        history.forEach { entry ->
+                }
+            }, right = {
+                if (history.isEmpty()) {
+                    Note("Files you send and receive will show up here")
+                } else {
+                    TextButton({
+                        ShareHistory.clear(context)
+                        history = emptyList()
+                    }, Modifier.align(Alignment.End)) { Text("Clear history") }
+                    history.groupBy {
+                        if (DateUtils.isToday(it.time)) "Today"
+                        else DateUtils.formatDateTime(context, it.time, DateUtils.FORMAT_SHOW_DATE)
+                    }.forEach { (day, entries) ->
+                        Text(day, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium)
+                        entries.forEach { entry ->
                             val label = (if (entry.sending) "Sent to " else "Received from ") + entry.peer +
                                 if (entry.complete) "" else " (stopped)"
-                            val detail = "${files(entry.count)}, ${size(context, entry.total)}, " +
-                                DateUtils.getRelativeTimeSpanString(entry.time)
-                            FileCard(label, detail, entry.peer) {
+                            FileCard(label, "${files(entry.count)}, ${size(context, entry.total)}", entry.peer) {
                                 if (entry.files.isNotEmpty()) {
                                     TextButton({ opened = if (opened == entry.time) null else entry.time }) {
                                         Text(if (opened == entry.time) "Hide" else "Show")
@@ -239,93 +245,99 @@ internal fun ShareScreen(onBack: () -> Unit) {
                             if (opened == entry.time) entry.files.forEach { OpenCard(context, it) }
                         }
                     }
+                }
+            })
+
+            session.phase == Phase.SHOWING_CODE -> Panes(wide, area, left = {
+                val code = remember(session.code) { qrBitmap(session.code).asImageBitmap() }
+                Surface(shape = RoundedCornerShape(24.dp), color = Color.White) {
+                    Image(code, "Pairing code", Modifier.widthIn(max = 340.dp).fillMaxWidth().aspectRatio(1f).padding(12.dp))
+                }
+            }, right = {
+                FileCard(ShareName.get(context), session.band.ifEmpty { "Ready to receive" }, ShareName.get(context))
+                Text("On the other device, tap Send and scan this.", textAlign = TextAlign.Center)
+                Note("Once this is showing, you can switch apps or lock your phone.")
+            }, foot = {
+                if (session.band != "Hotspot") Quiet("Can't connect? Use hotspot") { ShareService.receive(context, true) }
+                Quiet("Cancel") { ShareService.cancel(context) }
+            })
+
+            session.phase == Phase.ASKING -> Panes(wide, area, left = {
+                Avatar(session.peer, 96.dp)
+                Text("${session.peer} wants to send ${files(session.count)}", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                Note("${size(context, session.total)} in total")
+            }, right = {
+                session.offered.take(50).forEach { (name, bytes) -> FileRow(name, size(context, bytes)) }
+                if (session.offered.size > 50) Note("and ${session.offered.size - 50} more")
+            }, foot = {
+                Main("Accept") { ShareState.answer(true) }
+                Quiet("Decline") { ShareState.answer(false) }
+            })
+
+            session.phase == Phase.TRANSFER -> Panes(wide, area, left = {
+                val part = if (session.total > 0) session.moved.toFloat() / session.total else 0f
+                val shown by animateFloatAsState(part, tween(500, easing = LinearEasing), label = "transfer")
+                Text("${(part * 100).toInt()}%", style = MaterialTheme.typography.displayMedium)
+                TransferBar(shown)
+                val left = if (session.speed > 0) (session.total - session.moved) / session.speed else -1
+                Note("${size(context, session.moved)} of ${size(context, session.total)}")
+                Note(listOfNotNull(
+                    "%.1f MB/s".format(session.speed / 1_000_000.0),
+                    session.band.ifEmpty { null },
+                    if (left < 0) null else "%d:%02d left".format(left / 60, left % 60),
+                ).joinToString(", "))
+            }, right = {
+                // Files move one at a time in this order, so bytes moved gives each one's status.
+                var before = 0L
+                val rows = session.offered.map { (name, bytes) ->
+                    val done = session.moved - before
+                    before += bytes
+                    name to when {
+                        done >= bytes -> "Done"
+                        done > 0 -> "${done * 100 / bytes}%"
+                        else -> "Waiting"
                     }
-                    if (wide) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) { main() }
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) { recent() }
-                        }
-                    } else {
-                        main()
-                        recent()
-                    }
                 }
+                val first = (rows.indexOfFirst { it.second != "Done" } - 2).coerceAtLeast(0)
+                rows.drop(first).take(50).forEach { (name, state) -> FileRow(name, state) }
+            }, foot = { Quiet("Cancel") { ShareService.cancel(context) } })
 
-                session.phase == Phase.SHOWING_CODE -> {
-                    val code = remember(session.code) { qrBitmap(session.code).asImageBitmap() }
-                    Surface(shape = RoundedCornerShape(24.dp), color = Color.White) {
-                        Image(code, "Pairing code", Modifier.widthIn(max = 300.dp).fillMaxWidth().aspectRatio(1f).padding(8.dp))
-                    }
-                    Text("On the other device, tap Send and scan this.", textAlign = TextAlign.Center)
-                    Note("Once this is showing, you can switch apps or lock your phone.")
-                    Note(listOf(ShareName.get(context), session.band).filter { it.isNotEmpty() }.joinToString(", "))
-                    if (session.band != "Hotspot") {
-                        Quiet("Can't connect? Use hotspot") { ShareService.receive(context, true) }
-                    }
-                    Quiet("Cancel") { ShareService.cancel(context) }
-                }
+            session.phase == Phase.DONE -> Panes(wide, area, left = {
+                Icon(Ph.Check, null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.primary)
+                Text("${files(session.count)}, ${size(context, session.total)}", style = MaterialTheme.typography.titleLarge)
+                Note(if (session.sending) "Sent to ${session.peer}" else "Received from ${session.peer}")
+            }, right = {
+                session.received.forEach { OpenCard(context, it) }
+                if (session.received.isEmpty()) session.offered.forEach { (name, bytes) -> FileRow(name, size(context, bytes)) }
+            }, foot = { Main("Back to Nearby Share") { ShareState.session = Session() } })
 
-                session.phase == Phase.ASKING -> {
-                    Avatar(session.peer, 96.dp)
-                    Text(
-                        "${session.peer} wants to send ${files(session.count)}",
-                        style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center,
-                    )
-                    Note("${size(context, session.total)} in total")
-                    session.offered.take(20).forEach { (name, bytes) -> FileCard(name, size(context, bytes)) }
-                    if (session.offered.size > 20) Note("and ${session.offered.size - 20} more")
-                    Main("Accept") { ShareState.answer(true) }
-                    Quiet("Decline") { ShareState.answer(false) }
+            session.phase == Phase.FAILED -> Panes(wide, area, left = {
+                Icon(Ph.WarningCircle, null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.error)
+                Text(session.message, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.error)
+            }, foot = {
+                Main("Retry") {
+                    val receiving = !session.sending
+                    ShareState.session = Session()
+                    if (receiving) start(Want.RECEIVE)
                 }
+                Quiet("Back") { ShareState.session = Session() }
+            })
 
-                session.phase == Phase.TRANSFER -> {
-                    val part = if (session.total > 0) session.moved.toFloat() / session.total else 0f
-                    val shown by animateFloatAsState(part, tween(500, easing = LinearEasing), label = "transfer")
-                    TransferBar(shown)
-                    Text("${(part * 100).toInt()}%", style = MaterialTheme.typography.headlineMedium)
-                    val left = if (session.speed > 0) (session.total - session.moved) / session.speed else -1
-                    Note("${size(context, session.moved)} of ${size(context, session.total)}")
-                    Note(
-                        listOfNotNull(
-                            "%.1f MB/s".format(session.speed / 1_000_000.0),
-                            session.band.ifEmpty { null },
-                            if (left < 0) null else "%d:%02d left".format(left / 60, left % 60),
-                        ).joinToString(", "),
-                    )
-                    if (session.current.isNotEmpty()) FileCard(session.current, "Now moving")
-                    Quiet("Cancel") { ShareService.cancel(context) }
+            else -> Panes(wide, area, left = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Avatar(ShareName.get(context), 72.dp)
+                    LinearProgressIndicator(Modifier.width(96.dp))
+                    Avatar(session.peer.ifEmpty { "?" }, 72.dp)
                 }
-
-                session.phase == Phase.DONE -> {
-                    TransferBar(1f)
-                    Text(
-                        "${files(session.count)}, ${size(context, session.total)}",
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                    Note(if (session.sending) "Sent to ${session.peer}" else "Received from ${session.peer}")
-                    session.received.forEach { OpenCard(context, it) }
-                    Main("Back to Nearby Share") { ShareState.session = Session() }
-                }
-
-                session.phase == Phase.FAILED -> {
-                    Text(session.message, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.error)
-                    Main("Try again") { ShareState.session = Session() }
-                }
-
-                else -> {
-                    CircularProgressIndicator()
-                    Note(
-                        when {
-                            session.phase == Phase.AWAITING -> "Connected to ${session.peer}. Waiting for them to accept"
-                            session.peer.isNotEmpty() && session.sending -> "Connecting to ${session.peer}"
-                            session.peer.isNotEmpty() -> "Connected to ${session.peer}"
-                            else -> "Starting"
-                        },
-                    )
-                    Quiet("Cancel") { ShareService.cancel(context) }
-                }
-            }
-            if (refused && session.phase == Phase.IDLE) {
+                Note(when {
+                    session.phase == Phase.AWAITING -> "Connected to ${session.peer}. Waiting for them to accept"
+                    session.peer.isNotEmpty() && session.sending -> "Connecting to ${session.peer}"
+                    session.peer.isNotEmpty() -> "Connected to ${session.peer}"
+                    else -> "Starting"
+                })
+            }, foot = { Quiet("Cancel") { ShareService.cancel(context) } })
+        }
+        if (refused && session.phase == Phase.IDLE) {
                 Text("Nearby Share needs those permissions", color = MaterialTheme.colorScheme.error)
                 Quiet("Open app settings") {
                     context.startActivity(
@@ -336,7 +348,6 @@ internal fun ShareScreen(onBack: () -> Unit) {
                     )
                 }
             }
-        }
     }
 
     editing?.let { draft ->
@@ -370,6 +381,53 @@ private fun Note(text: String) {
         text, style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
     )
+}
+
+/** Two full-height panes on a tablet, one column on a phone, with actions kept at the bottom. */
+@Composable
+private fun Panes(
+    wide: Boolean,
+    modifier: Modifier,
+    left: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+    right: (@Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit)? = null,
+    foot: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {},
+) {
+    val gap = Arrangement.spacedBy(14.dp)
+    val centre = Alignment.CenterHorizontally
+    if (wide) {
+        Row(modifier.padding(20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = centre, verticalArrangement = gap) {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = centre, verticalArrangement = gap, content = left)
+                foot()
+            }
+            if (right != null) Surface(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(24.dp), MaterialTheme.colorScheme.surfaceContainerLowest) {
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), horizontalAlignment = centre, verticalArrangement = gap, content = right)
+            }
+        }
+    } else {
+        Column(modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp), horizontalAlignment = centre, verticalArrangement = gap) {
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = centre, verticalArrangement = gap) {
+                left()
+                right?.invoke(this)
+            }
+            foot()
+        }
+    }
+}
+
+/** A file with its type shown as a short badge. */
+@Composable
+private fun FileRow(name: String, detail: String, action: @Composable () -> Unit = {}) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+            Text(name.substringAfterLast('.', "file").take(4).uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+            Text(detail, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        action()
+    }
 }
 
 @Composable
@@ -428,21 +486,31 @@ private fun Tile(title: String, detail: String, strong: Boolean, modifier: Modif
     }
 }
 
-/** A single rounded bar in the accent gradient, filling as a transfer moves. */
+/** An inset, slightly rounded gradient bar with a soft glow. */
 @Composable
 private fun TransferBar(part: Float) {
     val accent = MaterialTheme.colorScheme.primary
+    val light = lerp(accent, Color.White, 0.45f)
     val track = MaterialTheme.colorScheme.primaryContainer
-    Canvas(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(14.dp)) {
-        val corner = CornerRadius(size.height / 2)
-        drawRoundRect(track, cornerRadius = corner)
+    Canvas(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(30.dp)) {
+        val bar = 10.dp.toPx()
+        val top = (size.height - bar) / 2
+        val corner = 4.dp.toPx()
+        drawRoundRect(track, androidx.compose.ui.geometry.Offset(0f, top), Size(size.width, bar), CornerRadius(corner))
         val filled = size.width * part.coerceIn(0f, 1f)
         if (filled > 0f) {
-            drawRoundRect(
-                Brush.horizontalGradient(listOf(lerp(accent, Color.White, 0.45f), accent), endX = filled),
-                size = Size(filled.coerceAtLeast(size.height), size.height),
-                cornerRadius = corner,
-            )
+            val brush = Brush.horizontalGradient(listOf(light, accent), endX = filled)
+            // Faint, growing layers make the glow on every Android version.
+            for (i in 5 downTo 0) {
+                val spread = (i * 1.8f).dp.toPx()
+                drawRoundRect(
+                    brush,
+                    androidx.compose.ui.geometry.Offset(-spread, top - spread),
+                    Size(filled + spread * 2, bar + spread * 2),
+                    CornerRadius(corner + spread),
+                    alpha = if (i == 0) 1f else 0.07f,
+                )
+            }
         }
     }
 }
