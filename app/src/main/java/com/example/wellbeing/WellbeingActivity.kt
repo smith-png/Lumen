@@ -40,14 +40,14 @@ class WellbeingActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             LumenTheme {
-                LumenPage(HomeModule.WELLBEING) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Page() } }
+                LumenPage(HomeModule.WELLBEING) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { WellbeingPage() } }
             }
         }
     }
 }
 
 @Composable
-private fun Page() {
+internal fun WellbeingPage() {
     val context = LocalContext.current
     var now by remember { mutableLongStateOf(0L) }
     LaunchedEffect(Unit) {

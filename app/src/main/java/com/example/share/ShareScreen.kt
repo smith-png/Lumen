@@ -1,5 +1,6 @@
 package com.example.share
 
+import androidx.compose.ui.platform.LocalConfiguration
 import com.example.ui.components.AppMenuButton
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
@@ -143,6 +144,7 @@ internal fun ShareScreen(onBack: () -> Unit) {
         else -> "Nearby Share"
     }
 
+    val wide = LocalConfiguration.current.screenWidthDp >= 840
     Column(
         Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -156,7 +158,7 @@ internal fun ShareScreen(onBack: () -> Unit) {
             )
         }
         Column(
-            Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(bottom = 24.dp),
+            Modifier.widthIn(max = if (wide && session.phase == Phase.IDLE && !ready && !scanning) 960.dp else 480.dp).fillMaxWidth().padding(bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -196,6 +198,7 @@ internal fun ShareScreen(onBack: () -> Unit) {
                 }
 
                 session.phase == Phase.IDLE -> {
+                    val main: @Composable () -> Unit = {
                     FileCard(ShareName.get(context), "Others see this name", ShareName.get(context)) {
                         IconButton({ editing = ShareName.saved(context) }) { Icon(Ph.PencilSimple, "Change name") }
                     }
@@ -206,6 +209,8 @@ internal fun ShareScreen(onBack: () -> Unit) {
                             start(Want.RECEIVE)
                         }
                     }
+                    }
+                    val recent: @Composable () -> Unit = {
                     if (history.isEmpty()) {
                         Note("Files you send and receive will show up here")
                     } else {
@@ -230,6 +235,16 @@ internal fun ShareScreen(onBack: () -> Unit) {
                             }
                             if (opened == entry.time) entry.files.forEach { OpenCard(context, it) }
                         }
+                    }
+                    }
+                    if (wide) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) { main() }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) { recent() }
+                        }
+                    } else {
+                        main()
+                        recent()
                     }
                 }
 

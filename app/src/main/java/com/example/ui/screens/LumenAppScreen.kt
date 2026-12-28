@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.activity.compose.BackHandler
 import com.example.ui.components.AppMenu
 import android.Manifest
@@ -143,10 +145,18 @@ fun LumenAppScreen(
     var showHome by rememberSaveable {
         mutableStateOf(defaultModule != HomeModule.MEDIA && !external && !com.example.playback.PlayerTools.isPlaying)
     }
+    var modulePage by rememberSaveable { mutableStateOf<HomeModule?>(null) }
+    var timerMode by rememberSaveable { mutableIntStateOf(0) }
     var defaultOpened by rememberSaveable { mutableStateOf(external) }
     val openModule: (HomeModule) -> Unit = { module ->
-        // Other modules open on top, so Back returns to the page you came from.
-        if (module == HomeModule.MEDIA) showHome = false else openModuleActivity(context, module)
+        // Other modules sit over the page you came from, so Back returns there.
+        if (module == HomeModule.MEDIA) {
+            showHome = false
+            modulePage = null
+        } else {
+            timerMode = 0
+            modulePage = module
+        }
     }
     LaunchedEffect(HomeRoute.module, HomeRoute.settings, HomeRoute.home) {
         HomeRoute.module?.let {
@@ -156,13 +166,14 @@ fun LumenAppScreen(
         }
         HomeRoute.settings?.let {
             defaultOpened = true
-            showHome = false
+            if (modulePage == null) showHome = false
             settingsPage = it
             HomeRoute.settings = null
         }
         if (HomeRoute.home) {
             defaultOpened = true
             showHome = true
+            modulePage = null
             HomeRoute.home = false
         }
     }
@@ -407,7 +418,10 @@ fun LumenAppScreen(
                     LocalAnimatedVisibilityScope provides this@AnimatedContent,
                 ) {
                     if (activeSession != null) {
-                        LaunchedEffect(Unit) { showHome = false }
+                        LaunchedEffect(Unit) {
+                            showHome = false
+                            modulePage = null
+                        }
                         LumenPlayerOverlay(
                             session = activeSession,
                             player = mediaController,
@@ -494,7 +508,26 @@ fun LumenAppScreen(
                                     }
                                 }
 
-                                if (showHome) {
+                                BackHandler(modulePage != null) { modulePage = null }
+                                AnimatedContent(
+                                    targetState = modulePage,
+                                    transitionSpec = {
+                                        val dir = if (targetState != null) 1 else -1
+                                        (slideInHorizontally(tween(280)) { dir * it / 8 } + fadeIn(tween(280))) togetherWith
+                                            (slideOutHorizontally(tween(280)) { -dir * it / 16 } + fadeOut(tween(160)))
+                                    },
+                                    label = "module_page",
+                                ) { open ->
+                                if (open != null) {
+                                    AppMenu(
+                                        current = open,
+                                        onModule = openModule,
+                                        onHome = { modulePage = null; showHome = true },
+                                        onOpenSettings = { settingsPage = it },
+                                    ) {
+                                        ModuleHost(open, timerMode, miniPlayerSession != null, miniBarContent) { modulePage = null }
+                                    }
+                                } else if (showHome) {
                                     HomeScreen(
                                         onModule = { module ->
                                             haptics.tick()
@@ -505,8 +538,8 @@ fun LumenAppScreen(
                                             viewModel.openExternal(uri, "video/*", id)
                                         },
                                         onResumeTimer = { mode ->
-                                            showHome = false
-                                            openTimers(context, mode)
+                                            timerMode = mode
+                                            modulePage = HomeModule.TIMERS
                                         },
                                         bottomBar = miniBarContent,
                                     )
@@ -555,6 +588,7 @@ fun LumenAppScreen(
                                             viewModel = viewModel,
                                         )
                                     }
+                                }
                                 }
                             }
                                 }
@@ -652,9 +686,14 @@ fun LumenAppScreen(
         }
 
         SideEffect {
-            com.example.wellbeing.Wellbeing.mainArea = if (
-                fullScreenSession != null || (!showHome && settingsPage == null)
-            ) "media" else "other"
+            com.example.wellbeing.Wellbeing.mainArea = when {
+                fullScreenSession != null -> "media"
+                settingsPage != null -> "other"
+                modulePage == HomeModule.GAMES -> "games"
+                modulePage == HomeModule.TIMERS -> "timers"
+                modulePage != null || showHome -> "other"
+                else -> "media"
+            }
         }
 
         LaunchedEffect(splashDismissed, onboarded) {

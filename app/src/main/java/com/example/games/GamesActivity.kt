@@ -36,10 +36,27 @@ class GamesActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             LumenTheme {
+                LumenPage(HomeModule.GAMES) { GamesPage(::finish) }
+            }
+        }
+    }
+}
+
+/** Back and title, top left on every games page. */
+@Composable
+internal fun GameTopBar(title: String, onBack: () -> Unit, menu: Boolean = false) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (menu) AppMenuButton() else IconButton(onBack) { Icon(Ph.ArrowLeft, "Back") }
+        Text(title, style = MaterialTheme.typography.headlineMedium)
+    }
+}
+
+@Composable
+internal fun GamesPage(onClose: () -> Unit) {
                 // 0 is the shelf, 1 is 2048, 2 is the cube.
                 var playing by rememberSaveable { mutableIntStateOf(0) }
                 BackHandler(playing != 0) { playing = 0 }
-                LumenPage(HomeModule.GAMES) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     // Game swipes must not open the menu.
                     SideEffect { MenuLock.locked = playing != 0 }
                     AnimatedContent(
@@ -53,20 +70,9 @@ class GamesActivity : ComponentActivity() {
                         when (open) {
                             1 -> Screen2048 { playing = 0 }
                             2 -> CubeScreen { playing = 0 }
-                            else -> Shelf(onBack = ::finish, onPlay = { playing = it })
+                            else -> Shelf(onBack = onClose, onPlay = { playing = it })
                         }
                     }
-                } }
-            }
-        }
-    }
-}
-
-/** Back and title, top left on every games page. */
-@Composable
-internal fun GameTopBar(title: String, onBack: () -> Unit, menu: Boolean = false) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        if (menu) AppMenuButton() else IconButton(onBack) { Icon(Ph.ArrowLeft, "Back") }
-        Text(title, style = MaterialTheme.typography.headlineMedium)
-    }
+                }
+    DisposableEffect(Unit) { onDispose { MenuLock.locked = false } }
 }

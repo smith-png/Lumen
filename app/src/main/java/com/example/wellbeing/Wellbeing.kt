@@ -138,7 +138,7 @@ object Wellbeing {
         val values = mutableMapOf<String, Long>()
         if (playing) values[if (video) "video" else "music"] = span
         val bucket = if (area == "main") mainArea else area
-        val idle = area == "main" && !playing && now - touched > IDLE
+        val idle = area == "main" && mainArea != "games" && mainArea != "timers" && !playing && now - touched > IDLE
         if (visible > 0 && !idle) {
             values[bucket] = span
             val hour = LocalTime.now().hour
@@ -162,7 +162,7 @@ object Wellbeing {
         if (visible == 0) return
         val p = prefs(app)
         val limit = setting(app, "gameLimit") * 60_000L
-        if (limit > 0 && area == "games" && day(app).optLong("games") >= limit && p.getLong("toldGames", 0L) != today) {
+        if (limit > 0 && (area == "games" || (area == "main" && mainArea == "games")) && day(app).optLong("games") >= limit && p.getLong("toldGames", 0L) != today) {
             p.edit().putLong("toldGames", today).apply()
             say(app, "You’ve reached today’s game limit.")
         }
