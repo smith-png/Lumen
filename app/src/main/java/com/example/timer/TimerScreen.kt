@@ -271,11 +271,8 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
                 Modifier.weight(1f).padding(start = 24.dp, end = 24.dp, top = 10.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Row(slide(0f, -3f), verticalAlignment = Alignment.CenterVertically) {
-                    if (!roomyHeader) {
-                        viewChips()
-                        Spacer(Modifier.width(16.dp))
-                    }
+                if (!roomyHeader) {
+                    Row(slide(0f, -3f), verticalAlignment = Alignment.CenterVertically) { viewChips() }
                 }
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
@@ -1032,7 +1029,8 @@ private fun ScenePicker(current: Scene, plain: Color, onDone: () -> Unit) {
                 Text("Scene", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                 TextButton(onDone) { Text("Done") }
             }
-            Scene.entries.chunked(if (wide) 2 else 3).forEach { row ->
+            val columns = if (wide) 2 else 3
+            Scene.entries.chunked(columns).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { s ->
                         val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
@@ -1051,6 +1049,7 @@ private fun ScenePicker(current: Scene, plain: Color, onDone: () -> Unit) {
                             )
                         }
                     }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
             ThemeChip()

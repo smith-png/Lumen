@@ -113,6 +113,5 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         if (!isChangingConfigurations) AccentStore.syncLauncherIcon(this)
-        // Widgets pick up a new accent, scene or resume point once you leave the app.
     }
 }
