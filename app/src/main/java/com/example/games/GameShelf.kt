@@ -26,12 +26,13 @@ internal fun Shelf(onBack: () -> Unit, onPlay: (Int) -> Unit) {
         val prefs = context.getSharedPreferences("lumen_games", Context.MODE_PRIVATE)
         CubeController().apply { restore { prefs.getString("cube_$it", null) } }
     }
+    Column(Modifier.fillMaxSize().systemBarsPadding()) {
+    GameTopBar("Games", onBack, menu = true)
     Column(
-        Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        GameTopBar("Games", onBack, menu = true)
         Row(
             Modifier.widthIn(max = 900.dp).fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -53,6 +54,7 @@ internal fun Shelf(onBack: () -> Unit, onPlay: (Int) -> Unit) {
                 onClick = { onPlay(2) },
             )
         }
+    }
     }
 }
 

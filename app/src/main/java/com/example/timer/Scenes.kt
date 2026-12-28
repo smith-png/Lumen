@@ -318,7 +318,8 @@ private fun NatureBackground(scene: Scene, progress: () -> Float, clock: Boolean
             time = (frame - start) / 1e9f
             var gap = target().coerceIn(0f, 1f) - shown
             if (isClock && abs(gap) > 0.5f) gap -= sign(gap) // the short way round midnight
-            shown += gap * (1f - exp(-2.5f * step)) // reset and jumps glide
+            // Rainforest does not glide: every in-between colour would repaint all its leaves.
+            shown += if (scene == Scene.RAIN) gap else gap * (1f - exp(-2.5f * step)) // reset and jumps glide
             if (isClock) shown = (shown + 1f) % 1f
         }
     }

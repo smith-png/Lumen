@@ -87,7 +87,7 @@ enum class SettingsPage(val title: String, val summary: String = "", val group: 
     ALARM("Alarm", "Sound, snooze, full screen", "Time"),
     LIBRARY("Library", "Folders, backup, rescan", "Library & system"),
     WELLBEING("Digital wellbeing", "History and reminders", "Library & system"),
-    ABOUT("About", "Version and licences", "Library & system"),
+    ABOUT("About", "Version, updates, licences", "Library & system"),
 }
 
 @Composable
@@ -469,6 +469,7 @@ private fun AboutSection() {
         )
         Text("Your media and timers in one place, on your device.", style = MaterialTheme.typography.bodyMedium)
     }
+    com.example.update.UpdateRow()
     SettingsCard(onClick = { runCatching { links.openUri("https://github.com/smith-png") } }) {
         Text("Made by", style = MaterialTheme.typography.titleMedium)
         Text(
@@ -487,7 +488,7 @@ private fun AboutSection() {
     )
     AboutCard(
         "Privacy",
-        "Your files stay on your device. The internet is used for subtitle search. " +
+        "Your files stay on your device. The internet is used for subtitle search and when you check for updates. " +
             "File sharing goes directly between two Android devices.",
     )
     AboutCard(

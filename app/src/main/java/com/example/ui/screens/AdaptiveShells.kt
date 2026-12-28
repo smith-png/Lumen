@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import com.example.ui.components.LocalHeaderInset
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.Crossfade
 import com.example.ui.components.LocalOpenMenu
 import com.example.ui.components.AppMenuButton
 import android.content.Intent
@@ -122,78 +126,23 @@ internal fun PhoneAdaptiveShell(
     }
 }
 
+/** The library inside the tablet panel. The rail around it is [TabletRailFrame]. */
 @Composable
 internal fun TabletAdaptiveShell(
     uiState: LumenUiState,
     isExpandedTwoPane: Boolean,
     scrollStates: LibraryScrollStates,
-    onSelectTab: (LibraryTab) -> Unit,
     onRequestFullPermissions: () -> Unit,
     onOpenSortSheet: () -> Unit,
     miniPlayerBar: @Composable () -> Unit,
-    onOpenSettings: (SettingsPage) -> Unit,
     viewModel: LumenViewModel,
 ) {
     val hazeState = rememberHazeState()
     // Height of the mini player plus the system bar, so lists can scroll behind both.
     var bottomInsetPx by remember { mutableStateOf(0) }
     val bottomInset = with(LocalDensity.current) { bottomInsetPx.toDp() }
-    CompositionLocalProvider(
-        LocalHazeState provides hazeState,
-        // No Surface here, so text colour has to be set or it defaults to black.
-        LocalContentColor provides MaterialTheme.colorScheme.onBackground,
-    ) {
-    // The frame around the content panel sits one step away from the page colour.
-    val frame = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
-        MaterialTheme.colorScheme.surfaceContainerLowest
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerLow
-    }
-    val panelShape = RoundedCornerShape(24.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(frame)
-            .windowInsetsPadding(WindowInsets.statusBars)
-            .windowInsetsPadding(
-                WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
-            ),
-    ) {
-        Column(
-            modifier = Modifier
-                .width(80.dp)
-                .fillMaxHeight()
-                .padding(vertical = 8.dp)
-                .testTag("tablet_nav_rail"),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            // The Lumen mark opens the menu.
-            AppMenuButton(Modifier.padding(top = 4.dp, bottom = 16.dp))
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                LibraryTab.entries.forEach { tab ->
-                    val selected = tab == uiState.activeTab
-                    RailPill(tabIcon(tab, selected), stringResource(tabLabelRes(tab)), selected,
-                        "rail_tab_${tab.name.lowercase()}") { onSelectTab(tab) }
-                }
-            }
-            SettingsPill(onOpenSettings)
-        }
-
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .padding(top = 4.dp, end = 8.dp, bottom = 8.dp)
-                .clip(panelShape)
-                .background(MaterialTheme.colorScheme.background)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, panelShape),
-        ) {
+    CompositionLocalProvider(LocalHazeState provides hazeState) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             CompositionLocalProvider(LocalBottomBarInset provides bottomInset) {
                 LibraryMainBody(
                     uiState = uiState,
@@ -216,7 +165,6 @@ internal fun TabletAdaptiveShell(
                 miniPlayerBar()
             }
         }
-    }
     }
 }
 
@@ -265,16 +213,23 @@ private fun tabLabelRes(tab: LibraryTab): Int = when (tab) {
     LibraryTab.PLAYLISTS -> R.string.tab_playlists
 }
 
-/** The tablet rail and panel around a module page; [bare] gives a game or immersive view the whole screen. */
+/**
+ * The tablet rail and panel. It stays put while the page inside changes: the icons between the
+ * logo and Settings crossfade when moving between the library and the other modules.
+ * [bare] gives a game or immersive view the whole screen.
+ */
 @Composable
-internal fun ModuleRailFrame(
+internal fun TabletRailFrame(
     bare: Boolean,
     current: HomeModule,
+    activeTab: LibraryTab,
+    onSelectTab: (LibraryTab) -> Unit,
     onModule: (HomeModule) -> Unit,
     onHome: () -> Unit,
     onOpenSettings: (SettingsPage) -> Unit,
     content: @Composable () -> Unit,
 ) {
+    // The frame around the content panel sits one step away from the page colour.
     val frame = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
         MaterialTheme.colorScheme.surfaceContainerLowest
     } else {
@@ -282,6 +237,7 @@ internal fun ModuleRailFrame(
     }
     val panelShape = RoundedCornerShape(24.dp)
     val openMenu = LocalOpenMenu.current
+    // No Surface here, so text colour has to be set or it defaults to black.
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
         Row(
             Modifier.fillMaxSize().background(frame).then(
@@ -291,19 +247,29 @@ internal fun ModuleRailFrame(
         ) {
             if (!bare) {
                 Column(
-                    Modifier.width(80.dp).fillMaxHeight().padding(vertical = 8.dp),
+                    Modifier.width(80.dp).fillMaxHeight().padding(vertical = 8.dp).testTag("tablet_nav_rail"),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    // The Lumen mark opens the menu.
                     AppMenuButton(Modifier.padding(top = 4.dp, bottom = 16.dp))
-                    Column(
-                        Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        RailPill(Ph.House, "Home", false, "rail_home", onHome)
-                        HomeModule.shown.forEach { module ->
-                            RailPill(moduleIcon(module), module.title, module == current, "rail_${module.name.lowercase()}") {
-                                onModule(module)
+                    Crossfade(current == HomeModule.MEDIA, Modifier.weight(1f), tween(280), label = "rail") { media ->
+                        Column(
+                            Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            if (media) {
+                                LibraryTab.entries.forEach { tab ->
+                                    val selected = tab == activeTab
+                                    RailPill(tabIcon(tab, selected), stringResource(tabLabelRes(tab)), selected,
+                                        "rail_tab_${tab.name.lowercase()}") { onSelectTab(tab) }
+                                }
+                            } else {
+                                RailPill(Ph.House, "Home", false, "rail_home", onHome)
+                                HomeModule.shown.forEach { module ->
+                                    RailPill(moduleIcon(module), module.title, module == current,
+                                        "rail_${module.name.lowercase()}") { onModule(module) }
+                                }
                             }
                         }
                     }
@@ -317,7 +283,11 @@ internal fun ModuleRailFrame(
                 ),
             ) {
                 // The rail already has the menu button, so pages leave theirs out.
-                CompositionLocalProvider(LocalOpenMenu provides if (bare) openMenu else null, content = content)
+                CompositionLocalProvider(
+                    LocalOpenMenu provides if (bare) openMenu else null,
+                    LocalHeaderInset provides if (bare) PaddingValues(0.dp) else PaddingValues(start = 4.dp, top = 6.dp, end = 4.dp),
+                    content = content,
+                )
             }
         }
     }

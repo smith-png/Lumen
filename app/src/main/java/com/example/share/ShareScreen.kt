@@ -1,5 +1,6 @@
 package com.example.share
 
+import com.example.ui.components.PageHeader
 import androidx.compose.ui.platform.LocalConfiguration
 import com.example.ui.components.AppMenuButton
 import androidx.compose.ui.geometry.CornerRadius
@@ -154,19 +155,13 @@ internal fun ShareScreen(onBack: () -> Unit) {
     }
     val wide = LocalConfiguration.current.screenWidthDp >= 840
     Column(
-        Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+        Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (session.phase == Phase.IDLE && !ready && !scanning) AppMenuButton()
-            else IconButton({ back() }) { Icon(Ph.ArrowLeft, "Back") }
-            Text(
-                title, style = MaterialTheme.typography.headlineMedium, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp),
-            )
-        }
+        val home = session.phase == Phase.IDLE && !ready && !scanning
+        PageHeader(title, back = if (home) null else ({ back() }))
         Column(
-            Modifier.widthIn(max = if (wide && session.phase == Phase.IDLE && !ready && !scanning) 960.dp else 480.dp).fillMaxWidth().padding(bottom = 24.dp),
+            Modifier.widthIn(max = if (wide && home) 1000.dp else 520.dp).fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {

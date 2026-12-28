@@ -1,5 +1,7 @@
 package com.example.timer
 
+import com.example.ui.components.PageTitle
+import com.example.ui.components.PageHeader
 import androidx.compose.ui.zIndex
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.ui.unit.Velocity
@@ -239,20 +241,18 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
             }
         }
         val header: @Composable () -> Unit = {
-            Row(slide(0f, -2f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                AppMenuButton()
-                AnimatedContent(titles[mode], transitionSpec = { modeChange() }, label = "title") {
-                    Text(it, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.headlineMedium)
-                }
+            PageHeader(
+                titles[mode], slide(0f, -2f),
+                titleContent = {
+                    AnimatedContent(titles[mode], transitionSpec = { modeChange() }, label = "title") { PageTitle(it) }
+                },
+            ) {
                 if (wide) {
-                    Spacer(Modifier.weight(1f))
                     if (roomyHeader) {
                         viewChips()
                         Spacer(Modifier.width(24.dp))
                     }
                     tabs()
-                } else {
-                    Spacer(Modifier.weight(1f))
                 }
                 Spacer(Modifier.width(8.dp))
                 IconButton({ settingsOpen = true }) { Icon(Ph.GearSix, "${titles[mode]} settings") }
@@ -267,8 +267,12 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
             else PanelCard("Calendar") { CalendarCard(today(now)) }
         }
         if (wide) {
-            Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                header()
+            Column(Modifier.fillMaxSize()) {
+            header()
+            Column(
+                Modifier.weight(1f).padding(start = 24.dp, end = 24.dp, top = 10.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
                 Row(slide(0f, -3f), verticalAlignment = Alignment.CenterVertically) {
                     if (!roomyHeader) {
                         viewChips()
@@ -343,13 +347,15 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
                     }
                 }
             }
+            }
         } else {
+            Column(slide(0f, 0f).fillMaxSize().verticalScroll(rememberScrollState())) {
+            header()
             Column(
-                slide(0f, 0f).fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
-                header()
                 tabs()
                 viewChips()
                 sceneRow()
@@ -375,6 +381,7 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
                         }
                     }
                 }
+            }
             }
         }
     }

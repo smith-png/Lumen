@@ -1,5 +1,6 @@
 package com.example.timer
 
+import androidx.compose.foundation.background
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
@@ -82,7 +83,8 @@ private fun TimesUp(ring: Ring, send: (String) -> Unit) {
     }
 
     SceneTheme(scene) {
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = enter.value }) {
+        // Fades up from the sky colour, not from black.
+        Box(Modifier.fillMaxSize().background(scene.low).graphicsLayer { alpha = enter.value }) {
             SceneBackground(scene, { 0.5f }, Modifier.fillMaxSize(), still = true)
             BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding().padding(24.dp)) {
                 val digits = with(LocalDensity.current) {

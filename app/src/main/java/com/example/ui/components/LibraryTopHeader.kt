@@ -162,7 +162,7 @@ fun LibraryTopHeader(
                             },
                         )
                     },
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = pageTitleStyle(),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

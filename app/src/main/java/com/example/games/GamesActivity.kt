@@ -1,5 +1,7 @@
 package com.example.games
 
+import androidx.compose.foundation.layout.RowScope
+import com.example.ui.components.PageHeader
 import com.example.ui.components.LumenPage
 import com.example.ui.components.AppMenuButton
 import com.example.ui.screens.HomeModule
@@ -44,11 +46,8 @@ class GamesActivity : ComponentActivity() {
 
 /** Back and title, top left on every games page. */
 @Composable
-internal fun GameTopBar(title: String, onBack: () -> Unit, menu: Boolean = false) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        if (menu) AppMenuButton() else IconButton(onBack) { Icon(Ph.ArrowLeft, "Back") }
-        Text(title, style = MaterialTheme.typography.headlineMedium)
-    }
+internal fun GameTopBar(title: String, onBack: () -> Unit, menu: Boolean = false, actions: @Composable RowScope.() -> Unit = {}) {
+    PageHeader(title, back = if (menu) null else onBack, actions = actions)
 }
 
 @Composable

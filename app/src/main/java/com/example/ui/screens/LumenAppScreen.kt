@@ -1,5 +1,10 @@
 package com.example.ui.screens
 
+import com.example.model.LibraryTab
+import com.example.ui.components.LocalHeaderInset
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.AnimatedContentTransitionScope
 import com.example.ui.components.MenuLock
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.mutableIntStateOf
@@ -528,39 +533,23 @@ fun LumenAppScreen(
                                     }
                                 }
                                 BackHandler(modulePage != null, closeModule)
-                                AnimatedContent(
-                                    targetState = modulePage,
-                                    transitionSpec = {
-                                        val dir = if (targetState != null) 1 else -1
-                                        (slideInHorizontally(tween(280)) { dir * it / 8 } + fadeIn(tween(280))) togetherWith
-                                            (slideOutHorizontally(tween(280)) { -dir * it / 16 } + fadeOut(tween(160)))
-                                    },
-                                    label = "module_page",
-                                ) { open ->
-                                if (open != null) {
-                                    AppMenu(
-                                        current = open,
-                                        onModule = openModule,
-                                        onHome = { modulePage = null; showHome = true },
-                                        onOpenSettings = { settingsPage = it },
-                                    ) {
-                                        val page: @Composable () -> Unit = {
-                                            ModuleHost(open, timerMode, miniPlayerSession != null, miniBarContent, closeModule)
-                                        }
-                                        if (isTablet) {
-                                            ModuleRailFrame(
-                                                bare = MenuLock.locked,
-                                                current = open,
-                                                onModule = openModule,
-                                                onHome = { modulePage = null; showHome = true },
-                                                onOpenSettings = { settingsPage = it },
-                                                content = page,
-                                            )
-                                        } else {
-                                            page()
-                                        }
-                                    }
-                                } else if (showHome) {
+                                                                // What is on screen: the welcome page, the library (MEDIA) or a module.
+                                val place: HomeModule? = modulePage ?: if (showHome) null else HomeModule.MEDIA
+                                val goHome: () -> Unit = { modulePage = null; showHome = true }
+                                val openSettings: (SettingsPage) -> Unit = { page ->
+                                    haptics.tick()
+                                    settingsPage = page
+                                }
+                                val selectTab: (LibraryTab) -> Unit = { tab ->
+                                    haptics.tick()
+                                    viewModel.selectTab(tab)
+                                }
+                                val pageMotion: AnimatedContentTransitionScope<HomeModule?>.() -> ContentTransform = {
+                                    val dir = if (targetState == HomeModule.MEDIA || targetState == null) -1 else 1
+                                    (slideInHorizontally(tween(280)) { dir * it / 8 } + fadeIn(tween(280))) togetherWith
+                                        (slideOutHorizontally(tween(280)) { -dir * it / 16 } + fadeOut(tween(160)))
+                                }
+                                val homePage: @Composable () -> Unit = {
                                     HomeScreen(
                                         onModule = { module ->
                                             haptics.tick()
@@ -576,52 +565,95 @@ fun LumenAppScreen(
                                         },
                                         bottomBar = miniBarContent,
                                     )
-                                } else AppMenu(
-                                    current = HomeModule.MEDIA,
-                                    onModule = openModule,
-                                    onHome = { showHome = true },
-                                    onOpenSettings = { page ->
-                                        haptics.tick()
-                                        settingsPage = page
-                                    },
-                                ) {
-                                    if (isTablet) {
-                                        TabletAdaptiveShell(
-                                            uiState = uiState,
-                                            isExpandedTwoPane = isExpandedTwoPane,
-                                            scrollStates = scrollStates,
-                                            onSelectTab = { tab ->
-                                                haptics.tick()
-                                                viewModel.selectTab(tab)
-                                            },
-                                            onRequestFullPermissions = { permissionLauncher.launch(requiredPermissions) },
-                                            onOpenSortSheet = { showSortSheet = true },
-                                            miniPlayerBar = miniBarContent,
-                                            onOpenSettings = { page ->
-                                                haptics.tick()
-                                                settingsPage = page
-                                            },
-                                            viewModel = viewModel,
-                                        )
-                                    } else {
-                                        PhoneAdaptiveShell(
-                                            uiState = uiState,
-                                            scrollStates = scrollStates,
-                                            onSelectTab = { tab ->
-                                                haptics.tick()
-                                                viewModel.selectTab(tab)
-                                            },
-                                            onRequestFullPermissions = { permissionLauncher.launch(requiredPermissions) },
-                                            onOpenSortSheet = { showSortSheet = true },
-                                            miniPlayerBar = miniBarContent,
-                                            onOpenSettings = { page ->
-                                                haptics.tick()
-                                                settingsPage = page
-                                            },
-                                            viewModel = viewModel,
-                                        )
-                                    }
                                 }
+                                val modulePageContent: @Composable (HomeModule) -> Unit = { open ->
+                                    ModuleHost(open, timerMode, miniPlayerSession != null, miniBarContent, closeModule)
+                                }
+                                if (isTablet) {
+                                    // The rail sits outside the page animation, so only the page moves.
+                                    AnimatedContent(
+                                        targetState = place,
+                                        contentKey = { it != null },
+                                        transitionSpec = pageMotion,
+                                        label = "home_page",
+                                    ) { shown ->
+                                        if (shown == null) {
+                                            homePage()
+                                        } else {
+                                            // While this whole frame is leaving, it keeps its last page.
+                                            val inFrame = place ?: shown
+                                            AppMenu(
+                                                current = inFrame,
+                                                onModule = openModule,
+                                                onHome = goHome,
+                                                onOpenSettings = openSettings,
+                                            ) {
+                                                TabletRailFrame(
+                                                    bare = MenuLock.locked,
+                                                    current = inFrame,
+                                                    activeTab = uiState.activeTab,
+                                                    onSelectTab = selectTab,
+                                                    onModule = openModule,
+                                                    onHome = goHome,
+                                                    onOpenSettings = openSettings,
+                                                ) {
+                                                    AnimatedContent(
+                                                        targetState = inFrame,
+                                                        transitionSpec = {
+                                                            val dir = if (targetState == HomeModule.MEDIA) -1 else 1
+                                                            (slideInHorizontally(tween(280)) { dir * it / 8 } + fadeIn(tween(280))) togetherWith
+                                                                (slideOutHorizontally(tween(280)) { -dir * it / 16 } + fadeOut(tween(160)))
+                                                        },
+                                                        label = "module_page",
+                                                    ) { open ->
+                                                        if (open == HomeModule.MEDIA) {
+                                                            CompositionLocalProvider(LocalHeaderInset provides PaddingValues(0.dp)) {
+                                                                TabletAdaptiveShell(
+                                                                    uiState = uiState,
+                                                                    isExpandedTwoPane = isExpandedTwoPane,
+                                                                    scrollStates = scrollStates,
+                                                                    onRequestFullPermissions = { permissionLauncher.launch(requiredPermissions) },
+                                                                    onOpenSortSheet = { showSortSheet = true },
+                                                                    miniPlayerBar = miniBarContent,
+                                                                    viewModel = viewModel,
+                                                                )
+                                                            }
+                                                        } else {
+                                                            modulePageContent(open)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    AnimatedContent(targetState = place, transitionSpec = pageMotion, label = "page") { open ->
+                                        if (open == null) {
+                                            homePage()
+                                        } else {
+                                            AppMenu(
+                                                current = open,
+                                                onModule = openModule,
+                                                onHome = goHome,
+                                                onOpenSettings = openSettings,
+                                            ) {
+                                                if (open == HomeModule.MEDIA) {
+                                                    PhoneAdaptiveShell(
+                                                        uiState = uiState,
+                                                        scrollStates = scrollStates,
+                                                        onSelectTab = selectTab,
+                                                        onRequestFullPermissions = { permissionLauncher.launch(requiredPermissions) },
+                                                        onOpenSortSheet = { showSortSheet = true },
+                                                        miniPlayerBar = miniBarContent,
+                                                        onOpenSettings = openSettings,
+                                                        viewModel = viewModel,
+                                                    )
+                                                } else {
+                                                    modulePageContent(open)
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                                 }

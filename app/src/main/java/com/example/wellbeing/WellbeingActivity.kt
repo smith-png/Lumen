@@ -1,5 +1,6 @@
 package com.example.wellbeing
 
+import com.example.ui.components.PageHeader
 import com.example.ui.components.LumenPage
 import com.example.ui.components.AppMenuButton
 import com.example.ui.screens.HomeModule
@@ -70,9 +71,7 @@ internal fun WellbeingPage() {
         .format(java.time.format.DateTimeFormatter.ofPattern("EEE, d MMM"))
 
     Column(Modifier.fillMaxSize().systemBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            AppMenuButton()
-            Text("Digital wellbeing", Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.headlineMedium)
+        PageHeader("Digital wellbeing") {
             IconButton({
                 context.startActivity(
                     Intent(context, MainActivity::class.java).putExtra("settings", "WELLBEING")

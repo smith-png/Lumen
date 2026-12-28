@@ -194,7 +194,8 @@ internal class NatureArt(private val scene: Int) { // 0 aurora, 1 rain
         c.drawPath(path, fill(col)); c.restore()
     }
     private fun rain(t: Float, time01: Float, clock: Boolean): Boolean {
-        val e = env(time01, clock); val m = min(w, h); val cx = w / 2; val cy = h * .48f; val far = hypot(w, h) / 2
+        // A countdown keeps one daylight, so the leaf layers are painted once. The clock still follows the day.
+        val e = env(if (clock) time01 else 0f, clock); val m = min(w, h); val cx = w / 2; val cy = h * .48f; val far = hypot(w, h) / 2
         fun tone(col: Int, haze: Float) = mix(e.lit(col), e.low, haze)
         fun px(ang: Float, d: Float) = cx + cos(ang) * d * if (w > h) 1.25f else 1f
         fun py(ang: Float, d: Float) = cy + sin(ang) * d

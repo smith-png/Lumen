@@ -217,22 +217,24 @@ internal fun CubeScreen(onBack: () -> Unit) {
     }
 
     val topBar: @Composable () -> Unit = {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.weight(1f)) { GameTopBar("Cube", onBack) }
-            RoundButton(Ph.Crosshair, "Recentre", true) { cube.recentre(now()) }
-            RoundButton(Ph.Minus, "Zoom out", true) { cube.zoomBy(1 / 1.1f) }
-            RoundButton(Ph.Plus, "Zoom in", true) { cube.zoomBy(1.1f) }
+        GameTopBar("Cube", onBack) {
+            Row(Modifier.padding(end = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RoundButton(Ph.Crosshair, "Recentre", true) { cube.recentre(now()) }
+                RoundButton(Ph.Minus, "Zoom out", true) { cube.zoomBy(1 / 1.1f) }
+                RoundButton(Ph.Plus, "Zoom in", true) { cube.zoomBy(1.1f) }
+            }
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding().padding(16.dp).padding(top = 12.dp)) {
+    Column(Modifier.fillMaxSize().systemBarsPadding()) {
+    topBar()
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
         val wide = maxWidth > maxHeight
         Column(
             Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            topBar()
             if (wide) {
                 Row(Modifier.weight(1f).fillMaxWidth()) {
                     Column(
@@ -256,6 +258,7 @@ internal fun CubeScreen(onBack: () -> Unit) {
                 actions()
             }
         }
+    }
     }
 }
 

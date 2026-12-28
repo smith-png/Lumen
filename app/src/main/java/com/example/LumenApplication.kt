@@ -19,6 +19,7 @@ class LumenApplication : Application(), ImageLoaderFactory {
         PlayerPrefs.load(this)
         com.example.timer.TimerPrefs.load(this)
         com.example.timer.Presets.load(this)
+        com.example.update.Updater.cleanUp(this)
     }
 
     private var cachedDiskCache: DiskCache? = null

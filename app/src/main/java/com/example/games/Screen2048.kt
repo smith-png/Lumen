@@ -82,11 +82,13 @@ internal fun Screen2048(onBack: () -> Unit) {
     }
 
     // Swipes count anywhere on the page. The board sits high, leaving room for the thumb below it.
-    BoxWithConstraints(Modifier.fillMaxSize().then(swipe).systemBarsPadding().padding(20.dp)) {
+    Column(Modifier.fillMaxSize().then(swipe).systemBarsPadding()) {
+    GameTopBar("2048", onBack)
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 20.dp)) {
         val wide = maxWidth > maxHeight
         val swipeZone = maxHeight * 0.24f
         val side = (if (wide) minOf(maxHeight, maxWidth - 300.dp, 640.dp)
-        else minOf(maxWidth, maxHeight - 230.dp - swipeZone, 560.dp)).coerceAtLeast(200.dp)
+        else minOf(maxWidth, maxHeight - 160.dp - swipeZone, 560.dp)).coerceAtLeast(200.dp)
         val board: @Composable () -> Unit = {
             BoardView(game, side, Modifier.graphicsLayer {
                 translationX = nudge.value.x
@@ -110,7 +112,6 @@ internal fun Screen2048(onBack: () -> Unit) {
         if (wide) {
             Row(Modifier.fillMaxSize()) {
                 Column(Modifier.width(280.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                    GameTopBar("2048", onBack)
                     scores()
                 }
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) { board() }
@@ -121,11 +122,11 @@ internal fun Screen2048(onBack: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                GameTopBar("2048", onBack)
                 scores()
                 board()
             }
         }
+    }
     }
 }
 
