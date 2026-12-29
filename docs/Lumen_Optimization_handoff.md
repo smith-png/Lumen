@@ -1,10 +1,10 @@
 # Lumen optimization handoff
 
-29 December 2026. Built on commit `b029694`. **Not compiled or run**: run Build Check, then test on the tablet.
+29 December 2026. The update bar and panel fixes were built on commit `885b48b`. **Not compiled or run**: run Build Check, then test on the tablet.
 
 ## Done
 
-**Transfer bar:** now the same thin gradient line as the player's seek bar (`drawLineBar`), no glow.
+**Transfer and update bars:** both now use the player's seek bar gradient line (`drawLineBar`). In this project "glow bar" means that line, not a glow effect.
 
 **Batch 1, cleanup:** removed `roundButton` (and `WidgetIcons.kt`), `blit`, `env`, `showAll`, `openModuleActivity`, the helpers only they used (including `openTimers`), and 14 unreferenced drawables.
 
@@ -20,6 +20,8 @@
 - APK now ships `arm64-v8a` and `armeabi-v7a` only, so x86 emulators cannot run it. To undo, delete the `ndk` line in `app/build.gradle.kts`.
 
 **Resource monitor:** new row on About. Graphs processor, memory, download, upload, frames and threads, plus storage. Samples only while open, or with "Keep recording" on (5 minutes; off again after an app restart). Code: `monitor/ResourceMonitor.kt`, `ui/screens/ResourceMonitorOverlay.kt`. No GPU or per-app battery figures.
+
+**Update panel lag:** its window now covers the screen and stays one size, so only the card animates (`update/UpdateOverlay.kt`). Tap outside still closes it.
 
 ## Left alone
 - Hidden-scene animation: not changed; the frame clock is expected to pause in the background (not tested).
@@ -37,3 +39,4 @@
 7. Compare the new APK size with the previous release.
 8. Open About, Resource monitor: graphs move. Turn on Keep recording, play a video, come back.
 9. Send a file with recording on: check upload and download show the transfer.
+10. Open Update: the card should grow smoothly, close on an outside tap, and stay open on a tap inside.

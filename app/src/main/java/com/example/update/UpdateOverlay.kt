@@ -5,6 +5,9 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,7 +16,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -22,9 +24,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.BuildConfig
 import com.example.ui.components.PillAction
+import com.example.ui.components.drawLineBar
+import com.example.ui.components.lineBarColors
 import com.example.ui.components.rememberDialogMotion
 import com.example.ui.icons.Ph
 
@@ -44,29 +50,12 @@ internal fun updateStatus(state: UpdateState): String? = when (state) {
     else -> null
 }
 
+/** The same gradient line as the player's seek bar. */
 @Composable
-private fun GlowBar(part: Float) {
+private fun DownloadBar(part: Float) {
     val shown by animateFloatAsState(part, tween(300), label = "part")
-    val pulse by rememberInfiniteTransition(label = "glow").animateFloat(
-        0.6f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulse",
-    )
-    val accent = MaterialTheme.colorScheme.primary
-    val track = MaterialTheme.colorScheme.surfaceContainerHighest
-    Canvas(Modifier.fillMaxWidth().height(28.dp)) {
-        val y = size.height / 2
-        val start = 12.dp.toPx()
-        val full = size.width - start * 2
-        fun line(length: Float, width: Float, color: Color) =
-            drawLine(color, Offset(start, y), Offset(start + length, y), width, StrokeCap.Round)
-        line(full, 6.dp.toPx(), track)
-        if (shown <= 0f) return@Canvas
-        val done = full * shown.coerceIn(0f, 1f)
-        line(done, 22.dp.toPx(), accent.copy(alpha = 0.08f * pulse))
-        line(done, 16.dp.toPx(), accent.copy(alpha = 0.14f * pulse))
-        line(done, 11.dp.toPx(), accent.copy(alpha = 0.26f * pulse))
-        line(done, 6.dp.toPx(), accent)
-        drawCircle(Color.White.copy(alpha = 0.8f * pulse), 2.5.dp.toPx(), Offset(start + done, y))
-    }
+    val colors = lineBarColors()
+    Canvas(Modifier.fillMaxWidth().height(28.dp)) { drawLineBar(shown, colors) }
 }
 
 /** The centred update panel, used by the rail, the menu and About. */
@@ -87,9 +76,17 @@ internal fun UpdateOverlay(onDismiss: () -> Unit) {
         is UpdateState.Failed -> state.release
         else -> null
     }
-    Dialog(leave) {
+    // The window covers the screen and never changes size; only the card inside grows.
+    Dialog(leave, DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(
+            Modifier.fillMaxSize()
+                .clickable(remember { MutableInteractionSource() }, indication = null, onClick = leave)
+                .padding(24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
         Surface(
-            motion.widthIn(max = 460.dp).fillMaxWidth(),
+            // Taps on the card itself must not close it.
+            motion.widthIn(max = 460.dp).fillMaxWidth().pointerInput(Unit) { detectTapGestures {} },
             shape = RoundedCornerShape(28.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -123,11 +120,11 @@ internal fun UpdateOverlay(onDismiss: () -> Unit) {
                 when (state) {
                     is UpdateState.Available -> PillAction("Download", { Updater.download(context, state.release) }, Modifier.fillMaxWidth(), primary = true)
                     is UpdateState.Downloading -> {
-                        GlowBar(state.part)
+                        DownloadBar(state.part)
                         PillAction("Cancel", { Updater.cancel(context) }, Modifier.fillMaxWidth())
                     }
                     is UpdateState.Ready -> {
-                        GlowBar(1f)
+                        DownloadBar(1f)
                         PillAction("Install", { Updater.install(context, state.file) }, Modifier.fillMaxWidth(), primary = true)
                     }
                     is UpdateState.Failed -> PillAction(
@@ -138,6 +135,7 @@ internal fun UpdateOverlay(onDismiss: () -> Unit) {
                     else -> {}
                 }
             }
+        }
         }
     }
 }
