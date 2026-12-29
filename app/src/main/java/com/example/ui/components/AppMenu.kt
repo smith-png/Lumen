@@ -56,6 +56,7 @@ internal fun AppMenu(
     val context = LocalContext.current
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    var update by remember { mutableStateOf(false) }
     fun close(then: () -> Unit = {}) {
         scope.launch { drawer.close() }
         then()
@@ -98,6 +99,8 @@ internal fun AppMenu(
                 }
                 HorizontalDivider(Modifier.padding(horizontal = 12.dp))
                 Column(Modifier.padding(horizontal = 12.dp)) {
+                    MenuRow(com.example.update.UpdateIcon, "Update",
+                        status = com.example.update.updateStatus(com.example.update.Updater.state)) { close { update = true } }
                     MenuRow(Ph.GearSix, "Settings") { close { onOpenSettings(SettingsPage.ROOT) } }
                     MenuRow(Ph.Info, "About") { close { onOpenSettings(SettingsPage.ABOUT) } }
                 }
@@ -108,6 +111,7 @@ internal fun AppMenu(
         CompositionLocalProvider(LocalOpenMenu provides { scope.launch { drawer.open() }; Unit }, content = content)
     }
     BackHandler(drawer.isOpen) { close() }
+    if (update) com.example.update.UpdateOverlay { update = false }
 }
 
 @Composable

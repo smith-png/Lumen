@@ -70,8 +70,8 @@ private fun TimesUp(ring: Ring, send: (String) -> Unit) {
         .format(if (TimerPrefs.is24(context)) "HH:mm" else "h:mm", Date()).toString() } }
     val enter = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { enter.animateTo(1f, tween(650)) }
-    val leave: (String) -> Unit = { action -> scope.launch { enter.animateTo(0f, tween(220)); send(action) } }
+    LaunchedEffect(Unit) { enter.animateTo(1f, tween(250)) }
+    val leave: (String) -> Unit = { action -> scope.launch { enter.animateTo(0f, tween(200)); send(action) } }
     val view = LocalView.current
     SideEffect {
         (view.context as? android.app.Activity)?.window?.let {

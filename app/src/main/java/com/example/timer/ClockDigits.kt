@@ -46,7 +46,7 @@ internal fun ClockDigits(text: String, fontSize: TextUnit, scene: Scene, modifie
     // Without a scene the digits follow the accent, darker on light backgrounds.
     val accent = MaterialTheme.colorScheme.primary
     val light = MaterialTheme.colorScheme.background.luminance() > 0.5f
-    val (top, bottom) = when (scene) {
+    val (topColor, bottomColor) = when (scene) {
         Scene.OFF -> if (light) accent to lerp(accent, Color.Black, 0.4f)
             else lerp(accent, Color.White, 0.85f) to lerp(accent, Color.White, 0.3f)
         Scene.DAWN -> Color(0xFF2F5247) to Color(0xFF13201B)
@@ -55,9 +55,11 @@ internal fun ClockDigits(text: String, fontSize: TextUnit, scene: Scene, modifie
         Scene.NIGHT -> Color.White to Color(0xFFB9C2FF)
         Scene.CITY -> Color(0xFFFFF7EE) to Color(0xFFFFCF7A)
         Scene.OCEAN -> Color(0xFFFFF7EE) to Color(0xFFFFD58A)
-        Scene.AURORA, Scene.RAIN, Scene.PINE, Scene.CHERRY ->
+        Scene.AURORA ->
             if (natureDay) Color(0xFF3D2A55) to Color(0xFF241736) else Color(0xFFFFF7EE) to Color(0xFFFFE6C4)
     }
+    val top = androidx.compose.animation.animateColorAsState(topColor, androidx.compose.animation.core.tween(300), label = "top").value
+    val bottom = androidx.compose.animation.animateColorAsState(bottomColor, androidx.compose.animation.core.tween(300), label = "bottom").value
     val glow = when (scene) {
         Scene.OFF -> Color.Transparent
         Scene.DAWN -> Color(0x88FFFFFF)
@@ -66,7 +68,7 @@ internal fun ClockDigits(text: String, fontSize: TextUnit, scene: Scene, modifie
         Scene.NIGHT -> Color(0x668C9CFF)
         Scene.CITY -> Color(0x66FFB866)
         Scene.OCEAN -> Color(0x992A1638)
-        Scene.AURORA, Scene.RAIN, Scene.PINE, Scene.CHERRY -> if (natureDay) Color(0x99FFFFFF) else Color(0x99161230)
+        Scene.AURORA -> if (natureDay) Color(0x99FFFFFF) else Color(0x99161230)
     }
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current

@@ -180,7 +180,7 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
         Scene.DUSK -> false
         Scene.MOUNTAIN -> true
         Scene.NIGHT, Scene.CITY, Scene.OCEAN -> false
-        Scene.AURORA, Scene.RAIN, Scene.PINE, Scene.CHERRY -> natureDay
+        Scene.AURORA -> natureDay
     }
     SideEffect {
         (view.context as? Activity)?.window?.let {
@@ -197,16 +197,23 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
         }
     }
 
+    LaunchedEffect(CountdownTimer.held) {
+        if (CountdownTimer.held) {
+            kotlinx.coroutines.delay(1_200)
+            CountdownTimer.held = false
+        }
+    }
+
     SceneTheme(scene) {
     CompositionLocalProvider(LocalImmersiveProgress provides { progress }) {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
-    Crossfade(scene, animationSpec = tween(600), label = "scene") { shownScene ->
+    Crossfade(scene, animationSpec = tween(300), label = "scene") { shownScene ->
     if (shownScene != Scene.OFF) {
         val sunAt = {
             val time = System.currentTimeMillis()
             when (mode) {
                 0 -> 1f - remaining(Pomodoro.endAt, Pomodoro.left, time).toFloat() / Pomodoro.total()
-                1 -> 1f - remaining(CountdownTimer.endAt, CountdownTimer.left, time).toFloat() / CountdownTimer.total
+                1 -> if (CountdownTimer.held) 1f else 1f - remaining(CountdownTimer.endAt, CountdownTimer.left, time).toFloat() / CountdownTimer.total
                 else -> Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).toLocalTime()
                     .toNanoOfDay() / 86_400e9f
             }
@@ -260,8 +267,12 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
                 LumenChip("Calendar", !showAlarms, { showAlarms = false })
                 LumenChip("Alarms", showAlarms, { showAlarms = true })
             }
-            if (showAlarms) AlarmsPanel(context)
-            else PanelCard("Calendar") { CalendarCard(today(now)) }
+            AnimatedContent(showAlarms, transitionSpec = { modeChange() }, label = "clockSide") { alarms ->
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (alarms) AlarmsPanel(context)
+                    else PanelCard("Calendar") { CalendarCard(today(now)) }
+                }
+            }
         }
         if (wide) {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility.only(androidx.compose.foundation.layout.WindowInsetsSides.Bottom))) {
@@ -395,9 +406,10 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
 @Composable
 private fun TimeSettingsDialog(mode: Int, onDismiss: () -> Unit) {
     val height = LocalConfiguration.current.screenHeightDp
-    Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
+    val (motion, close) = com.example.ui.components.rememberDialogMotion()
+    Dialog({ close(onDismiss) }, DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
-            Modifier.padding(24.dp).widthIn(max = 560.dp).fillMaxWidth()
+            motion.padding(24.dp).widthIn(max = 560.dp).fillMaxWidth()
                 .heightIn(max = (height - 80).coerceAtLeast(240).dp),
             shape = RoundedCornerShape(28.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -409,7 +421,7 @@ private fun TimeSettingsDialog(mode: Int, onDismiss: () -> Unit) {
                 ) {
                     val title = listOf("Pomodoro", "Timer", "Clock")[mode]
                     Text("$title settings", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                    IconButton(onDismiss) { Icon(Ph.X, "Close settings") }
+                    IconButton({ close(onDismiss) }) { Icon(Ph.X, "Close settings") }
                 }
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
                     when (mode) {
@@ -476,7 +488,7 @@ private fun ImmersiveView(
     val running = if (mode == 0) Pomodoro.endAt > 0L else CountdownTimer.endAt > 0L
     val text = when (mode) {
         0 -> clockText(remaining(Pomodoro.endAt, Pomodoro.left, now))
-        1 -> clockText(remaining(CountdownTimer.endAt, CountdownTimer.left, now))
+        1 -> clockText(if (CountdownTimer.held) 0L else remaining(CountdownTimer.endAt, CountdownTimer.left, now))
         else -> clockNow(context, now)
     }
     val exit by rememberUpdatedState(onExit)
@@ -750,7 +762,7 @@ private fun TimerDial(
     bounds: MutableState<Rect?>,
 ) {
     val running = CountdownTimer.endAt > 0L
-    val left = remaining(CountdownTimer.endAt, CountdownTimer.left, now)
+    val left = if (CountdownTimer.held) 0L else remaining(CountdownTimer.endAt, CountdownTimer.left, now)
     val accent = MaterialTheme.colorScheme.primary
     var editing by rememberSaveable { mutableStateOf(false) }
 

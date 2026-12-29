@@ -26,9 +26,6 @@ internal enum class Scene(
     CITY("City skyline", Color(0xFF4A3A70), Color(0xFFF0A27C), Color.Transparent, Color(0xFF141028), Color(0xFF553A6E)),
     OCEAN("Ocean sunset", Color(0xFF7B5A92), Color(0xFFF6A466), Color(0xFFFFE3A0), Color(0xFF2C3570), Color(0xFF8A5A78)),
     AURORA("Aurora night", Color(0xFF07102C), Color(0xFF173258), Color(0xFFF3EFD9), Color(0xFF070F22), Color(0xFF3CE1BE)),
-    RAIN("Rainforest", Color(0xFF9DB8D6), Color(0xFFE9E4E2), Color.Transparent, Color(0xFF124224), Color(0xFF407A46)),
-    PINE("Pine forest", Color(0xFF8FA9CF), Color(0xFFE9E4E2), Color.Transparent, Color(0xFF0A1E1A), Color(0xFF34504E)),
-    CHERRY("Cherry blossom", Color(0xFF9DB8D6), Color(0xFFE9E4E2), Color.Transparent, Color(0xFF7F9262), Color(0xFFE2B3BF)),
 }
 
 /** Colours that stay readable over a scene. Layouts are untouched. */
@@ -75,7 +72,7 @@ internal fun SceneTheme(scene: Scene, content: @Composable () -> Unit) {
             onSurface = Color(0xFFFFF3E6), outlineVariant = Color(0x4DFFFFFF),
         )
         // These follow the time of day, so the ink follows the sky.
-        Scene.AURORA, Scene.RAIN, Scene.PINE, Scene.CHERRY -> if (natureDay) lightColorScheme(
+        Scene.AURORA -> if (natureDay) lightColorScheme(
             primary = Color(0xFF4B3F86), onSurface = Color(0xFF2D1F3D), onSurfaceVariant = Color(0xFF3F3352),
             surfaceContainerLow = Color(0xB8FFFFFF), surfaceContainer = Color(0xD9FFF8F4), outlineVariant = Color(0x592D1F3D),
         ) else darkColorScheme(
@@ -85,7 +82,7 @@ internal fun SceneTheme(scene: Scene, content: @Composable () -> Unit) {
     }
     // Colours glide when the scene or theme changes.
     @Composable
-    fun ease(target: Color) = animateColorAsState(target, tween(500), label = "color").value
+    fun ease(target: Color) = animateColorAsState(target, tween(300), label = "color").value
     val eased = colors.copy(
         background = ease(colors.background), primary = ease(colors.primary), onPrimary = ease(colors.onPrimary),
         tertiary = ease(colors.tertiary), onSurface = ease(colors.onSurface),
@@ -306,9 +303,7 @@ internal var natureDay by mutableStateOf(true)
 
 @Composable
 private fun NatureBackground(scene: Scene, progress: () -> Float, clock: Boolean, still: Boolean, modifier: Modifier, thumbnail: Boolean = false) {
-    val art = remember { NatureArt(0) }
-    val rain = remember { RainArt() }
-    val park = remember(scene) { ParkArt(scene == Scene.CHERRY) }
+    val art = remember(scene) { NatureArt(scene.ordinal - Scene.AURORA.ordinal) }
     val target by rememberUpdatedState(progress)
     val isClock by rememberUpdatedState(clock)
     var time by remember(scene) { mutableFloatStateOf(0f) }
@@ -334,12 +329,7 @@ private fun NatureBackground(scene: Scene, progress: () -> Float, clock: Boolean
             val native = it.nativeCanvas
             native.save()
             native.scale(density, density)
-            val wide = size.width / density
-            val tall = size.height / density
-            val sharp = minOf(density, 2f)
-            val day = if (scene == Scene.RAIN) rain.draw(native, wide, tall, sharp, t, p, isClock, still)
-                else if (scene == Scene.PINE || scene == Scene.CHERRY) park.draw(native, wide, tall, sharp, t, p, isClock, still)
-                else art.draw(native, wide, tall, sharp, t, p, isClock)
+            val day = art.draw(native, size.width / density, size.height / density, minOf(density, 2f), t, p, isClock)
             native.restore()
             if (!thumbnail && day != natureDay) natureDay = day
         }

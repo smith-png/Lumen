@@ -86,9 +86,10 @@ fun LumenDialog(
     confirmEnabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
+    val (motion, close) = rememberDialogMotion()
+    Dialog(onDismissRequest = { close(onDismiss) }) {
         Surface(
-            modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
+            modifier = motion.widthIn(max = 420.dp).fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -101,8 +102,8 @@ fun LumenDialog(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
                 ) {
-                    PillAction("Cancel", onDismiss)
-                    PillAction(confirmLabel, onConfirm, primary = true, enabled = confirmEnabled)
+                    PillAction("Cancel", { close(onDismiss) })
+                    PillAction(confirmLabel, { close(onConfirm) }, primary = true, enabled = confirmEnabled)
                 }
             }
         }

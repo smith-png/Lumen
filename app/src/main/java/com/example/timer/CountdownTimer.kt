@@ -19,6 +19,9 @@ object CountdownTimer {
     var step by mutableStateOf(0)
         private set
 
+    /** True for a moment after finishing, so the page stays at zero while the alarm screen arrives. */
+    var held by mutableStateOf(false)
+
     private fun prefs(c: Context) = c.getSharedPreferences("lumen_timer", Context.MODE_PRIVATE)
 
     fun load(c: Context) {
@@ -108,6 +111,7 @@ object CountdownTimer {
             TimerAlarms.ring(c, KIND_TIMER, "$sequence finished")
             return
         }
+        held = true
         set(c, prefs(c).getLong("restore", 0L).takeIf { it > 0L } ?: total)
         TimerAlarms.ring(c, KIND_TIMER, "Timer finished")
     }
