@@ -394,7 +394,14 @@ private fun FolderMediaCard(
                     modifier = Modifier
                         .size(width = 84.dp, height = 60.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(coverTint()),
+                        .background(coverTint())
+                        .then(
+                            if (isSelected) {
+                                Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(14.dp))
+                            } else {
+                                Modifier
+                            },
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     val first = folder.previewItems.firstOrNull()
@@ -429,7 +436,7 @@ private fun FolderMediaCard(
                     .background(coverTint())
                     .then(
                         if (isSelected) {
-                            Modifier.border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(20.dp))
+                            Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(20.dp))
                         } else {
                             Modifier
                         },

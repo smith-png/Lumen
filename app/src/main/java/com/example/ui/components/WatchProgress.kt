@@ -118,10 +118,9 @@ fun ContinueWatchingRow(videos: List<VideoItem>, onPlay: (VideoItem) -> Unit) {
                         .combinedClickable(
                             onClick = { if (ItemActions.selecting) ItemActions.toggle(video) else onPlay(video) },
                             onLongClick = { ItemActions.toggle(video) },
-                        )
-                        .selectionMark(video),
+                        ),
                 ) {
-                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).selectionMark(video)) {
                         MediaThumbnail(
                             item = video,
                             shape = RoundedCornerShape(20.dp),

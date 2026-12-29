@@ -76,11 +76,7 @@ internal fun SceneTheme(scene: Scene, content: @Composable () -> Unit) {
             surfaceContainerHigh = Color(0xB32A2555), secondaryContainer = Color(0xFF3D3670),
             onSurface = Color(0xFFFFF3E6), outlineVariant = Color(0x4DFFFFFF),
         )
-        // These follow the time of day, so the ink follows the sky.
-        Scene.AURORA -> if (natureDay) lightColorScheme(
-            primary = Color(0xFF4B3F86), onSurface = Color(0xFF2D1F3D), onSurfaceVariant = Color(0xFF3F3352),
-            surfaceContainerLow = Color(0xB8FFFFFF), surfaceContainer = Color(0xD9FFF8F4), outlineVariant = Color(0x592D1F3D),
-        ) else darkColorScheme(
+        Scene.AURORA -> darkColorScheme(
             primary = Color(0xFFFFCF7A), onPrimary = Color(0xFF1C1740), onSurface = Color(0xFFFFF5EA),
             surfaceContainerLow = Color(0x9E161230), surfaceContainer = Color(0xD9161230), outlineVariant = Color(0x4DFFFFFF),
         )
@@ -120,10 +116,9 @@ internal fun SceneBackground(scene: Scene, progress: () -> Float, modifier: Modi
     still: Boolean = false,
     lift: () -> Float = { 0f }, // 1 keeps the sun above the immersive digits
     clock: Boolean = false, // the nature scenes use different skies for the clock
-    thumbnail: Boolean = false, // a small preview must not change the screen's day or night colours
 ) {
     if (scene >= Scene.AURORA) {
-        NatureBackground(scene, progress, clock, still, modifier, thumbnail)
+        NatureBackground(scene, progress, clock, still, modifier)
         return
     }
     var time by remember { mutableFloatStateOf(0f) }
@@ -313,11 +308,8 @@ internal fun SceneBackground(scene: Scene, progress: () -> Float, modifier: Modi
     }
 }
 
-/** True while the showing nature scene has a light sky. */
-internal var natureDay by mutableStateOf(true)
-
 @Composable
-private fun NatureBackground(scene: Scene, progress: () -> Float, clock: Boolean, still: Boolean, modifier: Modifier, thumbnail: Boolean = false) {
+private fun NatureBackground(scene: Scene, progress: () -> Float, clock: Boolean, still: Boolean, modifier: Modifier) {
     val art = remember(scene) { NatureArt() }
     val target by rememberUpdatedState(progress)
     val isClock by rememberUpdatedState(clock)
@@ -344,9 +336,8 @@ private fun NatureBackground(scene: Scene, progress: () -> Float, clock: Boolean
             val native = it.nativeCanvas
             native.save()
             native.scale(density, density)
-            val day = art.draw(native, size.width / density, size.height / density, t, p, isClock)
+            art.draw(native, size.width / density, size.height / density, t, p, isClock)
             native.restore()
-            if (!thumbnail && day != natureDay) natureDay = day
         }
     }
 }

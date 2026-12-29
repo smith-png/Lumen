@@ -10,6 +10,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -24,15 +27,24 @@ import com.example.ui.icons.Ph
 import com.example.viewmodel.LumenViewModel
 import kotlinx.coroutines.launch
 
-/** Tint and tick drawn over a picked card or row. */
+/** A thin accent outline and tick drawn over picked artwork or a picked row. */
 @Composable
-fun Modifier.selectionMark(item: MediaItem): Modifier {
+fun Modifier.selectionMark(item: MediaItem, radius: Dp = 20.dp): Modifier {
     if (item.key() !in ItemActions.selected) return this
     val fill = MaterialTheme.colorScheme.primary
     val tick = MaterialTheme.colorScheme.onPrimary
     return drawWithContent {
         drawContent()
-        drawRoundRect(fill.copy(alpha = 0.22f), cornerRadius = CornerRadius(16.dp.toPx()))
+        val corner = radius.toPx()
+        drawRoundRect(fill.copy(alpha = 0.08f), cornerRadius = CornerRadius(corner))
+        val line = 1.5.dp.toPx()
+        drawRoundRect(
+            fill,
+            topLeft = Offset(line / 2, line / 2),
+            size = Size(size.width - line, size.height - line),
+            cornerRadius = CornerRadius(corner - line / 2),
+            style = Stroke(line),
+        )
         val r = 12.dp.toPx()
         val c = Offset(size.width - r - 8.dp.toPx(), r + 8.dp.toPx())
         drawCircle(fill, r, c)

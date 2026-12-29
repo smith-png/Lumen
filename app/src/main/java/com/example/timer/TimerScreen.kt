@@ -179,8 +179,7 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
         Scene.DAWN -> true
         Scene.DUSK -> false
         Scene.MOUNTAIN -> true
-        Scene.NIGHT, Scene.CITY, Scene.OCEAN -> false
-        Scene.AURORA -> natureDay
+        Scene.NIGHT, Scene.CITY, Scene.OCEAN, Scene.AURORA -> false
     }
     SideEffect {
         (view.context as? Activity)?.window?.let {
@@ -1048,6 +1047,11 @@ private fun ScenePicker(current: Scene, onDone: () -> Unit) {
                     icon = { SceneSwatch(s) },
                     selected = s == current,
                     onClick = { TimerPrefs.updateScene(s.ordinal) },
+                    modifier = if (s == current) {
+                        Modifier.border(1.dp, accent, androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
+                    } else {
+                        Modifier
+                    },
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
                     colors = NavigationDrawerItemDefaults.colors(
                         selectedContainerColor = accent.copy(alpha = 0.14f),
@@ -1087,7 +1091,10 @@ private fun SceneSwatch(scene: Scene) {
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
     val outline = MaterialTheme.colorScheme.outlineVariant
     val plain = MaterialTheme.colorScheme.background
-    androidx.compose.foundation.Canvas(Modifier.width(56.dp).height(44.dp).clip(shape).border(1.dp, outline, shape)) {
+    val inner = androidx.compose.foundation.shape.RoundedCornerShape(11.dp)
+    androidx.compose.foundation.Canvas(
+        Modifier.width(56.dp).height(44.dp).background(outline, shape).padding(1.dp).clip(inner),
+    ) {
         val w = size.width
         val h = size.height
         fun at(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(w * x, h * y)

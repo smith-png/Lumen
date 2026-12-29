@@ -86,7 +86,6 @@ internal fun VideoMediaCard(
                     if (ItemActions.selecting) ItemActions.toggle(video) else onClick()
                 },
             )
-            .selectionMark(video)
             .padding(bottom = 4.dp)
             .testTag("video_card_${video.id}"),
     ) {
@@ -101,7 +100,8 @@ internal fun VideoMediaCard(
                         source = sharedSource,
                     ),
                 )
-                .clip(RoundedCornerShape(20.dp)),
+                .clip(RoundedCornerShape(20.dp))
+                .selectionMark(video),
         ) {
             MediaThumbnail(
                 item = video,
@@ -195,7 +195,7 @@ internal fun CompactVideoRow(
                     if (ItemActions.selecting) ItemActions.toggle(video) else onClick()
                 },
             )
-            .selectionMark(video)
+            .selectionMark(video, 16.dp)
             .testTag("compact_video_row_${video.id}"),
         shape = RoundedCornerShape(16.dp),
         color = Color.Transparent,
@@ -305,7 +305,7 @@ internal fun AudioMediaRow(
                     if (ItemActions.selecting) ItemActions.toggle(track) else onClick()
                 },
             )
-            .selectionMark(track)
+            .selectionMark(track, 16.dp)
             .testTag("audio_row_${track.id}"),
         shape = RoundedCornerShape(16.dp),
         color = Color.Transparent,
@@ -404,7 +404,6 @@ private fun AudioMediaCard(track: AudioItem, sharedSource: String, onClick: () -
                     if (ItemActions.selecting) ItemActions.toggle(track) else onClick()
                 },
             )
-            .selectionMark(track)
             .padding(bottom = 4.dp)
             .testTag("audio_card_${track.id}"),
     ) {
@@ -417,7 +416,8 @@ private fun AudioMediaCard(track: AudioItem, sharedSource: String, onClick: () -
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .lumenSharedThumbnailBounds(MediaSharedElementKey(mediaId = track.id, isVideo = false, source = sharedSource))
-                .clip(RoundedCornerShape(20.dp)),
+                .clip(RoundedCornerShape(20.dp))
+                .selectionMark(track),
         )
         Spacer(Modifier.height(9.dp))
         Text(

@@ -12,10 +12,10 @@ internal class NatureArt {
     private val path = Path()
     private val rect = RectF()
 
-    /** Draws one frame in a w by h space. Returns true when the sky is light, so controls use dark ink. */
-    fun draw(canvas: Canvas, width: Float, height: Float, t: Float, p: Float, clock: Boolean): Boolean {
+    /** Draws one frame in a w by h space. */
+    fun draw(canvas: Canvas, width: Float, height: Float, t: Float, p: Float, clock: Boolean) {
         c = canvas; w = width; h = height
-        return aurora(t, p, clock)
+        aurora(t, p, clock)
     }
 
     // ---- small helpers ----
@@ -57,20 +57,19 @@ internal class NatureArt {
     private val add = PorterDuffXfermode(PorterDuff.Mode.ADD)
     private val auroraTimerAt = arrayOf(floatArrayOf(0f, .3f, .8f, 1f))
     private val auroraTimer = pal("2a2c68 8a5a88 141a3a", "07102c 173258 070f22", "040a1e 10304a 050c1c", "22275a c87c86 141a38")
-    private val auroraDayAt = arrayOf(floatArrayOf(0f, .2f, .27f, .5f, .73f, .82f, 1f))
-    private val auroraDay = pal("030819 0f2c46 040b19", "0a1334 263a68 081126", "3a3f7a e59a8c 1c2448", "2f5f9a a9cbe4 2a466a", "3d356e e6906e 22234a", "0d1438 2b3968 0a1228", "030819 0f2c46 040b19")
+    private val auroraNight = intArrayOf(Color.parseColor("#030819"), Color.parseColor("#0f2c46"), Color.parseColor("#040b19"))
 
-    private fun aurora(t: Float, p: Float, clock: Boolean): Boolean {
-        val k3 = if (clock) keyed(auroraDayAt, auroraDay, p) else keyed(auroraTimerAt, auroraTimer, p)
+    private fun aurora(t: Float, p: Float, clock: Boolean) {
+        // The clock stays night at every hour; a timer still moves from dusk to sunrise.
+        val k3 = if (clock) auroraNight else keyed(auroraTimerAt, auroraTimer, p)
         val top = k3[0]; val low = k3[1]; val near = k3[2]
-        val dayness = if (clock) smooth(.23f, .34f, p) * (1 - smooth(.68f, .8f, p)) else 0f
-        val power = if (clock) 1 - dayness * .88f else .3f + .7f * smooth(0f, .35f, p) * (1 - .6f * smooth(.85f, 1f, p))
+        val power = if (clock) 1f else .3f + .7f * smooth(0f, .35f, p) * (1 - .6f * smooth(.85f, 1f, p))
         val hz = h * .6f; val f = max(w, h) * .55f
         c.drawRect(0f, 0f, w, hz + 2, vertical(0f, hz, intArrayOf(top, mix(top, low, .4f), low), floatArrayOf(0f, .55f, 1f)))
         for (i in 0 until 150) {
             val u = mod(nz(i, 1) + t * .006f, 1f); val ang = nz(i, 2) * 6.283f; val d = hypot(w, h) * .7f * (.12f + u * u)
             val x = w / 2 + cos(ang) * d; val y = hz + sin(ang) * d
-            if (y < hz) disc(x, y, .5f + u * 1.3f, a(rgb(225, 236, 255), (1 - dayness) * min(1f, u * 5) * (.35f + .5f * wob(t + i, 3))))
+            if (y < hz) disc(x, y, .5f + u * 1.3f, a(rgb(225, 236, 255), min(1f, u * 5) * (.35f + .5f * wob(t + i, 3))))
         }
 
         // Curtains are painted at a quarter of the size and scaled up with filtering, which keeps them soft.
@@ -138,6 +137,5 @@ internal class NatureArt {
             }
             rn -= sp
         }
-        return dayness > .6f
     }
 }

@@ -40,3 +40,10 @@
 8. Open About, Resource monitor: graphs move. Turn on Keep recording, play a video, come back.
 9. Send a file with recording on: check upload and download show the transfer.
 10. Open Update: the card should grow smoothly, close on an outside tap, and stay open on a tap inside.
+
+## Visual fixes
+
+- Scene picker: picture inset inside its frame, so no colour bleeds past the edge; selected scene has a thin accent outline.
+- Aurora night: stays night at every hour in Clock mode (it had a washed-out daytime sky). Timer mode still moves from dusk to sunrise.
+- Selection: thin accent outline on video and song artwork (grid and Continue watching), on list rows, and on the selected folder. Same tick as before, much lighter tint.
+- To check: long-press a video, a song and a list row; open the scene picker; view Aurora night on Clock in daytime.

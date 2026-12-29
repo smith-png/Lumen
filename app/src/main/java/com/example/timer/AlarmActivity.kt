@@ -76,7 +76,7 @@ private fun TimesUp(ring: Ring, send: (String) -> Unit) {
     SideEffect {
         (view.context as? android.app.Activity)?.window?.let {
             val bars = WindowCompat.getInsetsController(it, view)
-            val light = scene == Scene.DAWN || scene == Scene.MOUNTAIN || (scene >= Scene.AURORA && natureDay)
+            val light = scene == Scene.DAWN || scene == Scene.MOUNTAIN
             bars.isAppearanceLightStatusBars = light
             bars.isAppearanceLightNavigationBars = light
         }
