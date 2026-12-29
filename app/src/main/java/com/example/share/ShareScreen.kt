@@ -1,17 +1,15 @@
 package com.example.share
 
+import com.example.ui.components.drawLineBar
+import com.example.ui.components.lineBarColors
 import com.example.ui.components.PageHeader
 import androidx.compose.ui.platform.LocalConfiguration
 import com.example.ui.components.AppMenuButton
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.lerp
 import com.example.ui.components.LumenDialog
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
@@ -486,33 +484,11 @@ private fun Tile(title: String, detail: String, strong: Boolean, modifier: Modif
     }
 }
 
-/** An inset, slightly rounded gradient bar with a soft glow. */
+/** The same thin gradient line as the player's seek bar. */
 @Composable
 private fun TransferBar(part: Float) {
-    val accent = MaterialTheme.colorScheme.primary
-    val light = lerp(accent, Color.White, 0.45f)
-    val track = MaterialTheme.colorScheme.primaryContainer
-    Canvas(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(30.dp)) {
-        val bar = 10.dp.toPx()
-        val top = (size.height - bar) / 2
-        val corner = 4.dp.toPx()
-        drawRoundRect(track, androidx.compose.ui.geometry.Offset(0f, top), Size(size.width, bar), CornerRadius(corner))
-        val filled = size.width * part.coerceIn(0f, 1f)
-        if (filled > 0f) {
-            val brush = Brush.horizontalGradient(listOf(light, accent), endX = filled)
-            // Faint, growing layers make the glow on every Android version.
-            for (i in 5 downTo 0) {
-                val spread = (i * 1.8f).dp.toPx()
-                drawRoundRect(
-                    brush,
-                    androidx.compose.ui.geometry.Offset(-spread, top - spread),
-                    Size(filled + spread * 2, bar + spread * 2),
-                    CornerRadius(corner + spread),
-                    alpha = if (i == 0) 1f else 0.07f,
-                )
-            }
-        }
-    }
+    val colors = lineBarColors()
+    Canvas(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(30.dp)) { drawLineBar(part, colors) }
 }
 
 private fun size(context: Context, bytes: Long) = Formatter.formatShortFileSize(context, bytes)

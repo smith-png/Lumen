@@ -4,24 +4,17 @@ import android.graphics.*
 import kotlin.math.*
 
 /** Aurora, ported from the approved HTML prototype. */
-internal class NatureArt(private val scene: Int) { // 0 aurora
+internal class NatureArt {
     private var c = Canvas()
     private var w = 0f
     private var h = 0f
-    private var r = 1f // bitmap pixels per unit
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val path = Path()
     private val rect = RectF()
 
-    private class Layer(val bmp: Bitmap) { var key = "" }
-    private val layers = HashMap<String, Layer>()
-    private class Env(val p: Float, val top: Int, val low: Int, val land: Int, val light: Int, val night: Float, val key: String) {
-        fun lit(col: Int) = Color.rgb(Color.red(col) * Color.red(light) / 255, Color.green(col) * Color.green(light) / 255, Color.blue(col) * Color.blue(light) / 255)
-    }
-
     /** Draws one frame in a w by h space. Returns true when the sky is light, so controls use dark ink. */
-    fun draw(canvas: Canvas, width: Float, height: Float, scale: Float, t: Float, p: Float, clock: Boolean): Boolean {
-        c = canvas; w = width; h = height; r = scale
+    fun draw(canvas: Canvas, width: Float, height: Float, t: Float, p: Float, clock: Boolean): Boolean {
+        c = canvas; w = width; h = height
         return aurora(t, p, clock)
     }
 
@@ -39,35 +32,16 @@ internal class NatureArt(private val scene: Int) { // 0 aurora
         lerp(Color.green(x).toFloat(), Color.green(y).toFloat(), t).toInt(),
         lerp(Color.blue(x).toFloat(), Color.blue(y).toFloat(), t).toInt())
     private fun fill(col: Int): Paint { paint.shader = null; paint.style = Paint.Style.FILL; paint.color = col; return paint }
-    private fun line(col: Int, width: Float): Paint { fill(col).style = Paint.Style.STROKE; paint.strokeWidth = width; paint.strokeCap = Paint.Cap.ROUND; return paint }
     private fun box(x: Float, y: Float, bw: Float, bh: Float, col: Int) = c.drawRect(x, y, x + bw, y + bh, fill(col))
     private fun disc(x: Float, y: Float, rad: Float, col: Int) = c.drawCircle(x, y, max(0f, rad), fill(col))
-    private fun oval(x: Float, y: Float, rx: Float, ry: Float, col: Int) { rect.set(x - rx, y - ry, x + rx, y + ry); c.drawOval(rect, fill(col)) }
     private fun vertical(y0: Float, y1: Float, cols: IntArray, stops: FloatArray? = null): Paint {
         fill(Color.BLACK).shader = LinearGradient(0f, y0, 0f, y1, cols, stops, Shader.TileMode.CLAMP); return paint
-    }
-    private fun halo(x: Float, y: Float, rad: Float, col: Int, alpha: Float) {
-        if (alpha <= 0f) return
-        fill(Color.BLACK).shader = RadialGradient(x, y, max(1f, rad), a(col, alpha), a(col, 0f), Shader.TileMode.CLAMP)
-        c.drawCircle(x, y, max(1f, rad), paint)
     }
     private fun poly(pts: FloatArray, col: Int) {
         path.reset(); path.moveTo(pts[0], pts[1]); var i = 2
         while (i < pts.size) { path.lineTo(pts[i], pts[i + 1]); i += 2 }
         path.close(); c.drawPath(path, fill(col))
     }
-
-    private fun layer(id: String, key: String, paintIt: () -> Unit): Bitmap {
-        val pw = max(1, (w * r).toInt()); val ph = max(1, (h * r).toInt())
-        var l = layers[id]
-        if (l == null || l.bmp.width != pw || l.bmp.height != ph) { l = Layer(Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888)); layers[id] = l }
-        if (l.key != key) {
-            l.key = key; l.bmp.eraseColor(0)
-            val main = c; c = Canvas(l.bmp); c.scale(r, r); paintIt(); c = main
-        }
-        return l.bmp
-    }
-    private fun blit(b: Bitmap) { rect.set(0f, 0f, w, h); c.drawBitmap(b, null, rect, fill(Color.BLACK)) }
 
     // ---- time of day: keys are position then colours ----
     private fun keyed(keys: Array<FloatArray>, cols: Array<IntArray>, t: Float): IntArray {
@@ -76,27 +50,7 @@ internal class NatureArt(private val scene: Int) { // 0 aurora
         return IntArray(cols[0].size) { mix(cols[i][it], cols[i + 1][it], q) }
     }
     private fun pal(vararg rows: String) = Array(rows.size) { rows[it].split(' ').map { s -> Color.parseColor("#$s") }.toIntArray() }
-    private val timerAt = arrayOf(floatArrayOf(0f, .45f, .75f, 1f))
-    private val timerSky = pal("9db8d6 e9e4e2 7f9262 ffffff", "8fa9cf f3ddcf 7c8c5a fff1e2", "56568a e7a184 5d6148 dda8a0", "111a38 3a3f66 1c2a30 66709e")
-    private val dayAt = arrayOf(floatArrayOf(0f, .21f, .27f, .4f, .66f, .76f, .84f, 1f))
-    private val daySky = pal("0a1128 1e2a4c 132025 4c5886", "1d2850 4d4a72 232f33 6b6f98", "7f8fbc f2bfa8 5f6e50 eec3b8", "9db8d6 e9e4e2 7f9262 ffffff",
-        "8fa9cf f3ddcf 7c8c5a fff1e2", "56568a e7a184 5d6148 dda8a0", "141d3e 3f416a 1f2c31 66709e", "0a1128 1e2a4c 132025 4c5886")
 
-    private fun env(time01: Float, clock: Boolean): Env {
-        val p = (time01 * 150).roundToInt() / 150f
-        val k = if (clock) keyed(dayAt, daySky, p) else keyed(timerAt, timerSky, p)
-        val night = if (clock) 1 - smooth(.21f, .3f, p) * (1 - smooth(.73f, .84f, p)) else smooth(.65f, .95f, p)
-        return Env(p, k[0], k[1], k[2], k[3], night, "$clock$p")
-    }
-    private fun sky(e: Env, clock: Boolean, horizon: Float, orb: Boolean = true) {
-        c.drawRect(0f, 0f, w, h, vertical(0f, horizon, intArrayOf(e.top, e.low)))
-        for (i in 0 until 100) disc(nz(i, 101) * w, nz(i, 102) * horizon * .7f, .9f, a(rgb(235, 238, 255), e.night * (.25f + .6f * nz(i, 103))))
-        if (!orb) return
-        val q = if (clock) mod(e.p - .25f, .5f) * 2 else e.p
-        val col = if (clock && e.night > .5f) rgb(238, 238, 228) else mix(rgb(255, 244, 214), rgb(255, 165, 115), smooth(.45f, .9f, q))
-        val x = w * (.12f + .76f * q); val y = horizon - sin(PI.toFloat() * (.08f + .84f * q)) * horizon * .75f
-        halo(x, y, min(w, h) * .4f, col, .35f); disc(x, y, min(w, h) * .03f, col)
-    }
     // ---- aurora ----
     private var sheet: Bitmap? = null
     private var soft: Bitmap? = null
@@ -111,7 +65,7 @@ internal class NatureArt(private val scene: Int) { // 0 aurora
         val top = k3[0]; val low = k3[1]; val near = k3[2]
         val dayness = if (clock) smooth(.23f, .34f, p) * (1 - smooth(.68f, .8f, p)) else 0f
         val power = if (clock) 1 - dayness * .88f else .3f + .7f * smooth(0f, .35f, p) * (1 - .6f * smooth(.85f, 1f, p))
-        val hz = h * .6f; val f = max(w, h) * .55f; val m = min(w, h)
+        val hz = h * .6f; val f = max(w, h) * .55f
         c.drawRect(0f, 0f, w, hz + 2, vertical(0f, hz, intArrayOf(top, mix(top, low, .4f), low), floatArrayOf(0f, .55f, 1f)))
         for (i in 0 until 150) {
             val u = mod(nz(i, 1) + t * .006f, 1f); val ang = nz(i, 2) * 6.283f; val d = hypot(w, h) * .7f * (.12f + u * u)

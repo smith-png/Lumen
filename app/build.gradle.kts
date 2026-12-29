@@ -26,6 +26,9 @@ android {
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
+    // Phones and tablets only; x86 emulators are left out to keep the APK small.
+    ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+
     // Optional built-in subtitle key; empty means the app asks for one
     buildConfigField("String", "SUBDL_API_KEY", "\"${System.getenv("SUBDL_API_KEY").orEmpty()}\"")
   }

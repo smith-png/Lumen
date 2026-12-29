@@ -58,6 +58,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -470,6 +471,16 @@ private fun AboutSection() {
         Text("Your media and timers in one place, on your device.", style = MaterialTheme.typography.bodyMedium)
     }
     com.example.update.UpdateRow()
+    var monitor by rememberSaveable { mutableStateOf(false) }
+    SettingsCard(onClick = { monitor = true }) {
+        Text("Resource monitor", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "What Lumen is using right now",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    if (monitor) ResourceMonitorOverlay { monitor = false }
     SettingsCard(onClick = { runCatching { links.openUri("https://github.com/smith-png") } }) {
         Text("Made by", style = MaterialTheme.typography.titleMedium)
         Text(

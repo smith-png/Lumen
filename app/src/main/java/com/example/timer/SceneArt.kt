@@ -186,7 +186,7 @@ internal fun DrawScope.drawMoonlitNight(
 
 private const val NEAR = 0.6f // the camera plane: things pass off screen before they are dropped
 
-/** A night avenue. [lit] runs 0 to 1: windows fade on as it grows. Drawn blurred by the caller. */
+/** A night avenue. [lit] runs 0 to 1: windows fade on as it grows. Softened by the caller. */
 internal fun DrawScope.drawCity(
     scratch: SceneScratch, time: Float, still: Boolean, progress: Float, lit: Float,
 ) {

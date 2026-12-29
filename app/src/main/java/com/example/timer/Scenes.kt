@@ -6,8 +6,13 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.graphics.layer.CompositingStrategy
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -104,6 +109,8 @@ internal fun noise(a: Int, b: Int): Float {
     return (v - floor(v)).toFloat()
 }
 
+private const val CITY_SOFT = 3f // higher is softer
+
 /**
  * Ridges glide towards the viewer; the sun crosses the sky as [progress] goes from 0 to 1.
  * With [still] nothing moves and the sun sits exactly at [progress].
@@ -157,14 +164,20 @@ internal fun SceneBackground(scene: Scene, progress: () -> Float, modifier: Modi
             }
         }
     }
-    // The city is soft, so it does not pull the eye. Blur needs Android 12; older versions stay sharp.
-    val canvas = if (scene == Scene.CITY) modifier.blur(2.dp) else modifier
-    Canvas(canvas) {
+    // The city is soft, so it does not pull the eye: it is drawn small and scaled up, with no blur pass.
+    val soft = rememberGraphicsLayer()
+    soft.compositingStrategy = CompositingStrategy.Offscreen
+    Canvas(modifier) {
         val w = size.width
         val h = size.height
         if (scene == Scene.CITY) {
             val p = if (still) target().coerceIn(0f, 1f) else shown
-            drawCity(scratch, time, still, p, if (still) p else lit)
+            val windows = if (still) p else lit
+            val small = IntSize(ceil(w / CITY_SOFT).toInt(), ceil(h / CITY_SOFT).toInt())
+            soft.record(Density(density / CITY_SOFT, fontScale), layoutDirection, small) {
+                drawCity(scratch, time, still, p, windows)
+            }
+            scale(CITY_SOFT, pivot = Offset.Zero) { drawLayer(soft) }
             return@Canvas
         }
         if (scene == Scene.OCEAN) {
@@ -238,7 +251,8 @@ internal fun SceneBackground(scene: Scene, progress: () -> Float, modifier: Modi
         }
 
         // Still mountains far away, with rounded peaks.
-        val mountains = Path().apply {
+        val mountains = scratch.fill.apply {
+            reset()
             moveTo(0f, horizon + 2f)
             for (s in 0..120) {
                 val u = s / 120f * 8f
@@ -269,7 +283,8 @@ internal fun SceneBackground(scene: Scene, progress: () -> Float, modifier: Modi
             val k = f / z
             val fog = (z / 42f).coerceIn(0f, 1f).pow(0.8f)
             val colour = lerp(lerp(scene.near, scene.far, fog), scene.low, fog * haze)
-            val ridge = Path().apply {
+            val ridge = scratch.fill.apply {
+                reset()
                 moveTo(0f, h)
                 for (s in 0..90) {
                     val sx = w * s / 90f
@@ -303,7 +318,7 @@ internal var natureDay by mutableStateOf(true)
 
 @Composable
 private fun NatureBackground(scene: Scene, progress: () -> Float, clock: Boolean, still: Boolean, modifier: Modifier, thumbnail: Boolean = false) {
-    val art = remember(scene) { NatureArt(scene.ordinal - Scene.AURORA.ordinal) }
+    val art = remember(scene) { NatureArt() }
     val target by rememberUpdatedState(progress)
     val isClock by rememberUpdatedState(clock)
     var time by remember(scene) { mutableFloatStateOf(0f) }
@@ -329,7 +344,7 @@ private fun NatureBackground(scene: Scene, progress: () -> Float, clock: Boolean
             val native = it.nativeCanvas
             native.save()
             native.scale(density, density)
-            val day = art.draw(native, size.width / density, size.height / density, minOf(density, 2f), t, p, isClock)
+            val day = art.draw(native, size.width / density, size.height / density, t, p, isClock)
             native.restore()
             if (!thumbnail && day != natureDay) natureDay = day
         }

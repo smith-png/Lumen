@@ -32,12 +32,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.games.GamesActivity
 import com.example.share.ShareActivity
 import com.example.share.ShareName
 import com.example.timer.CountdownTimer
 import com.example.timer.Pomodoro
-import com.example.timer.PomodoroActivity
 import com.example.ui.components.AppMenuButton
 import com.example.ui.components.LumenEmblem
 import com.example.ui.components.rememberLumenHaptics
@@ -295,10 +293,6 @@ private fun ContinueRow(icon: ImageVector, title: String, detail: String, onClic
     }
 }
 
-internal fun openTimers(context: Context, mode: Int = 0) {
-    context.startActivity(Intent(context, PomodoroActivity::class.java).putExtra("mode", mode))
-}
-
 /** A request from another screen's menu to show a page here. */
 internal object HomeRoute {
     var module by mutableStateOf<HomeModule?>(null)
@@ -312,16 +306,5 @@ internal object HomeRoute {
         intent.getStringExtra("module")?.let { name -> module = HomeModule.entries.firstOrNull { it.name == name } }
         intent.getStringExtra("settings")?.let { name -> settings = SettingsPage.entries.firstOrNull { it.name == name } }
         if (intent.getBooleanExtra("home", false)) home = true
-    }
-}
-
-internal fun openModuleActivity(context: Context, module: HomeModule) {
-    when (module) {
-        HomeModule.MEDIA -> Unit
-        HomeModule.TIMERS -> openTimers(context)
-        HomeModule.GAMES -> context.startActivity(Intent(context, GamesActivity::class.java))
-        HomeModule.SHARE -> ShareActivity.open(context)
-        HomeModule.WELLBEING ->
-            context.startActivity(Intent(context, com.example.wellbeing.WellbeingActivity::class.java))
     }
 }

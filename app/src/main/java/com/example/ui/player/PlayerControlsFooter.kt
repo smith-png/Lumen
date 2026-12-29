@@ -40,7 +40,7 @@ import com.example.ui.icons.Ph
 internal fun PlayerControlsFooter(
     isPlaying: Boolean,
     isScrubbing: Boolean,
-    positionMs: Long,
+    positionMs: () -> Long, // read in here, so a tick redraws only the footer
     durationMs: Long,
     hasPrevious: Boolean,
     hasNext: Boolean,
@@ -59,7 +59,7 @@ internal fun PlayerControlsFooter(
             .padding(horizontal = 24.dp, vertical = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (isScrubbing) SeekThumbnail(positionMs)
+        if (isScrubbing) SeekThumbnail(positionMs())
 
         // Floating scrubbed timestamp preview badge
         AnimatedVisibility(
@@ -74,7 +74,7 @@ internal fun PlayerControlsFooter(
                 modifier = Modifier.padding(bottom = 8.dp),
             ) {
                 Text(
-                    text = MediaStoreScanner.formatDuration(positionMs),
+                    text = MediaStoreScanner.formatDuration(positionMs()),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
@@ -83,7 +83,7 @@ internal fun PlayerControlsFooter(
         }
 
         LumenSeekBar(
-            positionMs = positionMs,
+            positionMs = positionMs(),
             durationMs = durationMs,
             onValueChange = onSeekChanged,
             onValueChangeFinished = onSeekFinished,
@@ -94,7 +94,7 @@ internal fun PlayerControlsFooter(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = MediaStoreScanner.formatDuration(positionMs),
+                text = MediaStoreScanner.formatDuration(positionMs()),
                 style = MaterialTheme.typography.labelMedium.overVideo(),
                 color = MaterialTheme.colorScheme.onSurface,
             )

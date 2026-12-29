@@ -1,0 +1,3 @@
+# Hand-written: compile Lumen's own code ahead of time. Not generated from measurements.
+HSPLcom/example/**;->**(**)**
+Lcom/example/**;

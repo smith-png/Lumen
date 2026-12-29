@@ -14,6 +14,7 @@ class LumenApplication : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        com.example.monitor.ResourceMonitor.attach(this)
         AccentStore.load(this)
         com.example.wellbeing.Wellbeing.start(this)
         PlayerPrefs.load(this)

@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.icons.Ph
 import com.example.ui.theme.LumenCharcoal
 import com.example.ui.theme.LumenCream
@@ -34,7 +35,7 @@ private var lastProgress = emptyMap<Long, WatchState>()
 fun rememberWatchProgress(): Map<Long, WatchState> {
     val context = LocalContext.current.applicationContext
     val flow = remember(context) { PlaybackPositionStore(context).progress }
-    val progress by flow.collectAsState(initial = lastProgress)
+    val progress by flow.collectAsStateWithLifecycle(initialValue = lastProgress)
     SideEffect { lastProgress = progress }
     return progress
 }
@@ -45,7 +46,7 @@ private var lastWatched = emptySet<Long>()
 fun rememberWatched(): Set<Long> {
     val context = LocalContext.current.applicationContext
     val flow = remember(context) { PlaybackPositionStore(context).watched }
-    val watched by flow.collectAsState(initial = lastWatched)
+    val watched by flow.collectAsStateWithLifecycle(initialValue = lastWatched)
     SideEffect { lastWatched = watched }
     return watched
 }

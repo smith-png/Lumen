@@ -39,8 +39,6 @@ object Companions {
             )?.use { if (it.moveToFirst()) it.getString(0) else null }
         }.getOrNull() ?: "Folder $id"
 
-    fun showAll(context: Context) = prefs(context).edit().remove("hidden").apply()
-
     /** Lower-case file name to document, up to three folders deep. */
     private fun index(context: Context): Map<String, Uri> = runCatching {
         val tree = Uri.parse(prefs(context).getString("companion", null) ?: return@runCatching emptyMap<String, Uri>())

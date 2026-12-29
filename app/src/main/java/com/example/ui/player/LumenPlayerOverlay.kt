@@ -411,6 +411,14 @@ fun LumenPlayerOverlay(
                 if (!playing) saveProgress()
             }
 
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int,
+            ) {
+                if (!isScrubbing) positionMs = newPosition.positionMs.coerceAtLeast(0L)
+            }
+
             override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
                 if (!isHoldingSpeed) playbackSpeed = playbackParameters.speed
             }
@@ -503,7 +511,8 @@ fun LumenPlayerOverlay(
                     onSavePlaybackPosition(currentMediaItem.id, pos, durationMs)
                 }
             }
-            delay(250L)
+            // Paused, nothing moves; seeks are reported by the listener.
+            delay(if (isPlaying) 250L else 1_000L)
         }
     }
 
@@ -1100,7 +1109,7 @@ fun LumenPlayerOverlay(
                                 PlayerControlsFooter(
                                     isPlaying = isPlaying,
                                     isScrubbing = isScrubbing,
-                                    positionMs = if (isScrubbing) scrubPositionMs else positionMs,
+                                    positionMs = { if (isScrubbing) scrubPositionMs else positionMs },
                                     durationMs = durationMs.coerceAtLeast(1L),
                                     hasPrevious = player?.hasPreviousMediaItem() == true,
                                     hasNext = player?.hasNextMediaItem() == true,
@@ -1306,7 +1315,7 @@ fun LumenPlayerOverlay(
                         PlayerControlsFooter(
                             isPlaying = isPlaying,
                             isScrubbing = isScrubbing,
-                            positionMs = if (isScrubbing) scrubPositionMs else positionMs,
+                            positionMs = { if (isScrubbing) scrubPositionMs else positionMs },
                             durationMs = durationMs.coerceAtLeast(1L),
                             hasPrevious = player?.hasPreviousMediaItem() == true,
                             hasNext = player?.hasNextMediaItem() == true,
