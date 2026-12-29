@@ -27,6 +27,8 @@ internal enum class Scene(
     OCEAN("Ocean sunset", Color(0xFF7B5A92), Color(0xFFF6A466), Color(0xFFFFE3A0), Color(0xFF2C3570), Color(0xFF8A5A78)),
     AURORA("Aurora night", Color(0xFF07102C), Color(0xFF173258), Color(0xFFF3EFD9), Color(0xFF070F22), Color(0xFF3CE1BE)),
     RAIN("Rainforest", Color(0xFF9DB8D6), Color(0xFFE9E4E2), Color.Transparent, Color(0xFF124224), Color(0xFF407A46)),
+    PINE("Pine forest", Color(0xFF8FA9CF), Color(0xFFE9E4E2), Color.Transparent, Color(0xFF0A1E1A), Color(0xFF34504E)),
+    CHERRY("Cherry blossom", Color(0xFF9DB8D6), Color(0xFFE9E4E2), Color.Transparent, Color(0xFF7F9262), Color(0xFFE2B3BF)),
 }
 
 /** Colours that stay readable over a scene. Layouts are untouched. */
@@ -73,7 +75,7 @@ internal fun SceneTheme(scene: Scene, content: @Composable () -> Unit) {
             onSurface = Color(0xFFFFF3E6), outlineVariant = Color(0x4DFFFFFF),
         )
         // These follow the time of day, so the ink follows the sky.
-        Scene.AURORA, Scene.RAIN -> if (natureDay) lightColorScheme(
+        Scene.AURORA, Scene.RAIN, Scene.PINE, Scene.CHERRY -> if (natureDay) lightColorScheme(
             primary = Color(0xFF4B3F86), onSurface = Color(0xFF2D1F3D), onSurfaceVariant = Color(0xFF3F3352),
             surfaceContainerLow = Color(0xB8FFFFFF), surfaceContainer = Color(0xD9FFF8F4), outlineVariant = Color(0x592D1F3D),
         ) else darkColorScheme(
@@ -306,6 +308,7 @@ internal var natureDay by mutableStateOf(true)
 private fun NatureBackground(scene: Scene, progress: () -> Float, clock: Boolean, still: Boolean, modifier: Modifier, thumbnail: Boolean = false) {
     val art = remember { NatureArt(0) }
     val rain = remember { RainArt() }
+    val park = remember(scene) { ParkArt(scene == Scene.CHERRY) }
     val target by rememberUpdatedState(progress)
     val isClock by rememberUpdatedState(clock)
     var time by remember(scene) { mutableFloatStateOf(0f) }
@@ -335,6 +338,7 @@ private fun NatureBackground(scene: Scene, progress: () -> Float, clock: Boolean
             val tall = size.height / density
             val sharp = minOf(density, 2f)
             val day = if (scene == Scene.RAIN) rain.draw(native, wide, tall, sharp, t, p, isClock, still)
+                else if (scene == Scene.PINE || scene == Scene.CHERRY) park.draw(native, wide, tall, sharp, t, p, isClock, still)
                 else art.draw(native, wide, tall, sharp, t, p, isClock)
             native.restore()
             if (!thumbnail && day != natureDay) natureDay = day

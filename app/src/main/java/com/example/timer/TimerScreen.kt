@@ -180,7 +180,7 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
         Scene.DUSK -> false
         Scene.MOUNTAIN -> true
         Scene.NIGHT, Scene.CITY, Scene.OCEAN -> false
-        Scene.AURORA, Scene.RAIN -> natureDay
+        Scene.AURORA, Scene.RAIN, Scene.PINE, Scene.CHERRY -> natureDay
     }
     SideEffect {
         (view.context as? Activity)?.window?.let {

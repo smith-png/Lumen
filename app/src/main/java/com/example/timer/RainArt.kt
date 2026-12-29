@@ -137,7 +137,7 @@ internal class RainArt {
         c.restore()
     }
 
-    private companion object {
+    companion object {
         val painter = Executors.newSingleThreadExecutor { Thread(it, "rain-art").apply { isDaemon = true } }
         fun hex(s: String) = s.split(' ').map { Color.parseColor("#$it") }.toIntArray()
         val timerTop = hex("9db8d6 8fa9cf 56568a 111a38"); val timerLow = hex("e9e4e2 f3ddcf e7a184 3a3f66")
