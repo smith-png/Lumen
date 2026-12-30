@@ -85,9 +85,10 @@ internal fun PhoneAdaptiveShell(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.statusBars,
         bottomBar = {
-            // Docked and opaque, so nothing shows through it.
-            Column(Modifier.background(MaterialTheme.colorScheme.background)) {
+            // Only the navigation is opaque; lists scroll behind the floating mini player.
+            Column {
                 miniPlayerBar()
+                Column(Modifier.background(MaterialTheme.colorScheme.background)) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Row(
                     modifier = Modifier
@@ -103,6 +104,7 @@ internal fun PhoneAdaptiveShell(
                         RailPill(tabIcon(tab, selected), stringResource(tabLabelRes(tab)), selected,
                             "nav_tab_${tab.name.lowercase()}") { onSelectTab(tab) }
                     }
+                }
                 }
             }
         },

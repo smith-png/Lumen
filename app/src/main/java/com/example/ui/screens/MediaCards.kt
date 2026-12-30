@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -183,7 +184,7 @@ internal fun CompactVideoRow(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .rowDivider(122.dp)
+            .then(if (ItemActions.selecting) Modifier else Modifier.rowDivider(126.dp))
             .lumenPressScale(interactionSource, pressedScale = 0.98f)
             .clip(RoundedCornerShape(16.dp))
             .combinedClickable(
@@ -195,7 +196,7 @@ internal fun CompactVideoRow(
                     if (ItemActions.selecting) ItemActions.toggle(video) else onClick()
                 },
             )
-            .selectionMark(video, 16.dp)
+            .selectionMark(video, 16.dp, row = true)
             .testTag("compact_video_row_${video.id}"),
         shape = RoundedCornerShape(16.dp),
         color = Color.Transparent,
@@ -203,7 +204,7 @@ internal fun CompactVideoRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 10.dp),
+                .padding(horizontal = 8.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -274,7 +275,8 @@ internal fun CompactVideoRow(
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .padding(horizontal = 6.dp)
-                    .size(22.dp),
+                    .size(22.dp)
+                    .alpha(if (ItemActions.selecting) 0f else 1f),
             )
         }
     }
@@ -293,7 +295,7 @@ internal fun AudioMediaRow(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .rowDivider(78.dp)
+            .then(if (ItemActions.selecting) Modifier else Modifier.rowDivider(82.dp))
             .lumenPressScale(interactionSource, pressedScale = 0.98f)
             .clip(RoundedCornerShape(16.dp))
             .combinedClickable(
@@ -305,7 +307,7 @@ internal fun AudioMediaRow(
                     if (ItemActions.selecting) ItemActions.toggle(track) else onClick()
                 },
             )
-            .selectionMark(track, 16.dp)
+            .selectionMark(track, 16.dp, row = true)
             .testTag("audio_row_${track.id}"),
         shape = RoundedCornerShape(16.dp),
         color = Color.Transparent,
@@ -313,7 +315,7 @@ internal fun AudioMediaRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 10.dp),
+                .padding(horizontal = 8.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             MediaThumbnail(
@@ -354,7 +356,10 @@ internal fun AudioMediaRow(
 
             Spacer(modifier = Modifier.width(10.dp))
 
-            Column(horizontalAlignment = Alignment.End) {
+            Column(
+                horizontalAlignment = Alignment.End,
+                modifier = Modifier.alpha(if (ItemActions.selecting) 0f else 1f),
+            ) {
                 Text(
                     text = track.formattedDuration,
                     style = MaterialTheme.typography.labelMedium,

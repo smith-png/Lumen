@@ -29,24 +29,36 @@ import kotlinx.coroutines.launch
 
 /** A thin accent outline and tick drawn over picked artwork or a picked row. */
 @Composable
-fun Modifier.selectionMark(item: MediaItem, radius: Dp = 20.dp): Modifier {
+fun Modifier.selectionMark(item: MediaItem, radius: Dp = 20.dp, row: Boolean = false): Modifier {
     if (item.key() !in ItemActions.selected) return this
     val fill = MaterialTheme.colorScheme.primary
     val tick = MaterialTheme.colorScheme.onPrimary
     return drawWithContent {
         drawContent()
         val corner = radius.toPx()
-        drawRoundRect(fill.copy(alpha = 0.08f), cornerRadius = CornerRadius(corner))
+        val inner = if (row) 3.dp.toPx() else 0f
+        drawRoundRect(
+            fill.copy(alpha = 0.08f),
+            topLeft = Offset(0f, inner),
+            size = Size(size.width, size.height - inner * 2),
+            cornerRadius = CornerRadius(corner),
+        )
         val line = 1.5.dp.toPx()
+        // List rows keep a gap, so neighbouring frames don't touch.
+        val gap = if (row) 3.dp.toPx() else 0f
         drawRoundRect(
             fill,
-            topLeft = Offset(line / 2, line / 2),
-            size = Size(size.width - line, size.height - line),
+            topLeft = Offset(line / 2, gap + line / 2),
+            size = Size(size.width - line, size.height - gap * 2 - line),
             cornerRadius = CornerRadius(corner - line / 2),
             style = Stroke(line),
         )
         val r = 12.dp.toPx()
-        val c = Offset(size.width - r - 8.dp.toPx(), r + 8.dp.toPx())
+        // Rows put the tick where the play button was; cards keep it in the corner.
+        val c = Offset(
+            size.width - r - if (row) 12.dp.toPx() else 8.dp.toPx(),
+            if (row) size.height / 2 else r + 8.dp.toPx(),
+        )
         drawCircle(fill, r, c)
         val mid = c + Offset(-r * 0.12f, r * 0.34f)
         drawLine(tick, c + Offset(-r * 0.48f, 0f), mid, 2.dp.toPx(), StrokeCap.Round)
