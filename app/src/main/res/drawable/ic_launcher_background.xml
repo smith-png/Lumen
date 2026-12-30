@@ -4,8 +4,8 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Pure black (#000000) -->
+    <!-- White in light mode, pure black in dark mode -->
     <path
-        android:fillColor="#000000"
+        android:fillColor="@color/ic_launcher_bg"
         android:pathData="M0,0 H108 V108 H0 Z" />
 </vector>
