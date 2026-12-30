@@ -254,21 +254,44 @@ internal fun ShareScreen(onBack: () -> Unit) {
             })
 
             session.phase == Phase.SHOWING_CODE -> Panes(wide, area, left = {
-                val code = remember(session.code) { qrBitmap(session.code).asImageBitmap() }
+                // With Lumen's hotspot the iPhone joins first, then opens the page. One code at a time.
+                var joined by remember(session.code) { mutableStateOf(false) }
+                val joining = session.wifiCode.isNotEmpty() && !joined
+                val shownCode = if (joining) session.wifiCode else session.code
+                val code = remember(shownCode) { qrBitmap(shownCode).asImageBitmap() }
                 Surface(shape = RoundedCornerShape(24.dp), color = Color.White) {
                     Image(code, "Pairing code", Modifier.widthIn(max = 340.dp).fillMaxWidth().aspectRatio(1f).padding(12.dp))
                 }
+                if (session.wifiCode.isNotEmpty()) {
+                    Text(
+                        if (joining) "Step 1: scan to join Lumen's Wi-Fi" else "Step 2: scan to open the page",
+                        style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center,
+                    )
+                    if (joining) Note("${session.wifiName}\nPassword: ${session.wifiPassword}")
+                    TextButton({ joined = !joined }) { Text(if (joining) "Joined, show step 2" else "Back to step 1") }
+                }
             }, right = {
                 if (session.band == WEB_PEER) {
-                    Text("Scan this with the iPhone camera and open it in Safari.", textAlign = TextAlign.Center)
-                    androidx.compose.foundation.text.selection.SelectionContainer { Note(session.code) }
-                    Note("Both devices must be on the same Wi-Fi or hotspot. Keep Safari open during the transfer.")
+                    Text("Scan with the iPhone camera and open in Safari.", textAlign = TextAlign.Center)
+                    if (session.wifiCode.isEmpty()) {
+                        androidx.compose.foundation.text.selection.SelectionContainer { Note(session.code) }
+                        Note("Both devices must be on the same Wi-Fi or hotspot. Keep Safari open during the transfer.")
+                    } else {
+                        androidx.compose.foundation.text.selection.SelectionContainer { Note(session.code) }
+                        Note("If the iPhone says there is no internet, stay connected. Keep Safari open.")
+                    }
                 } else {
                     FileCard(ShareName.get(context), session.band.ifEmpty { "Ready to receive" }, ShareName.get(context))
                     Text("On the other device, tap Send and scan this.", textAlign = TextAlign.Center)
                     Note("Once this is showing, you can switch apps or lock your phone.")
                 }
             }, foot = {
+                if (session.band == WEB_PEER && session.wifiCode.isEmpty()) {
+                    Quiet("No shared Wi-Fi? Use hotspot") {
+                        if (session.sending) ShareService.sendToBrowser(context, true)
+                        else ShareService.receiveFromBrowser(context, true)
+                    }
+                }
                 if (session.band != "Hotspot" && session.band != WEB_PEER) Quiet("Can't connect? Use hotspot") { ShareService.receive(context, true) }
                 Quiet("Cancel") { ShareService.cancel(context) }
             })

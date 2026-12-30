@@ -24,6 +24,9 @@ data class Session(
     val speed: Long = 0, // bytes per second
     val current: String = "",
     val band: String = "",
+    val wifiCode: String = "", // set when Lumen's own hotspot serves a browser
+    val wifiName: String = "",
+    val wifiPassword: String = "",
     val message: String = "",
     val received: List<SharedFile> = emptyList(),
     val offered: List<Pair<String, Long>> = emptyList(), // names and sizes awaiting an answer

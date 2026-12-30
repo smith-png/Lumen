@@ -55,8 +55,8 @@ class ShareService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            BROWSER -> start(false, null, false, browser = true)
-            BROWSER_SEND -> start(true, null, false, browser = true)
+            BROWSER -> start(false, null, intent.getBooleanExtra(HOTSPOT, false), browser = true)
+            BROWSER_SEND -> start(true, null, intent.getBooleanExtra(HOTSPOT, false), browser = true)
             RECEIVE, SEND -> start(
                 intent.action == SEND,
                 intent.getStringExtra(INVITE),
@@ -127,10 +127,10 @@ class ShareService : Service() {
             }
             try {
                 kotlinx.coroutines.withContext(Dispatchers.IO) {
-                    if (browser && sending) {
-                        current.sendToBrowser(files)
-                    } else if (browser) {
-                        current.receiveFromBrowser()
+                    if (browser) {
+                        // Give a replaced session a moment to free the port.
+                        if (hotspot) delay(1_500)
+                        if (sending) current.sendToBrowser(files, hotspot) else current.receiveFromBrowser(hotspot)
                     } else if (invite != null) {
                         current.send(invite, files)
                     } else {
@@ -292,9 +292,11 @@ class ShareService : Service() {
         fun receive(context: Context, hotspot: Boolean = false) =
             run(context, Intent().setAction(RECEIVE).putExtra(HOTSPOT, hotspot))
 
-        fun receiveFromBrowser(context: Context) = run(context, Intent().setAction(BROWSER))
+        fun receiveFromBrowser(context: Context, hotspot: Boolean = false) =
+            run(context, Intent().setAction(BROWSER).putExtra(HOTSPOT, hotspot))
 
-        fun sendToBrowser(context: Context) = run(context, Intent().setAction(BROWSER_SEND))
+        fun sendToBrowser(context: Context, hotspot: Boolean = false) =
+            run(context, Intent().setAction(BROWSER_SEND).putExtra(HOTSPOT, hotspot))
 
         fun send(context: Context, code: String) = run(context, Intent().setAction(SEND).putExtra(INVITE, code))
 

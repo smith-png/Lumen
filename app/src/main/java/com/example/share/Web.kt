@@ -62,14 +62,20 @@ internal fun OutputStream.json(status: String = "200 OK", reason: String? = null
     reply(status, "application/json; charset=utf-8", body.toString().toByteArray())
 }
 
-/** This device's address on the Wi-Fi or hotspot, never on mobile data or a VPN. */
-internal fun localAddress(): String? = runCatching {
+/** This device's addresses on Wi-Fi or a hotspot, never on mobile data or a VPN. */
+internal fun localAddresses(): List<String> = runCatching {
     NetworkInterface.getNetworkInterfaces().toList()
         .filter { it.isUp && !it.isLoopback }
         .filter { face -> listOf("wlan", "swlan", "ap", "softap", "eth").any { face.name.startsWith(it) } }
         .sortedBy { it.name }
         .flatMap { it.inetAddresses.toList() }
         .filterIsInstance<Inet4Address>()
-        .firstOrNull { it.isSiteLocalAddress }
-        ?.hostAddress
-}.getOrNull()
+        .filter { it.isSiteLocalAddress }
+        .mapNotNull { it.hostAddress }
+}.getOrDefault(emptyList())
+
+/** The text a phone camera reads as "join this Wi-Fi network". */
+internal fun wifiCode(name: String, password: String): String {
+    fun escape(text: String) = text.map { if (it in "\\;,:\"") "\\$it" else "$it" }.joinToString("")
+    return "WIFI:T:WPA;S:${escape(name)};P:${escape(password)};;"
+}

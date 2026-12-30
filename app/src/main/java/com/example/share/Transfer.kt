@@ -34,6 +34,14 @@ import javax.net.ssl.SSLServerSocket
 import javax.net.ssl.SSLSocket
 import kotlin.concurrent.thread
 
+/** Where a browser reaches this device, and the hotspot made for it if there is one. */
+private class WebHost(
+    val address: String,
+    val spot: Hotspot? = null,
+    val name: String = "",
+    val password: String = "",
+)
+
 private class WebFile(val name: String, val size: Long, val type: String)
 
 /** One send or receive. [abort] unblocks any socket call so Cancel works at once. */
@@ -255,10 +263,31 @@ internal class Transfer(private val context: Context) {
         }
     }
 
+    /** Uses the current network, or opens a hotspot when asked or when there is none. */
+    private suspend fun webHost(hotspot: Boolean): WebHost {
+        val before = localAddresses()
+        if (!hotspot) before.firstOrNull()?.let { return WebHost(it) }
+        val spot = Hotspot(context)
+        try {
+            val (name, password) = spot.host()
+            // The hotspot's address shows up a moment after it starts.
+            val address = withTimeoutOrNull(8_000) {
+                var found: String? = null
+                while (found == null) {
+                    found = localAddresses().firstOrNull { it !in before }
+                    if (found == null) delay(250)
+                }
+                found
+            } ?: throw ShareException("Couldn't find the hotspot's address")
+            return WebHost(address, spot, name, password)
+        } catch (e: Throwable) {
+            spot.close()
+            throw e
+        }
+    }
+
     /** Receives from a web browser on the same network, for devices without Lumen. */
-    suspend fun receiveFromBrowser() {
-        val address = localAddress()
-            ?: throw ShareException("Connect both devices to the same Wi-Fi or hotspot first")
+    suspend fun receiveFromBrowser(hotspot: Boolean) {
         val token = randomText(12)
         val page = context.assets.open("share.html").use { it.readBytes() }
         val server = track(ServerSocket())
@@ -391,11 +420,14 @@ internal class Transfer(private val context: Context) {
             }
         }
 
+        val host = webHost(hotspot)
         try {
             server.reuseAddress = true
             server.bind(InetSocketAddress(WEB_PORT))
             update {
-                it.copy(phase = Phase.SHOWING_CODE, code = "http://$address:$WEB_PORT/$token/", band = WEB_PEER)
+                it.copy(phase = Phase.SHOWING_CODE, code = "http://${host.address}:$WEB_PORT/$token/", band = WEB_PEER,
+                    wifiCode = if (host.spot == null) "" else wifiCode(host.name, host.password),
+                    wifiName = host.name, wifiPassword = host.password)
             }
             thread {
                 try {
@@ -421,15 +453,16 @@ internal class Transfer(private val context: Context) {
             }
             meter(0, true)
             update { it.copy(phase = Phase.DONE) }
+            // Lets the page hear the last reply before a hotspot goes away.
+            delay(1_500)
         } finally {
             abort()
+            host.spot?.close()
         }
     }
 
     /** Offers picked files as downloads to a web browser on the same network. */
-    suspend fun sendToBrowser(files: List<SharedFile>) {
-        val address = localAddress()
-            ?: throw ShareException("Connect both devices to the same Wi-Fi or hotspot first")
+    suspend fun sendToBrowser(files: List<SharedFile>, hotspot: Boolean) {
         val token = randomText(12)
         val page = context.assets.open("share.html").use { it.readBytes() }
         val server = track(ServerSocket())
@@ -514,6 +547,7 @@ internal class Transfer(private val context: Context) {
             }
         }
 
+        val host = webHost(hotspot)
         try {
             server.reuseAddress = true
             server.bind(InetSocketAddress(WEB_PORT))
@@ -521,7 +555,9 @@ internal class Transfer(private val context: Context) {
             ShareState.answer = finished
             update {
                 it.copy(
-                    phase = Phase.SHOWING_CODE, code = "http://$address:$WEB_PORT/$token/", band = WEB_PEER,
+                    phase = Phase.SHOWING_CODE, code = "http://${host.address}:$WEB_PORT/$token/", band = WEB_PEER,
+                    wifiCode = if (host.spot == null) "" else wifiCode(host.name, host.password),
+                    wifiName = host.name, wifiPassword = host.password,
                     peer = WEB_PEER, count = files.size, total = files.sumOf { file -> file.size },
                     offered = files.map { file -> file.name to file.size },
                 )
@@ -554,6 +590,7 @@ internal class Transfer(private val context: Context) {
             update { it.copy(phase = Phase.DONE) }
         } finally {
             abort()
+            host.spot?.close()
         }
     }
 
