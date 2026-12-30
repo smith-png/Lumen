@@ -29,6 +29,10 @@ object TimerPrefs {
     var keepAwake by mutableStateOf(true)
         private set
 
+    /** Whether leaving Lumen floats a running countdown. */
+    var bubble by mutableStateOf(true)
+        private set
+
     /** "System", "12 h" or "24 h". */
     var hourFormat by mutableStateOf("System")
         private set
@@ -72,6 +76,7 @@ object TimerPrefs {
         presets = p.getString("presets", null)?.split(",")?.mapNotNull { it.toIntOrNull() }
             ?.takeIf { it.isNotEmpty() } ?: defaultPresets
         keepAwake = p.getBoolean("keep_awake", true)
+        bubble = p.getBoolean("bubble", true)
         hourFormat = p.getString("hour_format", null) ?: "System"
         seconds = p.getBoolean("seconds", true)
         showDate = p.getBoolean("date", true)
@@ -104,6 +109,7 @@ object TimerPrefs {
         edit { putString("presets", presets.joinToString(",")) }
     }
     fun updateKeepAwake(v: Boolean) { keepAwake = v; edit { putBoolean("keep_awake", v) } }
+    fun updateBubble(v: Boolean) { bubble = v; edit { putBoolean("bubble", v) } }
     fun updateHourFormat(v: String) { hourFormat = v; edit { putString("hour_format", v) } }
     fun updateSeconds(v: Boolean) { seconds = v; edit { putBoolean("seconds", v) } }
     fun updateShowDate(v: Boolean) { showDate = v; edit { putBoolean("date", v) } }

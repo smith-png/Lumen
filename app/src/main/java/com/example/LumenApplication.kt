@@ -20,6 +20,7 @@ class LumenApplication : Application(), ImageLoaderFactory {
         PlayerPrefs.load(this)
         com.example.timer.TimerPrefs.load(this)
         com.example.timer.Presets.load(this)
+        com.example.timer.TimerBubbleService.watch(this)
         com.example.update.Updater.cleanUp(this)
     }
 

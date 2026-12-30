@@ -39,6 +39,7 @@ private const val SEND = "send"
 private const val CANCEL = "cancel"
 private const val INVITE = "invite"
 private const val HOTSPOT = "hotspot"
+private const val BROWSER = "browser"
 
 /** Keeps a transfer alive with the screen off or the app in the background. */
 @RequiresApi(29)
@@ -53,6 +54,7 @@ class ShareService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
+            BROWSER -> start(false, null, false, browser = true)
             RECEIVE, SEND -> start(
                 intent.action == SEND,
                 intent.getStringExtra(INVITE),
@@ -72,7 +74,7 @@ class ShareService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun start(sending: Boolean, code: String?, hotspot: Boolean) {
+    private fun start(sending: Boolean, code: String?, hotspot: Boolean, browser: Boolean = false) {
         stop()
         ShareState.session = Session(phase = if (sending) Phase.CONNECTING else Phase.STARTING, sending = sending)
         getSystemService(NotificationManager::class.java).apply {
@@ -123,7 +125,9 @@ class ShareService : Service() {
             }
             try {
                 kotlinx.coroutines.withContext(Dispatchers.IO) {
-                    if (invite != null) {
+                    if (browser) {
+                        current.receiveFromBrowser()
+                    } else if (invite != null) {
                         current.send(invite, files)
                     } else {
                         // Give a replaced direct link a moment to shut before the hotspot starts.
@@ -156,6 +160,7 @@ class ShareService : Service() {
                             e is SecurityException -> "A permission is off, or a file can no longer be read"
                             e is javax.net.ssl.SSLHandshakeException -> "Couldn't verify the receiver. Scan the code again"
                             e is java.net.SocketTimeoutException -> "The other device stopped responding"
+                            browser -> "Connection lost. Start again and scan the new code"
                             else -> "Connection lost. Send the same files again to resume"
                         },
                     )
@@ -282,6 +287,8 @@ class ShareService : Service() {
     companion object {
         fun receive(context: Context, hotspot: Boolean = false) =
             run(context, Intent().setAction(RECEIVE).putExtra(HOTSPOT, hotspot))
+
+        fun receiveFromBrowser(context: Context) = run(context, Intent().setAction(BROWSER))
 
         fun send(context: Context, code: String) = run(context, Intent().setAction(SEND).putExtra(INVITE, code))
 

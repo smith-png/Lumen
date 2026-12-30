@@ -8,6 +8,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
@@ -20,12 +21,19 @@ import java.io.IOException
 import java.io.InputStream
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.SocketTimeoutException
 import java.net.Socket
 import java.security.MessageDigest
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import javax.net.ssl.SSLServerSocket
 import javax.net.ssl.SSLSocket
 import kotlin.concurrent.thread
+
+private class WebFile(val name: String, val size: Long, val type: String)
 
 /** One send or receive. [abort] unblocks any socket call so Cancel works at once. */
 @RequiresApi(29)
@@ -243,6 +251,173 @@ internal class Transfer(private val context: Context) {
         runCatching {
             socket.soTimeout = 3_000
             input.read()
+        }
+    }
+
+    /** Receives from a web browser on the same network, for devices without Lumen. */
+    suspend fun receiveFromBrowser() {
+        val address = localAddress()
+            ?: throw ShareException("Connect both devices to the same Wi-Fi or hotspot first")
+        val token = randomText(12)
+        val page = context.assets.open("share.html").use { it.readBytes() }
+        val server = track(ServerSocket())
+        val finished = CompletableDeferred<Unit>()
+        val offer = AtomicReference<List<WebFile>?>(null)
+        val busy = AtomicInteger(0)
+        val saved = CopyOnWriteArrayList<SharedFile>()
+        var next = 0
+        val heard = AtomicLong(SystemClock.elapsedRealtime())
+
+        fun serve(socket: Socket) {
+            var owner = false // this connection carries the transfer, so its failure ends it
+            try {
+                socket.soTimeout = 30_000
+                val input = BufferedInputStream(socket.getInputStream(), BUFFER_SIZE)
+                val output = socket.getOutputStream()
+                val request = readRequest(input) ?: return
+                val parts = request.path.trim('/').split('/')
+                // Without the link's token there is nothing to see.
+                if (parts[0] != token) {
+                    output.json("404 Not Found")
+                    return
+                }
+                val route = parts.getOrElse(1) { "" }
+                when {
+                    request.method == "GET" && route == "" -> output.reply("200 OK", "text/html; charset=utf-8", page)
+
+                    request.method == "POST" && route == "offer" -> {
+                        if (request.length !in 1..1_000_000L) throw IOException("Bad offer")
+                        val body = ByteArray(request.length.toInt())
+                        DataInputStream(input).readFully(body)
+                        val list = JSONArray(String(body, Charsets.UTF_8))
+                        val files = (0 until list.length()).map {
+                            val item = list.getJSONObject(it)
+                            WebFile(
+                                safeName(item.getString("name")), item.getLong("size"),
+                                item.optString("type").ifEmpty { "application/octet-stream" },
+                            )
+                        }
+                        if (files.isEmpty() || files.any { it.size < 0 }) throw IOException("Bad offer")
+                        if (!offer.compareAndSet(null, files)) {
+                            output.json("409 Conflict", "Another transfer is already running")
+                            return
+                        }
+                        owner = true
+                        val total = files.sumOf { it.size }
+                        if (total > freeBytes() - 100L * 1024 * 1024) {
+                            output.json("403 Forbidden", "Not enough space on the other device")
+                            throw ShareException("Not enough free space for these files")
+                        }
+                        val answer = CompletableDeferred<Boolean>()
+                        ShareState.answer = answer
+                        update {
+                            it.copy(
+                                phase = Phase.ASKING, peer = WEB_PEER, code = "", count = files.size, total = total,
+                                offered = files.map { file -> file.name to file.size },
+                            )
+                        }
+                        val yes = runBlocking { withTimeoutOrNull(90_000) { answer.await() } } == true
+                        if (!yes) {
+                            output.json("403 Forbidden", "The other device declined")
+                            throw ShareException("Declined")
+                        }
+                        startMeter()
+                        update { it.copy(phase = Phase.TRANSFER) }
+                        heard.set(SystemClock.elapsedRealtime())
+                        output.json()
+                    }
+
+                    request.method == "PUT" && route == "file" -> {
+                        val files = offer.get()
+                        val index = parts.getOrNull(2)?.toIntOrNull()
+                        val info = index?.let { files?.getOrNull(it) }
+                        // Files arrive one at a time, in order, and only after Accept.
+                        if (ShareState.session.phase != Phase.TRANSFER || info == null || index != next ||
+                            request.length != info.size || !busy.compareAndSet(0, 1)
+                        ) {
+                            output.json("409 Conflict", "Not expected")
+                            return
+                        }
+                        owner = true
+                        update { it.copy(current = info.name) }
+                        val file = IncomingFile.create(context, info.name, info.type)
+                        var kept = false
+                        try {
+                            file.open(append = false).use { out ->
+                                val buffer = ByteArray(BUFFER_SIZE)
+                                var left = info.size
+                                while (left > 0) {
+                                    val read = input.read(buffer, 0, minOf(left, buffer.size.toLong()).toInt())
+                                    if (read < 0) throw IOException("Connection closed")
+                                    if (aborted) throw IOException("Cancelled")
+                                    out.write(buffer, 0, read)
+                                    left -= read
+                                    heard.set(SystemClock.elapsedRealtime())
+                                    meter(read)
+                                }
+                            }
+                            file.publish()
+                            kept = true
+                        } finally {
+                            if (!kept) file.discard()
+                        }
+                        saved.add(SharedFile(file.uri, info.name, info.size, file.mime))
+                        update { it.copy(received = saved.toList()) }
+                        next++
+                        busy.set(0)
+                        output.json()
+                    }
+
+                    request.method == "POST" && route == "done" -> {
+                        if (next == 0 || next != offer.get()?.size) {
+                            output.json("409 Conflict", "Files are missing")
+                            return
+                        }
+                        output.json()
+                        finished.complete(Unit)
+                    }
+
+                    else -> output.json("404 Not Found")
+                }
+            } catch (e: Exception) {
+                if (owner) finished.completeExceptionally(e)
+            } finally {
+                runCatching { socket.close() }
+            }
+        }
+
+        try {
+            server.reuseAddress = true
+            server.bind(InetSocketAddress(WEB_PORT))
+            update {
+                it.copy(phase = Phase.SHOWING_CODE, code = "http://$address:$WEB_PORT/$token/", band = WEB_PEER)
+            }
+            thread {
+                try {
+                    while (!aborted) {
+                        val socket = track(server.accept())
+                        thread {
+                            serve(socket)
+                            open.remove(socket)
+                        }
+                    }
+                } catch (e: Exception) {
+                    // Closing the server is how this loop ends.
+                    finished.completeExceptionally(e)
+                }
+            }
+            while (withTimeoutOrNull(1_000) { finished.await() } == null) {
+                // A locked or closed browser between files would otherwise wait for ever.
+                if (ShareState.session.phase == Phase.TRANSFER && busy.get() == 0 &&
+                    SystemClock.elapsedRealtime() - heard.get() > 60_000L
+                ) {
+                    throw SocketTimeoutException()
+                }
+            }
+            meter(0, true)
+            update { it.copy(phase = Phase.DONE) }
+        } finally {
+            abort()
         }
     }
 

@@ -65,7 +65,7 @@ internal fun sharePermissions(camera: Boolean): List<String> = buildList {
 internal fun granted(context: Context, permission: String) =
     ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
-private enum class Want { RECEIVE, SEND }
+private enum class Want { RECEIVE, SEND, BROWSER }
 
 @RequiresApi(29)
 @Composable
@@ -80,7 +80,11 @@ internal fun ShareScreen(onBack: () -> Unit) {
     LaunchedEffect(session.phase) { history = ShareHistory.list(context) }
 
     fun go(chosen: Want) {
-        if (chosen == Want.RECEIVE) ShareService.receive(context, hotspot) else scanning = true
+        when (chosen) {
+            Want.RECEIVE -> ShareService.receive(context, hotspot)
+            Want.BROWSER -> ShareService.receiveFromBrowser(context)
+            Want.SEND -> scanning = true
+        }
     }
 
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -217,6 +221,7 @@ internal fun ShareScreen(onBack: () -> Unit) {
                         start(Want.RECEIVE)
                     }
                 }
+                Quiet("Receive from iPhone") { start(Want.BROWSER) }
             }, right = {
                 if (history.isEmpty()) {
                     Note("Files you send and receive will show up here")
@@ -252,11 +257,17 @@ internal fun ShareScreen(onBack: () -> Unit) {
                     Image(code, "Pairing code", Modifier.widthIn(max = 340.dp).fillMaxWidth().aspectRatio(1f).padding(12.dp))
                 }
             }, right = {
-                FileCard(ShareName.get(context), session.band.ifEmpty { "Ready to receive" }, ShareName.get(context))
-                Text("On the other device, tap Send and scan this.", textAlign = TextAlign.Center)
-                Note("Once this is showing, you can switch apps or lock your phone.")
+                if (session.band == WEB_PEER) {
+                    Text("Scan this with the iPhone camera and open it in Safari.", textAlign = TextAlign.Center)
+                    androidx.compose.foundation.text.selection.SelectionContainer { Note(session.code) }
+                    Note("Both devices must be on the same Wi-Fi or hotspot. Keep Safari open while sending.")
+                } else {
+                    FileCard(ShareName.get(context), session.band.ifEmpty { "Ready to receive" }, ShareName.get(context))
+                    Text("On the other device, tap Send and scan this.", textAlign = TextAlign.Center)
+                    Note("Once this is showing, you can switch apps or lock your phone.")
+                }
             }, foot = {
-                if (session.band != "Hotspot") Quiet("Can't connect? Use hotspot") { ShareService.receive(context, true) }
+                if (session.band != "Hotspot" && session.band != WEB_PEER) Quiet("Can't connect? Use hotspot") { ShareService.receive(context, true) }
                 Quiet("Cancel") { ShareService.cancel(context) }
             })
 
@@ -315,8 +326,9 @@ internal fun ShareScreen(onBack: () -> Unit) {
             }, foot = {
                 Main("Retry") {
                     val receiving = !session.sending
+                    val browser = session.band == WEB_PEER
                     ShareState.session = Session()
-                    if (receiving) start(Want.RECEIVE)
+                    if (receiving) start(if (browser) Want.BROWSER else Want.RECEIVE)
                 }
                 Quiet("Back") { ShareState.session = Session() }
             })

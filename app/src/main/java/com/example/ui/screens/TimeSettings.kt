@@ -87,6 +87,30 @@ internal fun PomodoroSection() {
         TimerPrefs.autoStart, TimerPrefs::updateAutoStart)
     SwitchRow("Pause media when focus ends", "Stops your video or music for the break",
         TimerPrefs.pauseMedia, TimerPrefs::updatePauseMedia)
+    BubbleRow()
+}
+
+/** One setting shared by the Pomodoro and timer pages. */
+@Composable
+private fun BubbleRow() {
+    val context = LocalContext.current
+    var allowed by remember { mutableStateOf(TimerBubbleService.allowed(context)) }
+    // Checked again on return from Android's permission page.
+    LaunchedEffect(Unit) {
+        while (true) {
+            allowed = TimerBubbleService.allowed(context)
+            kotlinx.coroutines.delay(1_000L)
+        }
+    }
+    SwitchRow(
+        "Floating timer",
+        if (TimerPrefs.bubble && !allowed) "Allow \"display over other apps\" to use it"
+        else "A small bubble when you leave Lumen with a countdown running",
+        TimerPrefs.bubble && allowed,
+    ) { on ->
+        TimerPrefs.updateBubble(on)
+        if (on && !allowed) TimerBubbleService.askPermission(context)
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -116,6 +140,7 @@ internal fun TimerSection() {
     }
     SwitchRow("Keep screen on", "While the timer is counting", TimerPrefs.keepAwake, TimerPrefs::updateKeepAwake)
     ActionRow("Reset presets") { TimerPrefs.updatePresets(TimerPrefs.defaultPresets) }
+    BubbleRow()
 
     if (adding) {
         var text by rememberSaveable { mutableStateOf("") }

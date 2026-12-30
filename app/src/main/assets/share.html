@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>lumen</title>
+<style>
+body{margin:0;background:#000;color:#fff;font:17px/1.4 -apple-system,system-ui,sans-serif}
+main{max-width:460px;margin:0 auto;padding:32px 20px}
+h1{font-size:28px;font-weight:500;margin:0 0 24px}
+label,button{display:block;width:100%;box-sizing:border-box;padding:16px;border:0;border-radius:16px;background:#8a6bdb;color:#fff;font:600 17px -apple-system,system-ui,sans-serif;text-align:center}
+input{position:absolute;opacity:0;width:1px;height:1px}
+.off{opacity:.4;pointer-events:none}
+ul{list-style:none;padding:0}
+li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #222}
+li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+p{color:#aaa}
+progress{width:100%;accent-color:#8a6bdb}
+</style>
+</head>
+<body>
+<main>
+<h1>lumen</h1>
+<label id="pick">Choose files<input id="files" type="file" multiple></label>
+<p id="status">Files go straight to the other device over this network.</p>
+<progress id="bar" max="1" value="0" hidden></progress>
+<ul id="list"></ul>
+<button id="again" hidden>Reload</button>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const base = location.pathname.replace(/\/?$/, "/");
+const say = text => $("status").textContent = text;
+let running = false;
+
+function send(method, path, body, progress) {
+  return new Promise((done, fail) => {
+    const x = new XMLHttpRequest();
+    x.open(method, base + path);
+    if (progress) x.upload.onprogress = e => progress(e.loaded);
+    x.onload = () => {
+      if (x.status === 200) return done();
+      let reason = "";
+      try { reason = JSON.parse(x.responseText).reason || ""; } catch (e) {}
+      fail(new Error(reason || "The link has expired. Scan the new code."));
+    };
+    x.onerror = () => fail(new Error("Connection lost. Scan a new code and try again."));
+    x.send(body);
+  });
+}
+
+$("files").onchange = async () => {
+  const files = [...$("files").files];
+  if (!files.length) return;
+  running = true;
+  $("pick").classList.add("off");
+  const rows = files.map(f => {
+    const li = document.createElement("li"), name = document.createElement("span"), state = document.createElement("span");
+    name.textContent = f.name;
+    state.textContent = "Waiting";
+    li.append(name, state);
+    $("list").append(li);
+    return state;
+  });
+  const total = files.reduce((n, f) => n + f.size, 0) || 1;
+  let sent = 0;
+  try {
+    say("Tap Accept on the other device.");
+    await send("POST", "offer", JSON.stringify(files.map(f => ({ name: f.name, size: f.size, type: f.type }))));
+    say("Sending. Keep this page open and the screen on.");
+    $("bar").hidden = false;
+    for (let i = 0; i < files.length; i++) {
+      await send("PUT", "file/" + i, files[i], loaded => {
+        $("bar").value = (sent + loaded) / total;
+        rows[i].textContent = Math.floor(loaded * 100 / (files[i].size || 1)) + "%";
+      });
+      sent += files[i].size;
+      rows[i].textContent = "Done";
+    }
+    await send("POST", "done");
+    $("bar").value = 1;
+    say("All sent. To send more, scan a new code.");
+  } catch (e) {
+    say(e.message);
+    $("again").hidden = false;
+  }
+  running = false;
+};
+$("again").onclick = () => location.reload();
+addEventListener("beforeunload", e => { if (running) e.preventDefault(); });
+</script>
+</body>
+</html>

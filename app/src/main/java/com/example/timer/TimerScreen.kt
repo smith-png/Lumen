@@ -151,6 +151,8 @@ internal fun TimeScreen(start: Int, onBack: () -> Unit) {
     val viewChips: @Composable () -> Unit = {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             LumenChip("Scene", false, { picking = true })
+            val counting = (mode == 0 && Pomodoro.endAt > 0L) || (mode == 1 && CountdownTimer.endAt > 0L)
+            if (counting) LumenChip("Float", false, { TimerBubbleService.float(context) })
             FilledTonalIconButton({ immersive = true }, Modifier.size(48.dp).semantics { contentDescription = "Immersive" }) {
                 Text("\u26F6", style = MaterialTheme.typography.titleLarge)
             }
