@@ -40,6 +40,7 @@ private const val CANCEL = "cancel"
 private const val INVITE = "invite"
 private const val HOTSPOT = "hotspot"
 private const val BROWSER = "browser"
+private const val BROWSER_SEND = "browser_send"
 
 /** Keeps a transfer alive with the screen off or the app in the background. */
 @RequiresApi(29)
@@ -55,6 +56,7 @@ class ShareService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             BROWSER -> start(false, null, false, browser = true)
+            BROWSER_SEND -> start(true, null, false, browser = true)
             RECEIVE, SEND -> start(
                 intent.action == SEND,
                 intent.getStringExtra(INVITE),
@@ -101,7 +103,7 @@ class ShareService : Service() {
 
         val invite = code?.let { Invite.decode(it) }
         val files = ShareState.picked
-        if (sending && (invite == null || files.isEmpty())) {
+        if (sending && (files.isEmpty() || (!browser && invite == null))) {
             fail("Nothing to send")
             finish()
             return
@@ -125,7 +127,9 @@ class ShareService : Service() {
             }
             try {
                 kotlinx.coroutines.withContext(Dispatchers.IO) {
-                    if (browser) {
+                    if (browser && sending) {
+                        current.sendToBrowser(files)
+                    } else if (browser) {
                         current.receiveFromBrowser()
                     } else if (invite != null) {
                         current.send(invite, files)
@@ -256,7 +260,7 @@ class ShareService : Service() {
     private fun notice(): Notification {
         val session = ShareState.session
         val text = when (session.phase) {
-            Phase.SHOWING_CODE -> "Waiting for the sender"
+            Phase.SHOWING_CODE -> if (session.sending) "Waiting for the iPhone" else "Waiting for the sender"
             Phase.ASKING -> "Open to accept from ${session.peer}"
             Phase.AWAITING -> "Waiting for ${session.peer} to accept"
             Phase.TRANSFER -> if (session.sending) "Sending to ${session.peer}" else "Receiving from ${session.peer}"
@@ -289,6 +293,8 @@ class ShareService : Service() {
             run(context, Intent().setAction(RECEIVE).putExtra(HOTSPOT, hotspot))
 
         fun receiveFromBrowser(context: Context) = run(context, Intent().setAction(BROWSER))
+
+        fun sendToBrowser(context: Context) = run(context, Intent().setAction(BROWSER_SEND))
 
         fun send(context: Context, code: String) = run(context, Intent().setAction(SEND).putExtra(INVITE, code))
 

@@ -7,6 +7,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.net.Inet4Address
 import java.net.NetworkInterface
+import java.net.URLEncoder
 
 /** The little HTTP that the browser page needs. One request per connection. */
 
@@ -42,6 +43,18 @@ internal fun OutputStream.reply(status: String, type: String, body: ByteArray) {
     )
     write(body)
     flush()
+}
+
+/** Headers for a file the browser should save; the body follows. */
+internal fun OutputStream.download(name: String, type: String, size: Long) {
+    val encoded = URLEncoder.encode(name, "UTF-8").replace("+", "%20")
+    val plain = name.map { if (it in ' '..'~' && it != '"' && it != '\\') it else '_' }.joinToString("")
+    val mime = type.filter { it in '!'..'~' }.ifEmpty { "application/octet-stream" }
+    write(
+        ("HTTP/1.1 200 OK\r\nContent-Type: $mime\r\nContent-Length: $size\r\n" +
+            "Content-Disposition: attachment; filename=\"$plain\"; filename*=UTF-8''$encoded\r\n" +
+            "Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n").toByteArray(),
+    )
 }
 
 internal fun OutputStream.json(status: String = "200 OK", reason: String? = null) {

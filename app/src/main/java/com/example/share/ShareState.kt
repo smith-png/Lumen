@@ -27,6 +27,7 @@ data class Session(
     val message: String = "",
     val received: List<SharedFile> = emptyList(),
     val offered: List<Pair<String, Long>> = emptyList(), // names and sizes awaiting an answer
+    val delivered: Set<Int> = emptySet(), // files a browser has downloaded, in any order
 ) {
     val active get() = phase != Phase.IDLE && phase != Phase.DONE && phase != Phase.FAILED
 }

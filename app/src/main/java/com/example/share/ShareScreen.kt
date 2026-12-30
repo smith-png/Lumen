@@ -65,7 +65,7 @@ internal fun sharePermissions(camera: Boolean): List<String> = buildList {
 internal fun granted(context: Context, permission: String) =
     ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
-private enum class Want { RECEIVE, SEND, BROWSER }
+private enum class Want { RECEIVE, SEND, BROWSER, BROWSER_SEND }
 
 @RequiresApi(29)
 @Composable
@@ -84,6 +84,7 @@ internal fun ShareScreen(onBack: () -> Unit) {
             Want.RECEIVE -> ShareService.receive(context, hotspot)
             Want.BROWSER -> ShareService.receiveFromBrowser(context)
             Want.SEND -> scanning = true
+            Want.BROWSER_SEND -> ShareService.sendToBrowser(context)
         }
     }
 
@@ -139,7 +140,7 @@ internal fun ShareScreen(onBack: () -> Unit) {
     val title = when {
         scanning -> "Scan their code"
         ready -> "Ready to send"
-        session.phase == Phase.SHOWING_CODE -> "Receive"
+        session.phase == Phase.SHOWING_CODE -> if (session.sending) "Send to iPhone" else "Receive"
         session.phase == Phase.ASKING -> "Incoming files"
         session.phase == Phase.TRANSFER && session.sending -> "Sending to ${session.peer}"
         session.phase == Phase.TRANSFER -> "Receiving from ${session.peer}"
@@ -207,6 +208,7 @@ internal fun ShareScreen(onBack: () -> Unit) {
                 }
             }, foot = {
                 Main("Scan their code") { start(Want.SEND) }
+                Quiet("Send to iPhone") { start(Want.BROWSER_SEND) }
                 Quiet("Add more files") { pick.launch(arrayOf("*/*")) }
             })
 
@@ -260,7 +262,7 @@ internal fun ShareScreen(onBack: () -> Unit) {
                 if (session.band == WEB_PEER) {
                     Text("Scan this with the iPhone camera and open it in Safari.", textAlign = TextAlign.Center)
                     androidx.compose.foundation.text.selection.SelectionContainer { Note(session.code) }
-                    Note("Both devices must be on the same Wi-Fi or hotspot. Keep Safari open while sending.")
+                    Note("Both devices must be on the same Wi-Fi or hotspot. Keep Safari open during the transfer.")
                 } else {
                     FileCard(ShareName.get(context), session.band.ifEmpty { "Ready to receive" }, ShareName.get(context))
                     Text("On the other device, tap Send and scan this.", textAlign = TextAlign.Center)
@@ -298,7 +300,11 @@ internal fun ShareScreen(onBack: () -> Unit) {
             }, right = {
                 // Files move one at a time in this order, so bytes moved gives each one's status.
                 var before = 0L
-                val rows = session.offered.map { (name, bytes) ->
+                val rows = session.offered.mapIndexed { index, (name, bytes) ->
+                    // A browser downloads in any order.
+                    if (session.sending && session.band == WEB_PEER) {
+                        return@mapIndexed name to if (index in session.delivered) "Done" else "Waiting"
+                    }
                     val done = session.moved - before
                     before += bytes
                     name to when {
@@ -309,7 +315,12 @@ internal fun ShareScreen(onBack: () -> Unit) {
                 }
                 val first = (rows.indexOfFirst { it.second != "Done" } - 2).coerceAtLeast(0)
                 rows.drop(first).take(50).forEach { (name, state) -> FileRow(name, state) }
-            }, foot = { Quiet("Cancel") { ShareService.cancel(context) } })
+            }, foot = {
+                if (session.sending && session.band == WEB_PEER && session.delivered.size == session.count) {
+                    Main("Done") { ShareState.answer(true) }
+                }
+                Quiet("Cancel") { ShareService.cancel(context) }
+            })
 
             session.phase == Phase.DONE -> Panes(wide, area, left = {
                 Icon(Ph.Check, null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.primary)

@@ -19,6 +19,7 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
@@ -74,7 +75,7 @@ internal class Transfer(private val context: Context) {
         val now = SystemClock.elapsedRealtime()
         val passed = now - lastTime
         if (passed < 500 && !force) return
-        val speed = if (passed >= 200) (moved - lastMoved) * 1000 / passed else ShareState.session.speed
+        val speed = if (passed >= 200) ((moved - lastMoved) * 1000 / passed).coerceAtLeast(0) else ShareState.session.speed
         lastTime = now
         lastMoved = moved
         update { it.copy(moved = moved, speed = speed) }
@@ -285,6 +286,10 @@ internal class Transfer(private val context: Context) {
                 when {
                     request.method == "GET" && route == "" -> output.reply("200 OK", "text/html; charset=utf-8", page)
 
+                    // Nothing to download while receiving.
+                    request.method == "GET" && route == "list" ->
+                        output.reply("200 OK", "application/json; charset=utf-8", "[]".toByteArray())
+
                     request.method == "POST" && route == "offer" -> {
                         if (request.length !in 1..1_000_000L) throw IOException("Bad offer")
                         val body = ByteArray(request.length.toInt())
@@ -415,6 +420,137 @@ internal class Transfer(private val context: Context) {
                 }
             }
             meter(0, true)
+            update { it.copy(phase = Phase.DONE) }
+        } finally {
+            abort()
+        }
+    }
+
+    /** Offers picked files as downloads to a web browser on the same network. */
+    suspend fun sendToBrowser(files: List<SharedFile>) {
+        val address = localAddress()
+            ?: throw ShareException("Connect both devices to the same Wi-Fi or hotspot first")
+        val token = randomText(12)
+        val page = context.assets.open("share.html").use { it.readBytes() }
+        val server = track(ServerSocket())
+        // Completed by the Done button, or by the server failing.
+        val finished = CompletableDeferred<Boolean>()
+        val lock = Any()
+        val delivered = mutableSetOf<Int>()
+        val moving = mutableSetOf<Int>()
+        val heard = AtomicLong(SystemClock.elapsedRealtime())
+        val list = JSONArray(files.map { JSONObject().put("name", it.name).put("size", it.size) })
+            .toString().toByteArray(Charsets.UTF_8)
+
+        fun deliver(index: Int, output: OutputStream) {
+            val file = files[index]
+            // A repeat or parallel download of the same file isn't counted twice.
+            val counted = synchronized(lock) { index !in delivered && moving.add(index) }
+            var sent = 0L
+            var complete = false
+            try {
+                val source = context.contentResolver.openInputStream(file.uri)
+                if (source == null) {
+                    output.json("404 Not Found", "Couldn't read the file")
+                    return
+                }
+                source.use { input ->
+                    output.download(file.name, file.mime, file.size)
+                    update { it.copy(phase = Phase.TRANSFER, current = file.name) }
+                    val buffer = ByteArray(BUFFER_SIZE)
+                    while (sent < file.size) {
+                        val read = input.read(buffer, 0, minOf(file.size - sent, buffer.size.toLong()).toInt())
+                        if (read < 0) throw IOException("File changed")
+                        output.write(buffer, 0, read)
+                        sent += read
+                        heard.set(SystemClock.elapsedRealtime())
+                        if (counted) synchronized(lock) { meter(read) }
+                    }
+                    output.flush()
+                    complete = true
+                }
+            } finally {
+                synchronized(lock) {
+                    if (counted) {
+                        moving.remove(index)
+                        // A broken download can be tapped again, so take its bytes back.
+                        if (!complete) moved -= sent
+                        meter(0, true)
+                    }
+                    if (complete) {
+                        delivered.add(index)
+                        update { it.copy(delivered = delivered.toSet()) }
+                    }
+                }
+                heard.set(SystemClock.elapsedRealtime())
+            }
+        }
+
+        fun serve(socket: Socket) {
+            try {
+                socket.soTimeout = 30_000
+                val input = BufferedInputStream(socket.getInputStream())
+                val output = socket.getOutputStream()
+                val request = readRequest(input) ?: return
+                val parts = request.path.trim('/').split('/')
+                if (parts[0] != token || request.method != "GET") {
+                    output.json("404 Not Found")
+                    return
+                }
+                when (parts.getOrElse(1) { "" }) {
+                    "" -> output.reply("200 OK", "text/html; charset=utf-8", page)
+                    "list" -> output.reply("200 OK", "application/json; charset=utf-8", list)
+                    "get" -> {
+                        val index = parts.getOrNull(2)?.toIntOrNull()
+                        if (index != null && index in files.indices) deliver(index, output)
+                        else output.json("404 Not Found")
+                    }
+                    else -> output.json("404 Not Found")
+                }
+            } catch (e: Exception) {
+                // One broken request doesn't end the session.
+            } finally {
+                runCatching { socket.close() }
+            }
+        }
+
+        try {
+            server.reuseAddress = true
+            server.bind(InetSocketAddress(WEB_PORT))
+            startMeter()
+            ShareState.answer = finished
+            update {
+                it.copy(
+                    phase = Phase.SHOWING_CODE, code = "http://$address:$WEB_PORT/$token/", band = WEB_PEER,
+                    peer = WEB_PEER, count = files.size, total = files.sumOf { file -> file.size },
+                    offered = files.map { file -> file.name to file.size },
+                )
+            }
+            thread {
+                try {
+                    while (!aborted) {
+                        val socket = track(server.accept())
+                        thread {
+                            serve(socket)
+                            open.remove(socket)
+                        }
+                    }
+                } catch (e: Exception) {
+                    finished.completeExceptionally(e)
+                }
+            }
+            while (withTimeoutOrNull(1_000) { finished.await() } == null) {
+                // Ends by itself a while after the last download.
+                val idle = SystemClock.elapsedRealtime() - heard.get()
+                val state = synchronized(lock) { delivered.size to moving.size }
+                if (state.second == 0 && state.first == files.size && idle > 60_000L) break
+                if (state.second == 0 && ShareState.session.phase == Phase.TRANSFER && idle > 300_000L) {
+                    throw SocketTimeoutException()
+                }
+            }
+            if (synchronized(lock) { delivered.size } < files.size) {
+                throw ShareException("Stopped before every file was downloaded")
+            }
             update { it.copy(phase = Phase.DONE) }
         } finally {
             abort()
