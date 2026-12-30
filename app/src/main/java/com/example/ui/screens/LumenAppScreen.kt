@@ -193,7 +193,7 @@ fun LumenAppScreen(
         }
     }
     // Saveable, so the splash plays on a fresh launch and not when the activity is recreated.
-    var splashDismissed by rememberSaveable { mutableStateOf(false) }
+    var splashDismissed by rememberSaveable { mutableStateOf(!HomeStore.splash(context)) }
     var splashPlayed by remember { mutableStateOf(false) }
     val animationsEnabled = remember(context) { areSystemAnimationsEnabled(context) }
 

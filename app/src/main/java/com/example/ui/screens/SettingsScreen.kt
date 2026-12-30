@@ -245,6 +245,7 @@ private fun FolderList(onOpen: (SettingsPage) -> Unit) {
                     }
                 }
             }
+            SplashRow()
         }
     }
 }

@@ -66,6 +66,12 @@ internal object HomeStore {
         return HomeModule.shown.firstOrNull { it.name == saved }
     }
 
+    fun splash(context: Context) = prefs(context).getBoolean("splash", true)
+
+    fun setSplash(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean("splash", on).apply()
+    }
+
     fun setDefault(context: Context, module: HomeModule?) {
         prefs(context).edit().putString("default", module?.name).apply()
     }
@@ -168,10 +174,21 @@ internal fun HomeScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Box(Modifier.widthIn(max = 420.dp)) { SplashRow() }
                 }
             }
             bottomBar()
         }
+    }
+}
+
+@Composable
+internal fun SplashRow() {
+    val context = LocalContext.current
+    var on by remember { mutableStateOf(HomeStore.splash(context)) }
+    SwitchRow("Splash screen", "Play the opening animation", on) {
+        on = it
+        HomeStore.setSplash(context, it)
     }
 }
 

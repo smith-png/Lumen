@@ -37,7 +37,7 @@ data class Sample(
     val threads: Int,
 )
 
-/** Samples only while the monitor is open, or while the person asked to keep recording. */
+/** Samples while Lumen is on screen, so the graphs are already filled when opened. */
 object ResourceMonitor {
     private const val SHORT = 60
     private const val LONG = 300
@@ -49,7 +49,10 @@ object ResourceMonitor {
 
     private val scope = MainScope()
     private var job: Job? = null
-    private var open = false
+    var open by mutableStateOf(false)
+        private set
+    var pinned by mutableStateOf<Int?>(null)
+    private var visible = 0
     private var activity = WeakReference<Activity>(null)
     private var watched: Window? = null
     private var frames = 0
@@ -76,8 +79,15 @@ object ResourceMonitor {
                 if (watched === a.window) watch(null)
             }
             override fun onActivityCreated(a: Activity, state: Bundle?) {}
-            override fun onActivityStarted(a: Activity) {}
-            override fun onActivityStopped(a: Activity) {}
+            override fun onActivityStarted(a: Activity) {
+                visible++
+                activity = WeakReference(a)
+                start(app)
+            }
+            override fun onActivityStopped(a: Activity) {
+                visible--
+                if (visible <= 0 && !keep && !a.isChangingConfigurations) stop()
+            }
             override fun onActivitySaveInstanceState(a: Activity, state: Bundle) {}
             override fun onActivityDestroyed(a: Activity) {}
         })
@@ -90,14 +100,13 @@ object ResourceMonitor {
 
     fun hide() {
         open = false
-        if (!keep) stop()
     }
 
     fun keepRecording(on: Boolean) {
         keep = on
         if (!on) {
             samples = samples.takeLast(SHORT)
-            if (!open) stop()
+            if (visible <= 0) stop()
         }
     }
 
@@ -119,6 +128,8 @@ object ResourceMonitor {
             var tx = TrafficStats.getUidTxBytes(uid)
             frames = 0
             slow = 0
+            var pss = 0L
+            var tick = 0
             while (true) {
                 delay(1_000)
                 val now = SystemClock.elapsedRealtime()
@@ -130,11 +141,13 @@ object ResourceMonitor {
                 val late = slow
                 frames = 0
                 slow = 0
+                // Reading memory is the costly part, so it is read less often when nobody is looking.
+                val readMemory = open || pinned != null || tick++ % 5 == 0
                 val sample = withContext(Dispatchers.Default) {
                     val info = ActivityManager.MemoryInfo().also { memory.getMemoryInfo(it) }
                     Sample(
                         cpu = (100f * (cpuNow - cpu) / span / Runtime.getRuntime().availableProcessors()).coerceIn(0f, 100f),
-                        memory = Debug.getPss() * 1024,
+                        memory = if (readMemory) (Debug.getPss() * 1024).also { pss = it } else pss,
                         free = info.availMem,
                         down = (rxNow - rx).coerceAtLeast(0) * 1000 / span,
                         up = (txNow - tx).coerceAtLeast(0) * 1000 / span,

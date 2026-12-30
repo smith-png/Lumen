@@ -17,7 +17,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.window.Popup
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -38,10 +42,6 @@ internal fun ResourceMonitorOverlay(onDismiss: () -> Unit) {
         onDispose { ResourceMonitor.hide() }
     }
     val storage by produceState("Checking\u2026") { value = withContext(Dispatchers.IO) { storage(context) } }
-    val samples = ResourceMonitor.samples
-    val last = samples.lastOrNull()
-    val span = if (ResourceMonitor.keep) 300 else 60
-    fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes)
 
     Dialog(leave, DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
@@ -58,19 +58,25 @@ internal fun ResourceMonitorOverlay(onDismiss: () -> Unit) {
                 }
                 SwitchRow(
                     "Keep recording",
-                    "Records up to 5 minutes while you use Lumen. Uses a little power.",
+                    "Keeps 5 minutes instead of 1, also while Lumen is in the background. Uses a little power.",
                     ResourceMonitor.keep,
                     ResourceMonitor::keepRecording,
                 )
+                val pinnable = LocalConfiguration.current.smallestScreenWidthDp >= 600
                 BoxWithConstraints(Modifier.padding(horizontal = 24.dp)) {
-                    val charts: List<@Composable (Modifier) -> Unit> = listOf(
-                        { m -> Chart("Processor", last?.let { "%.1f%%".format(it.cpu) }, samples.map { it.cpu }, span, m, floor = 10f) },
-                        { m -> Chart("Memory", last?.let { "${size(it.memory)} \u00b7 ${size(it.free)} free" }, samples.map { it.memory.toFloat() }, span, m) },
-                        { m -> Chart("Download", last?.let { "${size(it.down)}/s" }, samples.map { it.down.toFloat() }, span, m, floor = 10_000f) },
-                        { m -> Chart("Upload", last?.let { "${size(it.up)}/s" }, samples.map { it.up.toFloat() }, span, m, floor = 10_000f) },
-                        { m -> Chart("Frames drawn", last?.let { "${it.frames}/s \u00b7 ${it.slow} slow" }, samples.map { it.frames.toFloat() }, span, m, floor = 60f) },
-                        { m -> Chart("Threads", last?.threads?.toString(), samples.map { it.threads.toFloat() }, span, m) },
-                    )
+                    val charts: List<@Composable (Modifier) -> Unit> = List(METRICS) { i ->
+                        { m: Modifier ->
+                            Column(m) {
+                                MetricChart(i, Modifier.fillMaxWidth())
+                                if (pinnable) {
+                                    val pinned = ResourceMonitor.pinned == i
+                                    TextButton({ ResourceMonitor.pinned = if (pinned) null else i }) {
+                                        Text(if (pinned) "Unpin" else "Pin to corner")
+                                    }
+                                }
+                            }
+                        }
+                    }
                     val columns = if (maxWidth >= 520.dp) 2 else 1
                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         charts.chunked(columns).forEach { row ->
@@ -88,6 +94,50 @@ internal fun ResourceMonitorOverlay(onDismiss: () -> Unit) {
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+        }
+    }
+}
+
+private const val METRICS = 6
+
+@Composable
+internal fun MetricChart(index: Int, modifier: Modifier) {
+    val context = LocalContext.current
+    val samples = ResourceMonitor.samples
+    val last = samples.lastOrNull()
+    val span = if (ResourceMonitor.keep) 300 else 60
+    fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes)
+    when (index) {
+        0 -> Chart("Processor", last?.let { "%.1f%%".format(it.cpu) }, samples.map { it.cpu }, span, modifier, floor = 10f)
+        1 -> Chart("Memory", last?.let { "${size(it.memory)} \u00b7 ${size(it.free)} free" }, samples.map { it.memory.toFloat() }, span, modifier)
+        2 -> Chart("Download", last?.let { "${size(it.down)}/s" }, samples.map { it.down.toFloat() }, span, modifier, floor = 10_000f)
+        3 -> Chart("Upload", last?.let { "${size(it.up)}/s" }, samples.map { it.up.toFloat() }, span, modifier, floor = 10_000f)
+        4 -> Chart("Frames drawn", last?.let { "${it.frames}/s \u00b7 ${it.slow} slow" }, samples.map { it.frames.toFloat() }, span, modifier, floor = 60f)
+        else -> Chart("Threads", last?.threads?.toString(), samples.map { it.threads.toFloat() }, span, modifier)
+    }
+}
+
+/** The pinned graph, floating top right over other screens. Tablets only. */
+@Composable
+internal fun PinnedGraph() {
+    val index = ResourceMonitor.pinned ?: return
+    if (ResourceMonitor.open || LocalConfiguration.current.smallestScreenWidthDp < 600) return
+    val density = LocalDensity.current
+    val top = WindowInsets.statusBars.getTop(density) + with(density) { 8.dp.roundToPx() }
+    val end = with(density) { 12.dp.roundToPx() }
+    Popup(alignment = Alignment.TopEnd, offset = IntOffset(-end, top)) {
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        ) {
+            Box(Modifier.width(220.dp)) {
+                MetricChart(index, Modifier.fillMaxWidth().padding(12.dp))
+                IconButton({ ResourceMonitor.pinned = null }, Modifier.align(Alignment.TopEnd)) {
+                    Icon(Ph.X, "Unpin graph", Modifier.size(16.dp))
                 }
             }
         }

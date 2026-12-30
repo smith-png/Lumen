@@ -39,6 +39,7 @@ class GamesActivity : ComponentActivity() {
         setContent {
             LumenTheme {
                 LumenPage(HomeModule.GAMES) { GamesPage(::finish) }
+                com.example.ui.screens.PinnedGraph()
             }
         }
     }

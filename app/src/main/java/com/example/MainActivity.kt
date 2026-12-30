@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
             }
             LumenTheme {
                 LumenAppScreen(windowSizeClass = windowSizeClass)
+                com.example.ui.screens.PinnedGraph()
             }
         }
     }

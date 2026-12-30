@@ -67,6 +67,7 @@ import com.example.ui.icons.Ph
 import com.example.viewmodel.LumenUiState
 import com.example.viewmodel.LumenViewModel
 import dev.chrisbanes.haze.rememberHazeState
+import com.example.monitor.ResourceMonitor
 
 @Composable
 internal fun PhoneAdaptiveShell(
@@ -199,15 +200,18 @@ private fun RailPill(
 @Composable
 private fun SettingsPill(onOpenSettings: (SettingsPage) -> Unit) {
     var update by remember { mutableStateOf(false) }
+    var monitor by remember { mutableStateOf(false) }
     val tablet = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (tablet) {
             val waiting = com.example.update.updateStatus(com.example.update.Updater.state) != null
             RailPill(com.example.update.UpdateIcon, "Update", waiting, "update_button") { update = true }
+            RailPill(Ph.Gauge, "Resource monitor", ResourceMonitor.pinned != null, "monitor_button") { monitor = true }
         }
         RailPill(Ph.GearSix, "Settings", false, "settings_button") { onOpenSettings(SettingsPage.ROOT) }
     }
     if (update) com.example.update.UpdateOverlay { update = false }
+    if (monitor) ResourceMonitorOverlay { monitor = false }
 }
 
 private fun tabIcon(tab: LibraryTab, selected: Boolean): ImageVector = when (tab) {
