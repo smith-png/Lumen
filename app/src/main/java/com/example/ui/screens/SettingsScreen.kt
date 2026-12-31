@@ -509,7 +509,7 @@ private fun AboutSection() {
         "Phosphor icons (MIT)\nFFmpeg (LGPL), via io.put:media3-ffmpeg-decoder\n" +
             "AndroidX, Media3, Coil, Haze and ZXing (Apache 2.0)\n" +
             "DM Sans, Manrope, Syne and Big Shoulders fonts (OFL)\n" +
-            "Animated Noto Emoji by Google (CC BY 4.0), played with Lottie (Apache 2.0)",
+            "Lottie (Apache 2.0)",
     )
 }
 
