@@ -49,6 +49,8 @@ internal fun PlayerTopBar(
     onOpenSubtitles: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    roomCount: Int = 0,
+    onTogether: (() -> Unit)? = null,
 ) {
     val narrow = LocalConfiguration.current.screenWidthDp < 600
     val actions: @Composable () -> Unit = {
@@ -120,6 +122,15 @@ internal fun PlayerTopBar(
                         contentDescription = stringResource(R.string.player_cd_lock_controls),
                         tint = MaterialTheme.colorScheme.onSurface,
                     )
+                }
+            }
+
+            if (onTogether != null) {
+                PillButton(onClick = onTogether, active = roomCount > 0) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Ph.UsersThree, "Watch together")
+                        if (roomCount > 0) Text(" $roomCount", style = MaterialTheme.typography.labelMedium)
+                    }
                 }
             }
 

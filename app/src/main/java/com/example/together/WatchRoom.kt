@@ -8,7 +8,6 @@ import android.os.SystemClock
 import androidx.compose.runtime.*
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
-import com.example.BuildConfig
 import okhttp3.*
 import org.json.JSONObject
 import java.io.FileInputStream
@@ -38,6 +37,8 @@ fun fileId(context: Context, uri: Uri, duration: Long): FileId? = runCatching {
     }
 }.getOrNull()
 
+data class ChatMessage(val id: Int, val name: String, val text: String, val mine: Boolean)
+
 /** One watch together room. All methods run on the main thread. */
 class WatchRoom(private val player: Player, private val file: FileId, val code: String, startsAsHost: Boolean, private val name: String) {
     data class Member(val id: String, val name: String, val joined: Long, val seen: Long)
@@ -47,7 +48,14 @@ class WatchRoom(private val player: Player, private val file: FileId, val code: 
     var over by mutableStateOf(false); private set
     var note by mutableStateOf(""); private set
     var members by mutableStateOf(mapOf<String, Member>()); private set
-    var messages by mutableStateOf(listOf<Pair<String, String>>()); private set
+    var messages by mutableStateOf(listOf<ChatMessage>()); private set
+    var incoming by mutableStateOf<ChatMessage?>(null); private set
+    private var sent = 0
+    private val mediaId = player.currentMediaItem?.mediaId
+    private var rev = 0
+    private var applying = false
+    private var setPlaying = false
+    private var setPosition = 0L
     var reaction by mutableStateOf<Pair<Int, String>?>(null); private set
     private var reactions = 0
     private var hostId = ""
@@ -82,6 +90,10 @@ class WatchRoom(private val player: Player, private val file: FileId, val code: 
         }
     }
     private val listener = object : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+            // Leaves when the player closes or moves to another video.
+            if (mediaItem?.mediaId != mediaId) { close(); if (Together.room === this@WatchRoom) Together.room = null }
+        }
         override fun onPlayWhenReadyChanged(play: Boolean, reason: Int) {
             if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST ||
                 reason == Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE) userAction()
@@ -97,9 +109,7 @@ class WatchRoom(private val player: Player, private val file: FileId, val code: 
     init { player.addListener(listener); connect(); main.post(tick) }
 
     private fun connect() {
-        val url = BuildConfig.SUPABASE_URL.trimEnd('/') +
-            "/realtime/v1/websocket?vsn=1.0.0&apikey=" + BuildConfig.SUPABASE_KEY
-        socket = client.newWebSocket(Request.Builder().url(url).build(), object : WebSocketListener() {
+        socket = client.newWebSocket(Request.Builder().url(Together.socketUrl()).build(), object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) = post {
                 val config = JSONObject().put("broadcast", JSONObject().put("self", false))
                 push(topic, "phx_join", JSONObject().put("config", config))
@@ -128,7 +138,7 @@ class WatchRoom(private val player: Player, private val file: FileId, val code: 
     }
 
     private fun sendState(cmd: Boolean = false) = send("state", JSONObject()
-        .put("cmd", cmd).put("name", name).put("epoch", epoch).put("hostOnly", hostOnly)
+        .put("cmd", cmd).put("rev", rev).put("name", name).put("epoch", epoch).put("hostOnly", hostOnly)
         .put("playing", player.playWhenReady)
         .put("pos", player.currentPosition - offsetMs)
         .put("speed", speed.toDouble())
@@ -136,10 +146,17 @@ class WatchRoom(private val player: Player, private val file: FileId, val code: 
         .put("size", file.size).put("duration", file.duration).put("hash", file.hash))
 
     private fun userAction() {
-        if (!matched || over || SystemClock.elapsedRealtime() <= quietUntil) return
+        if (!matched || over || applying || Together.scrubbing) return
+        // The player repeating what was just applied is not a command.
+        if (SystemClock.elapsedRealtime() <= quietUntil && player.playWhenReady == setPlaying &&
+            abs(player.currentPosition - setPosition) < 1500 &&
+            abs(player.playbackParameters.speed - nudged) < 0.001f) return
         if (hostOnly && !host) { note = "Only the host can control playback"; send("hello") }
-        else sendState(true)
+        else { rev++; quietUntil = 0L; sendState(true) }
     }
+
+    /** Sends the position once a drag has ended. */
+    fun commit() = userAction()
 
     private fun receive(m: JSONObject) {
         val payload = m.optJSONObject("payload") ?: return
@@ -162,8 +179,11 @@ class WatchRoom(private val player: Player, private val file: FileId, val code: 
                         members = members + (id to Member(id, body.getString("name"),
                             body.getLong("joined"), SystemClock.elapsedRealtime()))
                     }
-                    "chat" -> if (matched) messages =
-                        (messages + (body.getString("name") to body.getString("text").take(300))).takeLast(100)
+                    "chat" -> if (matched) {
+                        val message = ChatMessage(++sent, body.getString("name"), body.getString("text").take(300), false)
+                        messages = (messages + message).takeLast(100)
+                        incoming = message
+                    }
                     "react" -> if (matched) reaction = ++reactions to body.getString("kind")
                     "bye" -> drop(body.getString("from"))
                     "kick" -> if (body.getString("from") == hostId) {
@@ -203,14 +223,15 @@ class WatchRoom(private val player: Player, private val file: FileId, val code: 
         val t = text.trim().take(300)
         if (t.isEmpty() || !online || !matched || over) return
         send("chat", JSONObject().put("name", name).put("text", t))
-        messages = (messages + ("You" to t)).takeLast(100)
+        messages = (messages + ChatMessage(++sent, name, t, true)).takeLast(100)
     }
     fun react(kind: String) {
         if (!online || !matched || over) return
         send("react", JSONObject().put("kind", kind))
         reaction = ++reactions to kind
     }
-    fun toggleControl() { if (host) { hostOnly = !hostOnly; sendState() } }
+    fun setControl(onlyHost: Boolean) { if (host && hostOnly != onlyHost) { hostOnly = onlyHost; sendState() } }
+    fun start() { if (host) player.play() }
     fun remove(id: String) {
         if (!host) return
         send("kick", JSONObject().put("target", id)); members = members - id
@@ -236,17 +257,27 @@ class WatchRoom(private val player: Player, private val file: FileId, val code: 
             matched = true
             needsOffset = !same
         }
-        if (s.getBoolean("cmd")) note = "${s.getString("name")} changed playback"
+        val cmd = s.getBoolean("cmd")
+        val theirRev = s.optInt("rev")
+        // A heartbeat sent before the latest command must not undo it.
+        if (!cmd && theirRev < rev) return
+        rev = maxOf(rev, theirRev)
+        if (cmd) note = "${s.getString("name")} changed playback"
         status = if (needsOffset) "Connected. Your version differs, adjust the offset." else "Connected"
-        quietUntil = SystemClock.elapsedRealtime() + 800
         val playing = s.getBoolean("playing")
         val target = (s.getLong("pos") + offsetMs).coerceIn(0L, file.duration)
         val drift = target - player.currentPosition
+        val limit = if (cmd || !playing) 400L else 1200L
+        applying = true
         speed = s.getDouble("speed").toFloat()
         if (player.playWhenReady != playing) player.playWhenReady = playing
-        if (abs(drift) > (if (playing) 2000 else 500)) player.seekTo(target)
-        nudged = if (playing && abs(drift) in 300L..2000L) speed * (if (drift > 0) 1.05f else 0.95f) else speed
+        if (abs(drift) > limit) player.seekTo(target)
+        nudged = if (playing && abs(drift) in 250L..limit) speed * (if (drift > 0) 1.04f else 0.96f) else speed
         if (abs(player.playbackParameters.speed - nudged) > 0.001f) player.setPlaybackSpeed(nudged)
+        applying = false
+        setPlaying = playing
+        setPosition = player.currentPosition
+        quietUntil = SystemClock.elapsedRealtime() + 800
     }
 
     fun close(announce: Boolean = true) {

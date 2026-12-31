@@ -663,9 +663,9 @@ fun LumenPlayerOverlay(
         color = MaterialTheme.colorScheme.background,
     ) {
         val isAppDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-        val video = currentMediaItem is VideoItem
         Box(modifier = Modifier.fillMaxSize()) {
             if (optionsOpen && !inPip) {
+                val video = currentMediaItem is VideoItem
                 val screen = if (!video) null else ScreenOptions(
                     fitLabel = context.getString(aspectMode.labelRes),
                     fitChanged = aspectMode != VideoAspectMode.FIT,
@@ -713,13 +713,23 @@ fun LumenPlayerOverlay(
                 }
             }
 
-            com.example.together.WatchTogether(player, visible = video && controlsVisible && !inPip)
+            if (!inPip) com.example.together.WatchTogether(player, visible = video && controlsVisible)
+            val together = com.example.together.Together
+            LaunchedEffect(together.blockedTick) { if (together.blockedTick > 0) statusBannerText = "Host controls playback" }
+            val screenSize = androidx.compose.ui.platform.LocalConfiguration.current
+            val roomInset by androidx.compose.animation.core.animateDpAsState(
+                if (together.panel && video && !inPip && screenSize.screenWidthDp > screenSize.screenHeightDp) {
+                    com.example.together.panelWidth(screenSize.screenWidthDp)
+                } else 0.dp,
+                label = "room_inset",
+            )
 
             when (currentMediaItem) {
                 is VideoItem -> LumenTheme(darkTheme = true, forceDark = true) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
+                            .padding(end = roomInset)
                             .onSizeChanged { stageSize = it }
                             .pointerInput(isControlsLocked, errorInfo, player) {
                                 detectTapGestures(
@@ -734,7 +744,7 @@ fun LumenPlayerOverlay(
                                         }
                                     },
                                     onLongPress = {
-                                        if (PlayerPrefs.holdForSpeed && !isControlsLocked &&
+                                        if (PlayerPrefs.holdForSpeed && !isControlsLocked && !com.example.together.Together.locked &&
                                             errorInfo == null && player?.isPlaying == true
                                         ) {
                                             isHoldingSpeed = true
@@ -756,6 +766,7 @@ fun LumenPlayerOverlay(
                                         if (isControlsLocked || errorInfo != null || player == null) {
                                             return@detectTapGestures
                                         }
+                                        if (com.example.together.Together.blocked()) return@detectTapGestures
                                         // Middle third plays or pauses; the sides still seek.
                                         val third = stageSize.width / 3f
                                         if (offset.x >= third && offset.x <= third * 2f) {
@@ -803,21 +814,33 @@ fun LumenPlayerOverlay(
                                     if (isHoldingSpeed) return@awaitEachGesture
 
                                     if (PlayerPrefs.swipeSeek && player != null && abs(overSlop.x) > abs(overSlop.y)) {
+                                        if (com.example.together.Together.blocked()) return@awaitEachGesture
                                         var dragPx = overSlop.x
+                                        var finished = false
                                         seekStartMs = player.currentPosition.coerceAtLeast(0L)
-                                        seekPreviewMs = swipeSeekTarget(seekStartMs, dragPx, size.width, durationMs)
-                                        val finished = drag(first.id) { change ->
-                                            dragPx += change.positionChange().x
-                                            change.consume()
-                                            seekPreviewMs = swipeSeekTarget(seekStartMs, dragPx, size.width, durationMs)
+                                        fun preview() {
+                                            val target = swipeSeekTarget(seekStartMs, dragPx, size.width, durationMs)
+                                            seekPreviewMs = target
+                                            player.seekTo(target)
                                         }
-                                        if (finished) {
-                                            seekPreviewMs?.let {
-                                                player.seekTo(it)
-                                                positionMs = it
+                                        com.example.together.Together.scrubbing = true
+                                        com.example.playback.LumenPlaybackService.scrub(true)
+                                        try {
+                                            preview()
+                                            finished = drag(first.id) { change ->
+                                                dragPx += change.positionChange().x
+                                                change.consume()
+                                                preview()
                                             }
+                                        } finally {
+                                            val end = if (finished) seekPreviewMs ?: seekStartMs else seekStartMs
+                                            player.seekTo(end)
+                                            positionMs = end
+                                            seekPreviewMs = null
+                                            com.example.playback.LumenPlaybackService.scrub(false)
+                                            com.example.together.Together.scrubbing = false
+                                            com.example.together.Together.room?.commit()
                                         }
-                                        seekPreviewMs = null
                                         return@awaitEachGesture
                                     }
 
@@ -983,12 +1006,8 @@ fun LumenPlayerOverlay(
                         }
 
                         // Swipe-to-seek, hold-for-speed and zoom feedback
-                        val gestureLabel = seekPreviewMs?.let { target ->
-                            val change = target - seekStartMs
-                            val sign = if (change < 0L) "−" else "+"
-                            MediaStoreScanner.formatDuration(target) + "  (" + sign +
-                                MediaStoreScanner.formatDuration(kotlin.math.abs(change)) + ")"
-                        } ?: when {
+                        SwipeSeekBar(seekPreviewMs, seekStartMs, durationMs, Modifier.align(Alignment.BottomCenter))
+                        val gestureLabel = when {
                             isHoldingSpeed -> "${PlayerPrefs.holdSpeed}× speed"
                             zoom > 1f -> "Zoom ${(zoom * 100).roundToInt()}%"
                             else -> null
@@ -1049,7 +1068,7 @@ fun LumenPlayerOverlay(
 
                         // Controls overlay
                         AnimatedVisibility(
-                            visible = controlsVisible && !isControlsLocked && errorInfo == null,
+                            visible = controlsVisible && !isControlsLocked && errorInfo == null && seekPreviewMs == null,
                             enter = fadeIn(),
                             exit = fadeOut(),
                             modifier = Modifier.fillMaxSize(),
@@ -1070,6 +1089,10 @@ fun LumenPlayerOverlay(
                                         }
                                     },
                                     isVideo = true,
+                                    roomCount = com.example.together.Together.room?.let { it.members.size + 1 } ?: 0,
+                                    onTogether = if (com.example.together.Together.available) {
+                                        { com.example.together.Together.panel = !com.example.together.Together.panel }
+                                    } else null,
                                     playbackSpeed = playbackSpeed,
                                     subtitlesActive = !subtitlesDisabled && extractSelectableTracks(
                                         currentTracks,
@@ -1089,7 +1112,7 @@ fun LumenPlayerOverlay(
                                     onOpenSpeed = {
                                         haptics.tick()
                                         interactionTick++
-                                        activeSheet = ActivePlayerSheet.SPEED
+                                        if (!com.example.together.Together.blocked()) activeSheet = ActivePlayerSheet.SPEED
                                     },
                                     onOpenAudioTracks = {
                                         haptics.tick()
@@ -1116,39 +1139,54 @@ fun LumenPlayerOverlay(
                                     hasPrevious = player?.hasPreviousMediaItem() == true,
                                     hasNext = player?.hasNextMediaItem() == true,
                                     onSeekChanged = { value ->
-                                        isScrubbing = true
-                                        scrubPositionMs = value.toLong()
-                                        interactionTick++
+                                        if (!com.example.together.Together.blocked()) {
+                                            if (!isScrubbing) com.example.playback.LumenPlaybackService.scrub(true)
+                                            com.example.together.Together.scrubbing = true
+                                            isScrubbing = true
+                                            scrubPositionMs = value.toLong()
+                                            player?.seekTo(scrubPositionMs)
+                                            interactionTick++
+                                        }
                                     },
                                     onSeekFinished = {
-                                        player?.seekTo(scrubPositionMs)
-                                        positionMs = scrubPositionMs
-                                        isScrubbing = false
-                                        interactionTick++
+                                        if (isScrubbing) {
+                                            player?.seekTo(scrubPositionMs)
+                                            positionMs = scrubPositionMs
+                                            isScrubbing = false
+                                            com.example.playback.LumenPlaybackService.scrub(false)
+                                            com.example.together.Together.scrubbing = false
+                                            com.example.together.Together.room?.commit()
+                                            interactionTick++
+                                        }
                                     },
                                     onPlayPause = {
+                                        if (com.example.together.Together.blocked()) return@PlayerControlsFooter
                                         val activePlayer = player ?: return@PlayerControlsFooter
                                         haptics.click()
                                         interactionTick++
                                         if (activePlayer.isPlaying) activePlayer.pause() else activePlayer.play()
                                     },
                                     onPrevious = {
+                                        if (com.example.together.Together.blocked()) return@PlayerControlsFooter
                                         haptics.tick()
                                         interactionTick++
                                         player?.seekToPreviousMediaItem()
                                     },
                                     onNext = {
+                                        if (com.example.together.Together.blocked()) return@PlayerControlsFooter
                                         haptics.tick()
                                         interactionTick++
                                         player?.seekToNextMediaItem()
                                     },
                                     onReplay10 = {
+                                        if (com.example.together.Together.blocked()) return@PlayerControlsFooter
                                         val activePlayer = player ?: return@PlayerControlsFooter
                                         haptics.tick()
                                         interactionTick++
                                         activePlayer.seekTo((activePlayer.currentPosition - (PlayerPrefs.seekStep * 1000L)).coerceAtLeast(0L))
                                     },
                                     onForward10 = {
+                                        if (com.example.together.Together.blocked()) return@PlayerControlsFooter
                                         val activePlayer = player ?: return@PlayerControlsFooter
                                         haptics.tick()
                                         interactionTick++
@@ -1322,33 +1360,50 @@ fun LumenPlayerOverlay(
                             hasPrevious = player?.hasPreviousMediaItem() == true,
                             hasNext = player?.hasNextMediaItem() == true,
                             onSeekChanged = { value ->
-                                isScrubbing = true
-                                scrubPositionMs = value.toLong()
-                            },
+                                        if (!com.example.together.Together.blocked()) {
+                                            if (!isScrubbing) com.example.playback.LumenPlaybackService.scrub(true)
+                                            com.example.together.Together.scrubbing = true
+                                            isScrubbing = true
+                                            scrubPositionMs = value.toLong()
+                                            player?.seekTo(scrubPositionMs)
+                                            interactionTick++
+                                        }
+                                    },
                             onSeekFinished = {
-                                player?.seekTo(scrubPositionMs)
-                                positionMs = scrubPositionMs
-                                isScrubbing = false
-                            },
+                                        if (isScrubbing) {
+                                            player?.seekTo(scrubPositionMs)
+                                            positionMs = scrubPositionMs
+                                            isScrubbing = false
+                                            com.example.playback.LumenPlaybackService.scrub(false)
+                                            com.example.together.Together.scrubbing = false
+                                            com.example.together.Together.room?.commit()
+                                            interactionTick++
+                                        }
+                                    },
                             onPlayPause = {
+                                        if (com.example.together.Together.blocked()) return@PlayerControlsFooter
                                 val activePlayer = player ?: return@PlayerControlsFooter
                                 haptics.click()
                                 if (activePlayer.isPlaying) activePlayer.pause() else activePlayer.play()
                             },
                             onPrevious = {
+                                        if (com.example.together.Together.blocked()) return@PlayerControlsFooter
                                 haptics.tick()
                                 player?.seekToPreviousMediaItem()
                             },
                             onNext = {
+                                        if (com.example.together.Together.blocked()) return@PlayerControlsFooter
                                 haptics.tick()
                                 player?.seekToNextMediaItem()
                             },
                             onReplay10 = {
+                                        if (com.example.together.Together.blocked()) return@PlayerControlsFooter
                                 val activePlayer = player ?: return@PlayerControlsFooter
                                 haptics.tick()
                                 activePlayer.seekTo((activePlayer.currentPosition - (PlayerPrefs.seekStep * 1000L)).coerceAtLeast(0L))
                             },
                             onForward10 = {
+                                        if (com.example.together.Together.blocked()) return@PlayerControlsFooter
                                 val activePlayer = player ?: return@PlayerControlsFooter
                                 haptics.tick()
                                 activePlayer.seekTo(activePlayer.currentPosition + (PlayerPrefs.seekStep * 1000L))

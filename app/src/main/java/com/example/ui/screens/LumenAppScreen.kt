@@ -224,6 +224,7 @@ fun LumenAppScreen(
             ContextCompat.getMainExecutor(context),
         )
         onDispose {
+            com.example.together.Together.leave()
             mediaController = null
             MediaController.releaseFuture(controllerFuture)
         }

@@ -88,6 +88,12 @@
                 <data android:mimeType="audio/*" />
                 <data android:mimeType="application/x-matroska" />
             </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="lumen-web-zeta.vercel.app" android:pathPrefix="/watch" />
+            </intent-filter>
         </activity>
 
         <activity-alias

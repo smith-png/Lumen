@@ -221,7 +221,7 @@ fun DoubleTapSeekFeedback(
                     modifier = Modifier.size(24.dp),
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(
+                MorphText(
                     text = if (direction == DoubleTapSeekDirection.BACKWARD) "-${com.example.data.PlayerPrefs.seekStep}s" else "+${com.example.data.PlayerPrefs.seekStep}s",
                     style = MaterialTheme.typography.labelLarge,
                     color = com.example.ui.theme.LumenCream,

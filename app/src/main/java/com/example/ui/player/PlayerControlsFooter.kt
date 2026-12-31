@@ -59,8 +59,6 @@ internal fun PlayerControlsFooter(
             .padding(horizontal = 24.dp, vertical = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (isScrubbing) SeekThumbnail(positionMs())
-
         // Floating scrubbed timestamp preview badge
         AnimatedVisibility(
             visible = isScrubbing,
@@ -73,7 +71,7 @@ internal fun PlayerControlsFooter(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
                 modifier = Modifier.padding(bottom = 8.dp),
             ) {
-                Text(
+                MorphText(
                     text = MediaStoreScanner.formatDuration(positionMs()),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -93,7 +91,7 @@ internal fun PlayerControlsFooter(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
+            MorphText(
                 text = MediaStoreScanner.formatDuration(positionMs()),
                 style = MaterialTheme.typography.labelMedium.overVideo(),
                 color = MaterialTheme.colorScheme.onSurface,

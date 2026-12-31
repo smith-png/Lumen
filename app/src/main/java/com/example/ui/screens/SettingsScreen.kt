@@ -500,14 +500,16 @@ private fun AboutSection() {
     )
     AboutCard(
         "Privacy",
-        "Your files stay on your device. The internet is used for subtitle search and when you check for updates. " +
+        "Your files stay on your device. The internet is used for subtitle search, update checks and watch together " +
+            "(playback position, chat and reactions; never your video). " +
             "File sharing goes directly between two Android devices.",
     )
     AboutCard(
         "Licences",
         "Phosphor icons (MIT)\nFFmpeg (LGPL), via io.put:media3-ffmpeg-decoder\n" +
             "AndroidX, Media3, Coil, Haze and ZXing (Apache 2.0)\n" +
-            "DM Sans, Manrope, Syne and Big Shoulders fonts (OFL)",
+            "DM Sans, Manrope, Syne and Big Shoulders fonts (OFL)\n" +
+            "Animated Noto Emoji by Google (CC BY 4.0), played with Lottie (Apache 2.0)",
     )
 }
 

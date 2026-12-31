@@ -102,6 +102,13 @@ fun SelectionHeader(viewModel: LumenViewModel, playing: Boolean) {
             add(Act("Delete", Ph.Trash) { files()?.delete?.invoke(items) { ItemActions.clear() } })
         }
     }
+    val together = if (one !is VideoItem || !com.example.together.Together.available) null else Act("Watch together", Ph.UsersThree) {
+        done {
+            com.example.together.Together.leave()
+            com.example.together.Together.startFor = one.id.toString()
+            viewModel.playMedia(one, listOf(one), "together")
+        }
+    }
     val extra = buildList {
         if (com.example.share.ShareActivity.supported) {
             add(Act("Share nearby", null) {
@@ -139,8 +146,8 @@ fun SelectionHeader(viewModel: LumenViewModel, playing: Boolean) {
     ) {
         // Narrow screens keep three icons and move the rest into the menu.
         val wide = maxWidth >= 600.dp
-        val icons = if (wide) queue + main + resume else main
-        val listed = if (wide) extra else queue + resume + extra
+        val icons = if (wide) listOfNotNull(together) + queue + main + resume else main
+        val listed = if (wide) extra else listOfNotNull(together) + queue + resume + extra
         Row(
             Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,

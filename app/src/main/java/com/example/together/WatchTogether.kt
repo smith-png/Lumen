@@ -1,191 +1,328 @@
 package com.example.together
 
+import android.content.Intent
+import android.os.SystemClock
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.media3.common.Player
-import com.example.BuildConfig
+import com.airbnb.lottie.compose.*
 import com.example.R
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.res.painterResource
+import com.example.share.ShareName
+import com.example.share.qrBitmap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private val reactions = listOf("like", "love", "laugh", "wow", "sad", "thanks")
+
+/** Room panel width beside the video in landscape, including its margins. */
+fun panelWidth(screenWidthDp: Int): Dp = (screenWidthDp * 0.4f).coerceIn(260f, 340f).dp
+
 @Composable
 fun WatchTogether(player: Player?, visible: Boolean) {
-    if (player == null || BuildConfig.SUPABASE_URL.isBlank() || BuildConfig.SUPABASE_KEY.isBlank()) return
+    if (player == null || !Together.available) return
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var room by remember { mutableStateOf<WatchRoom?>(null) }
-    var open by remember { mutableStateOf(false) }
-    var code by remember { mutableStateOf("") }
+    val r = Together.room
     var error by remember { mutableStateOf("") }
-    val item = player.currentMediaItem?.mediaId
-    // Leaves when the player closes or moves to another video.
-    DisposableEffect(player, item) { onDispose { room?.close(); room = null } }
 
-    fun enter(roomCode: String, host: Boolean) {
+    suspend fun enter(code: String, host: Boolean) {
         val uri = player.currentMediaItem?.localConfiguration?.uri
+            ?: player.currentMediaItem?.requestMetadata?.mediaUri
         val duration = player.duration
-        scope.launch {
-            val id = uri?.let { withContext(Dispatchers.IO) { fileId(context, it, duration) } }
-            if (id == null || duration <= 0) error = "Could not read this video."
-            else { room?.close(); error = ""; room = WatchRoom(player, id, roomCode, host, com.example.share.ShareName.get(context)) }
-        }
+        val id = uri?.let { withContext(Dispatchers.IO) { fileId(context, it, duration) } }
+        if (id == null || duration <= 0) { error = "Could not read this video."; return }
+        Together.room?.close()
+        error = ""
+        Together.room = WatchRoom(player, id, code, host, ShareName.get(context))
+        Together.panel = true
     }
 
-    val r = room
-    var chatTab by remember { mutableStateOf(true) }
-    var seen by remember(r) { mutableIntStateOf(0) }
+    // A room asked for from the library or a link opens once its video is ready.
+    LaunchedEffect(player, Together.startFor, Together.joinWith) {
+        val join = Together.joinWith
+        val target = Together.startFor ?: join?.first ?: return@LaunchedEffect
+        repeat(50) {
+            if (player.currentMediaItem?.mediaId == target && player.duration > 0) {
+                val host = Together.startFor != null
+                if (host) player.pause() // the lobby: wait for friends, then Start
+                enter(if (host) Together.newCode() else join!!.second, host)
+                Together.startFor = null
+                Together.joinWith = null
+                return@LaunchedEffect
+            }
+            delay(200)
+        }
+        Together.startFor = null
+        Together.joinWith = null
+    }
+
+    var chatTab by remember { mutableStateOf(false) }
     var picker by remember { mutableStateOf(false) }
-    var draft by remember { mutableStateOf("") }
+    var toast by remember(r) { mutableStateOf<ChatMessage?>(null) }
+    var toastShown by remember(r) { mutableStateOf(false) }
     val flying = remember(r) { mutableStateListOf<Pair<Int, String>>() }
-    LaunchedEffect(r?.reaction) { r?.reaction?.let { if (flying.size < 12) flying.add(it) } }
-    LaunchedEffect(open, chatTab, r?.messages) { if (open && chatTab) seen = r?.messages?.size ?: 0 }
+    LaunchedEffect(r?.reaction) { r?.reaction?.let { if (flying.size < 8) flying.add(it) } }
+    LaunchedEffect(r?.incoming) {
+        val message = r?.incoming ?: return@LaunchedEffect
+        if (Together.panel && chatTab) return@LaunchedEffect
+        toast = message
+        toastShown = true
+        delay(4000)
+        toastShown = false
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize().zIndex(9f)) {
         val landscape = maxWidth > maxHeight
-        if (visible && !open) FilledTonalButton(
-            onClick = { open = true },
-            modifier = Modifier.align(Alignment.CenterEnd).padding(12.dp),
-        ) {
-            val unread = (r?.messages?.size ?: 0) > seen
-            Text(if (r == null) "Watch together" else "${r.members.size + 1} · Chat" + if (unread) " •" else "")
+        val width = panelWidth(maxWidth.value.toInt())
+        val side = if (Together.panel && landscape) width else 0.dp
+
+        flying.forEach { f ->
+            key(f.first) {
+                Floating(f.second, Modifier.align(Alignment.BottomEnd)
+                    .padding(end = side + 24.dp + (f.first % 4 * 34).dp, bottom = 150.dp)) { flying.remove(f) }
+            }
         }
 
-        flying.forEach { f -> key(f.first) { Flying(f.second) { flying.remove(f) } } }
-
-        if (r != null && !r.over && !open) Column(
-            Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 140.dp),
+        if (r != null && !r.over) Column(
+            Modifier.align(Alignment.BottomEnd).padding(end = side + 16.dp, bottom = 150.dp),
             horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (picker) Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface) {
-                Column(Modifier.padding(4.dp)) {
-                    art.keys.chunked(4).forEach { row ->
-                        Row {
-                            row.forEach { k ->
-                                IconButton(onClick = { r.react(k); picker = false }) {
-                                    Image(painterResource(art.getValue(k)), k, Modifier.size(34.dp))
-                                }
+            AnimatedVisibility(
+                toastShown && !(Together.panel && chatTab),
+                enter = fadeIn() + slideInHorizontally { it / 2 },
+                exit = fadeOut() + slideOutHorizontally { it / 2 },
+            ) {
+                toast?.let { m ->
+                    Surface(
+                        onClick = { Together.panel = true; chatTab = true; toastShown = false },
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
+                    ) {
+                        Row(Modifier.padding(6.dp).padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Avatar(m.name)
+                            Column(Modifier.padding(start = 8.dp).widthIn(max = 200.dp)) {
+                                Text(m.name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                                Text(m.text, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
                 }
             }
-            if (visible || picker) FilledIconButton(onClick = { picker = !picker }) {
-                Icon(painterResource(R.drawable.ic_wt_react), "React")
+            AnimatedVisibility(
+                picker,
+                enter = fadeIn() + scaleIn(spring(0.7f, Spring.StiffnessMediumLow), 0.6f),
+                exit = fadeOut() + scaleOut(targetScale = 0.8f),
+            ) {
+                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                    Row(Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
+                        reactions.forEach { kind ->
+                            Box(Modifier.clickable { r.react(kind); picker = false }.padding(4.dp)) {
+                                Emoji(kind, Modifier.size(38.dp))
+                            }
+                        }
+                    }
+                }
+            }
+            AnimatedVisibility(visible || picker, enter = fadeIn(), exit = fadeOut()) {
+                FilledTonalIconButton(onClick = { picker = !picker }) {
+                    Icon(painterResource(R.drawable.ic_wt_react), "React")
+                }
             }
         }
 
-        if (open) Surface(
-            modifier = Modifier
-                .align(if (landscape) Alignment.CenterEnd else Alignment.BottomCenter)
-                .imePadding().padding(10.dp)
-                .then(if (landscape) Modifier.width(320.dp).fillMaxHeight()
-                    else Modifier.fillMaxWidth().fillMaxHeight(0.65f)),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
+        AnimatedVisibility(
+            Together.panel,
+            modifier = Modifier.align(if (landscape) Alignment.CenterEnd else Alignment.BottomCenter),
+            enter = fadeIn() + if (landscape) slideInHorizontally { it } else slideInVertically { it },
+            exit = fadeOut() + if (landscape) slideOutHorizontally { it } else slideOutVertically { it },
         ) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Watch together", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                    IconButton(onClick = { open = false }) { Icon(painterResource(R.drawable.ic_wt_close), "Close") }
-                }
-                if (r != null && !r.over) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(chatTab, { chatTab = true }, { Text("Chat") })
-                    FilterChip(!chatTab, { chatTab = false }, { Text("People") })
-                }
-                if (r != null && !r.over && chatTab) {
-                    Text(r.status, style = MaterialTheme.typography.bodySmall)
-                    val list = rememberLazyListState()
-                    LaunchedEffect(r.messages) { if (r.messages.isNotEmpty()) list.scrollToItem(r.messages.lastIndex) }
-                    LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list) {
-                        items(r.messages) { (who, text) -> Text("$who: $text", Modifier.padding(vertical = 3.dp)) }
-                    }
+            Surface(
+                modifier = Modifier.systemBarsPadding().imePadding().padding(10.dp)
+                    .then(if (landscape) Modifier.width(width - 20.dp).fillMaxHeight()
+                        else Modifier.fillMaxWidth().fillMaxHeight(0.62f)),
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(draft, { draft = it.take(300) }, Modifier.weight(1f),
-                            placeholder = { Text("Message") }, singleLine = true)
-                        IconButton(onClick = { r.chat(draft); draft = "" }) {
-                            Icon(painterResource(R.drawable.ic_wt_send), "Send")
-                        }
+                        Text("Watch together", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                        IconButton(onClick = { Together.panel = false }) { Icon(painterResource(R.drawable.ic_wt_close), "Close") }
                     }
-                } else Column(
-                    Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                if (r == null) {
-                    Text("Each person plays their own copy.")
-                    Button(onClick = {
-                        enter((1..6).map { "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".random() }.joinToString(""), true)
-                    }) { Text("Start a room") }
-                    OutlinedTextField(code, { code = it.uppercase().take(6) }, label = { Text("6-character code") }, singleLine = true)
-                    Button(onClick = { enter(code, false) }, enabled = code.length == 6) { Text("Join") }
-                    if (error.isNotEmpty()) Text(error)
-                } else {
-                    Text(r.code, style = MaterialTheme.typography.headlineMedium)
-                    Text(r.status)
-                    if (r.note.isNotEmpty()) Text(r.note)
-                    if (!r.over) {
-                        Text("You" + if (r.host) " (host)" else "")
-                        r.members.values.sortedBy { it.joined }.forEach { m ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                val away = android.os.SystemClock.elapsedRealtime() - m.seen > 8000
-                                Text(m.name + if (away) " (reconnecting)" else "", Modifier.weight(1f))
-                                if (r.host) TextButton(onClick = { r.remove(m.id) }) { Text("Remove") }
-                            }
-                        }
-                        Text("Control: " + if (r.hostOnly) "Host only" else "Everyone")
-                        if (r.host) {
-                            OutlinedButton(onClick = { r.toggleControl() }) { Text("Change control") }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Pause when someone leaves", Modifier.weight(1f))
-                                Switch(r.pauseOnLeave, { r.pauseOnLeave = it })
-                            }
-                            OutlinedButton(onClick = { r.end() }) { Text("End room") }
-                        }
+                    if (r != null && !r.over) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(!chatTab, { chatTab = false }, { Text("Room") }, shape = CircleShape)
+                        FilterChip(chatTab, { chatTab = true }, { Text("Chat") }, shape = CircleShape)
                     }
-                    if (r.needsOffset) {
-                        Text("Offset: ${r.offsetMs / 1000} s")
-                        Slider(r.offsetMs / 1000f, { r.offsetMs = it.toLong() * 1000 }, valueRange = -30f..30f)
+                    when {
+                        r == null -> {
+                            Text("Each person plays their own copy of the video.")
+                            Button(onClick = { scope.launch { enter(Together.newCode(), true) } }, Modifier.fillMaxWidth()) { Text("Start a room") }
+                            OutlinedButton(onClick = { Together.panel = false; Together.joinCode = "" }, Modifier.fillMaxWidth()) { Text("Join with a code") }
+                            if (error.isNotEmpty()) Text(error)
+                        }
+                        chatTab && !r.over -> Chat(r)
+                        else -> RoomTab(r)
                     }
-                }
-                                if (r != null) TextButton(onClick = { r.close(); room = null }) { Text("Leave") }
                 }
             }
         }
     }
 }
 
-private val art = linkedMapOf(
-    "Like" to R.drawable.react_like, "Love" to R.drawable.react_love,
-    "Laugh" to R.drawable.react_laugh, "Wow" to R.drawable.react_wow,
-    "Sad" to R.drawable.react_sad, "Thanks" to R.drawable.react_thanks,
-    "Fire" to R.drawable.react_fire, "Clap" to R.drawable.react_clap,
-)
+@Composable
+private fun ColumnScope.Chat(r: WatchRoom) {
+    var draft by remember { mutableStateOf("") }
+    val list = rememberLazyListState()
+    LaunchedEffect(r.messages.size) { if (r.messages.isNotEmpty()) list.animateScrollToItem(r.messages.lastIndex) }
+    LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        items(r.messages, key = { it.id }) { m ->
+            Column(
+                Modifier.fillMaxWidth().animateItem(),
+                horizontalAlignment = if (m.mine) Alignment.End else Alignment.Start,
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (m.mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+                    modifier = Modifier.widthIn(max = 240.dp),
+                ) {
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        if (!m.mine) Text(m.name, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        Text(m.text)
+                    }
+                }
+            }
+        }
+    }
+    fun send() { r.chat(draft); draft = "" }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(
+            draft, { draft = it.take(300) }, Modifier.weight(1f), placeholder = { Text("Message") },
+            singleLine = true, shape = CircleShape,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+            keyboardActions = KeyboardActions(onSend = { send() }),
+        )
+        IconButton(onClick = { send() }) { Icon(painterResource(R.drawable.ic_wt_send), "Send") }
+    }
+}
 
 @Composable
-private fun BoxWithConstraintsScope.Flying(kind: String, done: () -> Unit) {
-    val rise = remember { Animatable(0f) }
-    val x = remember { (30..150).random() }
-    LaunchedEffect(Unit) { rise.animateTo(1f, tween(2000)); done() }
-    art[kind]?.let {
-        Image(painterResource(it), kind, Modifier.align(Alignment.BottomEnd)
-            .padding(end = x.dp, bottom = 150.dp)
-            .offset(y = (-240 * rise.value).dp).alpha(1f - rise.value).size(40.dp))
+private fun RoomTab(r: WatchRoom) {
+    val context = LocalContext.current
+    var showQr by remember { mutableStateOf(false) }
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(r.status, style = MaterialTheme.typography.bodySmall)
+        if (!r.over) {
+            Text(r.code, style = MaterialTheme.typography.displaySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = {
+                    val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_TEXT, "Watch with me on Lumen: ${Together.link(r.code)}")
+                    context.startActivity(Intent.createChooser(send, "Share room"))
+                }) { Text("Share link") }
+                OutlinedButton(onClick = { showQr = !showQr }) { Text("QR") }
+            }
+            AnimatedVisibility(showQr) {
+                val qr = remember(r.code) { qrBitmap(Together.link(r.code), 480).asImageBitmap() }
+                Image(qr, "Room QR code", Modifier.size(180.dp))
+            }
+            if (r.note.isNotEmpty()) Text(r.note, style = MaterialTheme.typography.bodySmall)
+            Person("You", if (r.host) "Host" else "")
+            r.members.values.sortedBy { it.joined }.forEach { m ->
+                val away = SystemClock.elapsedRealtime() - m.seen > 8000
+                Person(m.name, if (away) "Reconnecting" else "", if (r.host) ({ r.remove(m.id) }) else null)
+            }
+            if (r.host) {
+                Button(onClick = { r.start(); Together.panel = false }, Modifier.fillMaxWidth()) { Text("Start") }
+                Text("Who can control")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(!r.hostOnly, { r.setControl(false) }, { Text("Everyone") }, shape = CircleShape)
+                    FilterChip(r.hostOnly, { r.setControl(true) }, { Text("Host only") }, shape = CircleShape)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Pause when someone leaves", Modifier.weight(1f))
+                    Switch(r.pauseOnLeave, { r.pauseOnLeave = it })
+                }
+                TextButton(onClick = { r.end() }) { Text("End room", color = MaterialTheme.colorScheme.error) }
+            }
+            if (r.needsOffset) {
+                Text("Offset: ${r.offsetMs / 1000} s")
+                Slider(r.offsetMs / 1000f, { r.offsetMs = it.toLong() * 1000 }, valueRange = -30f..30f)
+            }
+        }
+        TextButton(onClick = { Together.leave() }) { Text("Leave") }
     }
+}
+
+@Composable
+private fun Avatar(name: String) {
+    Box(Modifier.size(32.dp).background(MaterialTheme.colorScheme.primary, CircleShape), Alignment.Center) {
+        Text(name.take(1).uppercase(), color = MaterialTheme.colorScheme.onPrimary)
+    }
+}
+
+@Composable
+private fun Person(name: String, detail: String, remove: (() -> Unit)? = null) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Avatar(name)
+        Column(Modifier.weight(1f).padding(start = 10.dp)) {
+            Text(name)
+            if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.labelSmall)
+        }
+        if (remove != null) TextButton(onClick = remove) { Text("Remove") }
+    }
+}
+
+@Composable
+private fun Emoji(kind: String, modifier: Modifier) {
+    val composition by rememberLottieComposition(LottieCompositionSpec.Asset("react/$kind.json"))
+    LottieAnimation(composition, modifier = modifier, iterations = LottieConstants.IterateForever)
+}
+
+/** Pops in, drifts up for three seconds, then fades. */
+@Composable
+private fun Floating(kind: String, modifier: Modifier, done: () -> Unit) {
+    val scale = remember { Animatable(0.3f) }
+    val rise = remember { Animatable(0f) }
+    val alpha = remember { Animatable(1f) }
+    LaunchedEffect(Unit) {
+        launch { scale.animateTo(1f, spring(0.5f, Spring.StiffnessMediumLow)) }
+        launch { rise.animateTo(1f, tween(3600, easing = LinearOutSlowInEasing)) }
+        delay(3000)
+        alpha.animateTo(0f, tween(600))
+        done()
+    }
+    Emoji(kind, modifier.graphicsLayer {
+        scaleX = scale.value
+        scaleY = scale.value
+        translationY = -160.dp.toPx() * rise.value
+        this.alpha = alpha.value
+    }.size(64.dp))
 }

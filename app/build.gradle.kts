@@ -108,6 +108,7 @@ dependencies {
   implementation(libs.androidx.camera.lifecycle)
   implementation(libs.androidx.camera.view)
   implementation(libs.zxing.core)
+  implementation(libs.lottie.compose)
   implementation("com.squareup.okhttp3:okhttp:4.12.0")
   implementation(libs.androidx.media3.exoplayer)
   implementation(libs.media3.ffmpeg)

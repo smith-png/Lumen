@@ -49,6 +49,7 @@ class LumenPlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
+        exo = player
 
         player.addListener(
             object : Player.Listener {
@@ -164,6 +165,7 @@ class LumenPlaybackService : MediaSessionService() {
     private val toolsHandler = Handler(Looper.getMainLooper())
 
     override fun onDestroy() {
+        exo = null
         toolsHandler.removeCallbacksAndMessages(null)
         PlayerTools.cancelSleep()
         AudioEffects.release()
@@ -177,6 +179,10 @@ class LumenPlaybackService : MediaSessionService() {
     }
 
     internal companion object {
+        private var exo: ExoPlayer? = null
+        /** Lets the picture follow a finger smoothly while dragging. */
+        fun scrub(on: Boolean) { exo?.setScrubbingModeEnabled(on) }
+
         private const val CAR_CONNECTION_AUTHORITY = "androidx.car.app.connection"
         private const val AUTO_OBSERVER_PREFIX = "androidx.media3.session.AndroidAutoConnectionStateObserver"
 

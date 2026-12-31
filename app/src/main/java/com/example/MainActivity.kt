@@ -29,6 +29,12 @@ class MainActivity : ComponentActivity() {
     private fun openFrom(intent: Intent?) {
         if (intent?.action != Intent.ACTION_VIEW) return
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val link = intent.data
+        if (link?.scheme == "https") {
+            val room = link.getQueryParameter("room").orEmpty().uppercase()
+            if (room.length == 6) com.example.together.Together.joinCode = room
+            return
+        }
         val knownId = intent.getLongExtra("media_id", 0L)
         intent.data?.let { viewModel.openExternal(it, intent.type, knownId) }
     }
@@ -68,6 +74,7 @@ class MainActivity : ComponentActivity() {
             LumenTheme {
                 LumenAppScreen(windowSizeClass = windowSizeClass)
                 com.example.ui.screens.PinnedGraph()
+                com.example.together.JoinHost()
             }
         }
     }
