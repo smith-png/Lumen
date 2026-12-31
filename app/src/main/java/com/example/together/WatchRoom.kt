@@ -47,6 +47,9 @@ class WatchRoom(private val player: Player, private val file: FileId, val code: 
     var over by mutableStateOf(false); private set
     var note by mutableStateOf(""); private set
     var members by mutableStateOf(mapOf<String, Member>()); private set
+    var messages by mutableStateOf(listOf<Pair<String, String>>()); private set
+    var reaction by mutableStateOf<Pair<Int, String>?>(null); private set
+    private var reactions = 0
     private var hostId = ""
     private var epoch = if (startsAsHost) 1 else 0
     private var online = false
@@ -159,6 +162,9 @@ class WatchRoom(private val player: Player, private val file: FileId, val code: 
                         members = members + (id to Member(id, body.getString("name"),
                             body.getLong("joined"), SystemClock.elapsedRealtime()))
                     }
+                    "chat" -> if (matched) messages =
+                        (messages + (body.getString("name") to body.getString("text").take(300))).takeLast(100)
+                    "react" -> if (matched) reaction = ++reactions to body.getString("kind")
                     "bye" -> drop(body.getString("from"))
                     "kick" -> if (body.getString("from") == hostId) {
                         if (body.getString("target") == me) finish("The host removed you.")
@@ -193,6 +199,17 @@ class WatchRoom(private val player: Player, private val file: FileId, val code: 
         }
     }
 
+    fun chat(text: String) {
+        val t = text.trim().take(300)
+        if (t.isEmpty() || !online || !matched || over) return
+        send("chat", JSONObject().put("name", name).put("text", t))
+        messages = (messages + ("You" to t)).takeLast(100)
+    }
+    fun react(kind: String) {
+        if (!online || !matched || over) return
+        send("react", JSONObject().put("kind", kind))
+        reaction = ++reactions to kind
+    }
     fun toggleControl() { if (host) { hostOnly = !hostOnly; sendState() } }
     fun remove(id: String) {
         if (!host) return
