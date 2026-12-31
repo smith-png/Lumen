@@ -663,9 +663,9 @@ fun LumenPlayerOverlay(
         color = MaterialTheme.colorScheme.background,
     ) {
         val isAppDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+        val video = currentMediaItem is VideoItem
         Box(modifier = Modifier.fillMaxSize()) {
             if (optionsOpen && !inPip) {
-                val video = currentMediaItem is VideoItem
                 val screen = if (!video) null else ScreenOptions(
                     fitLabel = context.getString(aspectMode.labelRes),
                     fitChanged = aspectMode != VideoAspectMode.FIT,
