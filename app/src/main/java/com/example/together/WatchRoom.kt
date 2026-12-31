@@ -40,7 +40,7 @@ fun fileId(context: Context, uri: Uri, duration: Long): FileId? = runCatching {
 data class ChatMessage(val id: Int, val name: String, val text: String, val mine: Boolean)
 
 /** One watch together room. All methods run on the main thread. */
-class WatchRoom(private val player: Player, private val file: FileId, val code: String, startsAsHost: Boolean, private val name: String) {
+class WatchRoom(private val context: Context, private val player: Player, private var file: FileId, val code: String, startsAsHost: Boolean, private val name: String) {
     data class Member(val id: String, val name: String, val joined: Long, val seen: Long)
     var host by mutableStateOf(startsAsHost); private set
     var hostOnly by mutableStateOf(false); private set
@@ -51,7 +51,12 @@ class WatchRoom(private val player: Player, private val file: FileId, val code: 
     var messages by mutableStateOf(listOf<ChatMessage>()); private set
     var incoming by mutableStateOf<ChatMessage?>(null); private set
     private var sent = 0
-    private val mediaId = player.currentMediaItem?.mediaId
+    private var mediaId = player.currentMediaItem?.mediaId
+    private var switching = false
+    /** The host's file as last seen, and whether this device has that exact copy. */
+    private var hostHash = ""
+    private var exact = false
+    private var awaiting = false
     private var rev = 0
     private var applying = false
     private var setPlaying = false
@@ -81,7 +86,8 @@ class WatchRoom(private val player: Player, private val file: FileId, val code: 
         var n = 0
         override fun run() {
             if (++n % 8 == 0) push("phoenix", "heartbeat", JSONObject())
-            if (!matched) send("hello") else {
+            if (!matched) send("hello")
+            if (matched || hostHash.isNotEmpty()) {
                 send("beat", JSONObject().put("name", name).put("joined", joined))
                 prune()
                 if (host) sendState()
@@ -91,8 +97,11 @@ class WatchRoom(private val player: Player, private val file: FileId, val code: 
     }
     private val listener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
-            // Leaves when the player closes or moves to another video.
-            if (mediaItem?.mediaId != mediaId) { close(); if (Together.room === this@WatchRoom) Together.room = null }
+            val id = mediaItem?.mediaId
+            if (id == mediaId) return
+            // Leaves only when the player closes. Another video stays in the same room.
+            if (id == null) { close(); if (Together.room === this@WatchRoom) Together.room = null }
+            else retarget(id)
         }
         override fun onPlayWhenReadyChanged(play: Boolean, reason: Int) {
             if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST ||
@@ -107,6 +116,45 @@ class WatchRoom(private val player: Player, private val file: FileId, val code: 
     }
 
     init { player.addListener(listener); connect(); main.post(tick) }
+
+    private fun retarget(id: String) {
+        mediaId = id
+        switching = true
+        awaiting = false
+        if (!host) matched = false
+        status = "Changing video…"
+        load(id, 0)
+    }
+
+    /** Waits for the new video to be ready, then reads its file id off the main thread. */
+    private fun load(id: String, tries: Int) {
+        if (closed || mediaId != id) return
+        val item = player.currentMediaItem
+        val uri = item?.localConfiguration?.uri ?: item?.requestMetadata?.mediaUri
+        val duration = player.duration
+        if (item?.mediaId != id || uri == null || duration <= 0) {
+            if (tries < 50) main.postDelayed({ load(id, tries + 1) }, 200)
+            else status = "Could not read this video."
+            return
+        }
+        Thread {
+            val next = fileId(context, uri, duration)
+            post {
+                if (mediaId != id) return@post
+                if (next == null) { status = "Could not read this video."; return@post }
+                file = next
+                switching = false
+                offsetMs = 0L
+                needsOffset = false
+                if (host) { rev++; status = "Room open. Share the code."; sendState() } else send("hello")
+            }
+        }.start()
+    }
+
+    /** The guest picked the video that is already open, so no transition will follow. */
+    fun rematch(id: String) {
+        if (id == mediaId) { awaiting = false; matched = false; send("hello") }
+    }
 
     private fun connect() {
         socket = client.newWebSocket(Request.Builder().url(Together.socketUrl()).build(), object : WebSocketListener() {
@@ -137,16 +185,21 @@ class WatchRoom(private val player: Player, private val file: FileId, val code: 
         push(topic, "broadcast", JSONObject().put("type", "broadcast").put("event", type).put("payload", body))
     }
 
-    private fun sendState(cmd: Boolean = false) = send("state", JSONObject()
+    private fun sendState(cmd: Boolean = false) {
+        // Never pair the old file with the new video's position.
+        if (switching || player.currentMediaItem?.mediaId != mediaId) return
+        send("state", JSONObject()
         .put("cmd", cmd).put("rev", rev).put("name", name).put("epoch", epoch).put("hostOnly", hostOnly)
         .put("playing", player.playWhenReady)
         .put("pos", player.currentPosition - offsetMs)
         .put("speed", speed.toDouble())
         .put("host", host)
         .put("size", file.size).put("duration", file.duration).put("hash", file.hash))
+    }
 
     private fun userAction() {
-        if (!matched || over || applying || Together.scrubbing) return
+        if (!matched || over || applying || switching || Together.scrubbing) return
+        if (player.currentMediaItem?.mediaId != mediaId) return
         // The player repeating what was just applied is not a command.
         if (SystemClock.elapsedRealtime() <= quietUntil && player.playWhenReady == setPlaying &&
             abs(player.currentPosition - setPosition) < 1500 &&
@@ -215,7 +268,7 @@ class WatchRoom(private val player: Player, private val file: FileId, val code: 
         hostId = ""
         val next = members.values.minByOrNull { it.joined }
         if (next == null || joined <= next.joined) {
-            host = true; epoch++; note = "You are now the host"; sendState()
+            host = true; matched = true; awaiting = false; epoch++; note = "You are now the host"; sendState()
         }
     }
 
@@ -240,6 +293,7 @@ class WatchRoom(private val player: Player, private val file: FileId, val code: 
     private fun finish(why: String) { close(false); over = true; status = why }
 
     private fun apply(s: JSONObject) {
+        if (switching) return
         val from = s.getString("from")
         if (s.getBoolean("host")) {
             val theirs = s.getInt("epoch")
@@ -247,15 +301,39 @@ class WatchRoom(private val player: Player, private val file: FileId, val code: 
             if (theirs < epoch || (host && theirs == epoch && me < from)) return
             host = false; hostId = from; epoch = theirs; hostOnly = s.getBoolean("hostOnly")
         } else if (hostOnly) return
+        if (s.getBoolean("host")) {
+            val hash = s.getString("hash")
+            if (hostHash.isNotEmpty() && hash != hostHash) {
+                hostHash = hash
+                exact = false
+                offsetMs = 0L
+                needsOffset = false
+                if (hash != file.hash) {
+                    matched = false
+                    awaiting = true
+                    note = "The host changed the video"
+                    status = note
+                    Together.joinCode = code
+                } else exact = true
+            }
+        }
+        if (awaiting) {
+            if (s.getString("hash") != file.hash) return
+            awaiting = false
+            if (Together.joinCode == code) Together.joinCode = null
+        }
         if (!matched) {
             if (!s.optBoolean("host")) return
             val same = s.getString("hash") == file.hash && s.getLong("size") == file.size
-            if (!same && abs(s.getLong("duration") - file.duration) > 60_000) {
+            if (!same && ((exact && s.getString("hash") == hostHash) ||
+                    abs(s.getLong("duration") - file.duration) > 60_000)) {
                 status = "This is a different video. Leave and open the matching one."
                 return
             }
             matched = true
             needsOffset = !same
+            exact = same
+            hostHash = s.getString("hash")
         }
         val cmd = s.getBoolean("cmd")
         val theirRev = s.optInt("rev")

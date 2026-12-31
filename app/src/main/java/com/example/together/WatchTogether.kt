@@ -74,7 +74,7 @@ fun WatchTogether(player: Player?, visible: Boolean) {
         if (id == null || duration <= 0) { error = "Could not read this video."; return }
         Together.room?.close()
         error = ""
-        Together.room = WatchRoom(player, id, code, host, ShareName.get(context))
+        Together.room = WatchRoom(context.applicationContext, player, id, code, host, ShareName.get(context))
         Together.panel = true
         if (host) Together.record(code)
     }

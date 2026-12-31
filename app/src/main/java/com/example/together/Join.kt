@@ -32,10 +32,15 @@ fun JoinHost(viewModel: LumenViewModel = viewModel()) {
     var choices by remember(code) { mutableStateOf(emptyList<VideoItem>()) }
 
     fun watch(video: VideoItem) {
-        Together.leave()
-        Together.joinWith = video.id.toString() to input
+        // Already in this room: the host changed videos, so switch without leaving.
+        val room = Together.room?.takeIf { !it.over && it.code == input }
+        if (room == null) {
+            Together.leave()
+            Together.joinWith = video.id.toString() to input
+        }
         Together.joinCode = null
         viewModel.playMedia(video, listOf(video), "together")
+        room?.rematch(video.id.toString())
     }
 
     fun find() {
