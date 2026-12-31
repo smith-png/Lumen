@@ -8,6 +8,8 @@ import com.example.BuildConfig
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.*
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.util.UUID
 import kotlin.coroutines.resume
@@ -39,6 +41,18 @@ object Together {
         room?.close()
         room = null
         panel = false
+    }
+
+    /** Adds a new room to the link log on the Lumen site. A failure never affects the room. */
+    fun record(code: String) {
+        val request = Request.Builder().url(BuildConfig.SUPABASE_URL.trimEnd('/') + "/rest/v1/watch_links")
+            .header("apikey", BuildConfig.SUPABASE_KEY)
+            .post(JSONObject().put("code", code).toString().toRequestBody("application/json".toMediaType()))
+            .build()
+        OkHttpClient().newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: java.io.IOException) = Unit
+            override fun onResponse(call: Call, response: Response) = response.close()
+        })
     }
 
     fun newCode() = (1..6).map { "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".random() }.joinToString("")

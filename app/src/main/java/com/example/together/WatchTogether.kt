@@ -76,6 +76,7 @@ fun WatchTogether(player: Player?, visible: Boolean) {
         error = ""
         Together.room = WatchRoom(player, id, code, host, ShareName.get(context))
         Together.panel = true
+        if (host) Together.record(code)
     }
 
     // A room asked for from the library or a link opens once its video is ready.
