@@ -713,6 +713,8 @@ fun LumenPlayerOverlay(
                 }
             }
 
+            com.example.together.WatchTogether(player, visible = video && controlsVisible && !inPip)
+
             when (currentMediaItem) {
                 is VideoItem -> LumenTheme(darkTheme = true, forceDark = true) {
                     Box(

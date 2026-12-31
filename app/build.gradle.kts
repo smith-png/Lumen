@@ -1,3 +1,4 @@
+import java.util.Properties
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
@@ -30,6 +31,12 @@ android {
     ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
 
     // Optional built-in subtitle key; empty means the app asks for one
+    val supabase = Properties().apply {
+      rootProject.file("supabase.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+    }
+    for (name in listOf("SUPABASE_URL", "SUPABASE_KEY")) {
+      buildConfigField("String", name, "\"${supabase.getProperty(name, "").trim()}\"")
+    }
     buildConfigField("String", "SUBDL_API_KEY", "\"${System.getenv("SUBDL_API_KEY").orEmpty()}\"")
   }
 
@@ -101,6 +108,7 @@ dependencies {
   implementation(libs.androidx.camera.lifecycle)
   implementation(libs.androidx.camera.view)
   implementation(libs.zxing.core)
+  implementation("com.squareup.okhttp3:okhttp:4.12.0")
   implementation(libs.androidx.media3.exoplayer)
   implementation(libs.media3.ffmpeg)
   implementation(libs.androidx.media3.session)
