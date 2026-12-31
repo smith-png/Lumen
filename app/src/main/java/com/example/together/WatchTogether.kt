@@ -6,9 +6,21 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.*
+import java.util.zip.GZIPInputStream
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -24,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -142,15 +155,7 @@ fun WatchTogether(player: Player?, visible: Boolean) {
                 enter = fadeIn() + scaleIn(spring(0.7f, Spring.StiffnessMediumLow), 0.6f),
                 exit = fadeOut() + scaleOut(targetScale = 0.8f),
             ) {
-                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                    Row(Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
-                        reactions.forEach { kind ->
-                            Box(Modifier.clickable { r.react(kind); picker = false }.padding(4.dp)) {
-                                Emoji(kind, Modifier.size(38.dp))
-                            }
-                        }
-                    }
-                }
+                ReactionBar { r.react(it); picker = false }
             }
             AnimatedVisibility(visible || picker, enter = fadeIn(), exit = fadeOut()) {
                 FilledTonalIconButton(onClick = { picker = !picker }) {
@@ -165,8 +170,21 @@ fun WatchTogether(player: Player?, visible: Boolean) {
             enter = fadeIn() + if (landscape) slideInHorizontally { it } else slideInVertically { it },
             exit = fadeOut() + if (landscape) slideOutHorizontally { it } else slideOutVertically { it },
         ) {
+            val drag = remember { Animatable(0f) }
+            LaunchedEffect(Unit) { drag.snapTo(0f) }
+            val closeAt = with(LocalDensity.current) { 120.dp.toPx() }
             Surface(
                 modifier = Modifier.systemBarsPadding().imePadding().padding(10.dp)
+                    // The panel follows the finger and closes when pulled far or flicked.
+                    .graphicsLayer { if (landscape) translationX = drag.value else translationY = drag.value }
+                    .draggable(
+                        rememberDraggableState { delta -> scope.launch { drag.snapTo((drag.value + delta).coerceAtLeast(0f)) } },
+                        if (landscape) Orientation.Horizontal else Orientation.Vertical,
+                        onDragStopped = { velocity ->
+                            if (drag.value > closeAt || velocity > 1500f) Together.panel = false
+                            else drag.animateTo(0f, spring(0.75f, Spring.StiffnessMediumLow))
+                        },
+                    )
                     .then(if (landscape) Modifier.width(width - 20.dp).fillMaxHeight()
                         else Modifier.fillMaxWidth().fillMaxHeight(0.62f)),
                 shape = RoundedCornerShape(28.dp),
@@ -177,10 +195,7 @@ fun WatchTogether(player: Player?, visible: Boolean) {
                         Text("Watch together", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                         IconButton(onClick = { Together.panel = false }) { Icon(painterResource(R.drawable.ic_wt_close), "Close") }
                     }
-                    if (r != null && !r.over) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(!chatTab, { chatTab = false }, { Text("Room") }, shape = CircleShape)
-                        FilterChip(chatTab, { chatTab = true }, { Text("Chat") }, shape = CircleShape)
-                    }
+                    if (r != null && !r.over) Segmented("Room", "Chat", chatTab) { chatTab = it }
                     when {
                         r == null -> {
                             Text("Each person plays their own copy of the video.")
@@ -262,10 +277,7 @@ private fun RoomTab(r: WatchRoom) {
             if (r.host) {
                 Button(onClick = { r.start(); Together.panel = false }, Modifier.fillMaxWidth()) { Text("Start") }
                 Text("Who can control")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(!r.hostOnly, { r.setControl(false) }, { Text("Everyone") }, shape = CircleShape)
-                    FilterChip(r.hostOnly, { r.setControl(true) }, { Text("Host only") }, shape = CircleShape)
-                }
+                Segmented("Everyone", "Host only", r.hostOnly) { r.setControl(it) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Pause when someone leaves", Modifier.weight(1f))
                     Switch(r.pauseOnLeave, { r.pauseOnLeave = it })
@@ -278,6 +290,30 @@ private fun RoomTab(r: WatchRoom) {
             }
         }
         TextButton(onClick = { Together.leave() }) { Text("Leave") }
+    }
+}
+
+/** Two choices with a thumb that springs across. */
+@Composable
+private fun Segmented(first: String, second: String, onSecond: Boolean, select: (Boolean) -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    val bias by animateFloatAsState(if (onSecond) 1f else -1f, spring(0.75f, Spring.StiffnessMediumLow), label = "thumb")
+    Box(Modifier.fillMaxWidth().height(44.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape).padding(3.dp)) {
+        Box(Modifier.fillMaxWidth(0.5f).fillMaxHeight().align(BiasAlignment(bias, 0f))
+            .background(MaterialTheme.colorScheme.primary, CircleShape))
+        Row(Modifier.fillMaxSize()) {
+            listOf(first to false, second to true).forEach { (label, value) ->
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().clip(CircleShape).selectable(onSecond == value, role = Role.Tab) {
+                        if (onSecond != value) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        select(value)
+                    },
+                    Alignment.Center,
+                ) {
+                    Text(label, color = if (onSecond == value) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+                }
+            }
+        }
     }
 }
 
@@ -302,8 +338,66 @@ private fun Person(name: String, detail: String, remove: (() -> Unit)? = null) {
 
 @Composable
 private fun Emoji(kind: String, modifier: Modifier) {
-    val composition by rememberLottieComposition(LottieCompositionSpec.Asset("react/$kind.json"))
+    val context = LocalContext.current.applicationContext
+    val json by produceState<String?>(null, kind) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { GZIPInputStream(context.assets.open("react/$kind.tgs")).bufferedReader().use { it.readText() } }
+                .recoverCatching { context.assets.open("react/$kind.json").bufferedReader().use { it.readText() } }
+                .getOrNull()
+        }
+    }
+    val loaded = json ?: run { Spacer(modifier); return }
+    val composition by rememberLottieComposition(LottieCompositionSpec.JsonString(loaded), cacheKey = "react-$kind")
     LottieAnimation(composition, modifier = modifier, iterations = LottieConstants.IterateForever)
+}
+
+/** Press to enlarge, slide along to choose, lift to send. */
+@Composable
+private fun ReactionBar(send: (String) -> Unit) {
+    var held by remember { mutableIntStateOf(-1) }
+    val haptics = LocalHapticFeedback.current
+    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp) {
+        Row(
+            Modifier.padding(horizontal = 6.dp, vertical = 4.dp).pointerInput(Unit) {
+                awaitEachGesture {
+                    fun at(x: Float, y: Float) = if (y < -size.height || y > size.height * 2f || x < 0f || x >= size.width) -1
+                        else (x / size.width * reactions.size).toInt()
+                    fun hold(index: Int) {
+                        if (index != held && index >= 0) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        held = index
+                    }
+                    val down = awaitFirstDown()
+                    hold(at(down.position.x, down.position.y))
+                    try {
+                        while (true) {
+                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                            // Another handler took the gesture: send nothing.
+                            if (change.isConsumed) { held = -1; break }
+                            change.consume()
+                            if (!change.pressed) break
+                            hold(at(change.position.x, change.position.y))
+                        }
+                        reactions.getOrNull(held)?.let(send)
+                    } finally {
+                        held = -1
+                    }
+                }
+            },
+        ) {
+            reactions.forEachIndexed { index, kind ->
+                val scale by animateFloatAsState(
+                    if (held == index) 1.35f else 1f, spring(0.55f, Spring.StiffnessMedium), label = "held",
+                )
+                Box(
+                    Modifier.padding(4.dp).graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        translationY = -(scale - 1f) * 28.dp.toPx()
+                    }.semantics { role = Role.Button; contentDescription = kind; onClick { send(kind); true } },
+                ) { Emoji(kind, Modifier.size(38.dp)) }
+            }
+        }
+    }
 }
 
 /** Pops in, drifts up for three seconds, then fades. */
