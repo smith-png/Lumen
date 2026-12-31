@@ -103,7 +103,9 @@ internal fun PlayerControlsFooter(
             )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        // Guests in a host-only room see progress, not buttons they cannot use.
+        if (!com.example.together.Together.locked) {
+        Spacer(modifier = Modifier.height(18.dp))
 
         PillGroup(
             modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth(),
@@ -186,6 +188,7 @@ internal fun PlayerControlsFooter(
                     modifier = Modifier.size(30.dp),
                 )
             }
+        }
         }
     }
 }

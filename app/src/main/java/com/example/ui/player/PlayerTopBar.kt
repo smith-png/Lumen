@@ -1,5 +1,6 @@
 package com.example.ui.player
 
+import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.LocalIndication
@@ -54,12 +55,13 @@ internal fun PlayerTopBar(
 ) {
     val narrow = LocalConfiguration.current.screenWidthDp < 600
     val actions: @Composable () -> Unit = {
-        PillGroup {
+        PillGroup(modifier = if (narrow) Modifier.fillMaxWidth() else Modifier) {
             Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = if (narrow) Modifier.fillMaxWidth() else Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = if (narrow) Arrangement.SpaceBetween else Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+            if (!com.example.together.Together.locked) {
             // Speed geometric button
             val speedSource = remember { MutableInteractionSource() }
             val speedDescription = stringResource(R.string.player_cd_speed) + " " + formatSpeedLabel(playbackSpeed)
@@ -88,6 +90,7 @@ internal fun PlayerTopBar(
                         color = speedColor,
                     )
                 }
+            }
             }
 
             if (isVideo) {
@@ -142,9 +145,9 @@ internal fun PlayerTopBar(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.End,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -154,8 +157,10 @@ internal fun PlayerTopBar(
                 PillButton(onClick = onMinimize, modifier = Modifier.testTag("player_minimize_button")) {
                     Icon(Ph.CaretDown, stringResource(R.string.player_cd_minimize))
                 }
+                if (!narrow) {
                 PillButton(onClick = onClose, modifier = Modifier.testTag("player_close_button")) {
                     Icon(Ph.X, stringResource(R.string.player_cd_close))
+                }
                 }
             }
             Spacer(modifier = Modifier.width(10.dp))
@@ -164,7 +169,7 @@ internal fun PlayerTopBar(
                 text = com.example.ui.components.friendlyTitle(title),
                 style = MaterialTheme.typography.titleMedium.overVideo(),
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
+                maxLines = if (narrow) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (subtitle.isNotEmpty()) {
@@ -180,8 +185,29 @@ internal fun PlayerTopBar(
             if (!narrow) {
                 Spacer(modifier = Modifier.width(10.dp))
                 actions()
+            } else {
+                Spacer(modifier = Modifier.width(10.dp))
+                PillGroup {
+                    PillButton(onClick = onClose, modifier = Modifier.testTag("player_close_button")) {
+                        Icon(Ph.X, stringResource(R.string.player_cd_close))
+                    }
+                }
             }
         }
         if (narrow) actions()
+        if (com.example.together.Together.locked) {
+            Surface(
+                shape = androidx.compose.foundation.shape.CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            ) {
+                Text(
+                    "Host controls playback",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+        }
     }
 }

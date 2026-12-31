@@ -361,6 +361,7 @@ fun LumenPlayerOverlay(
             controller.systemBarsBehavior =
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             if (currentMediaItem is VideoItem && errorInfo == null) {
+                controller.isAppearanceLightStatusBars = false // white icons over video
                 controller.hide(WindowInsetsCompat.Type.systemBars())
             } else {
                 controller.show(WindowInsetsCompat.Type.systemBars())
@@ -660,7 +661,8 @@ fun LumenPlayerOverlay(
         modifier = modifier
             .fillMaxSize()
             .testTag("lumen_player_overlay"),
-        color = MaterialTheme.colorScheme.background,
+        // Black behind video, so nothing light shows when the keyboard brings the status bar back.
+        color = if (currentMediaItem is VideoItem) androidx.compose.ui.graphics.Color.Black else MaterialTheme.colorScheme.background,
     ) {
         val isAppDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
         val video = currentMediaItem is VideoItem
@@ -1573,6 +1575,12 @@ fun LumenPlayerOverlay(
                             )
                             .build()
                     },
+                    delayMs = remember { SyncDelays.load(context, currentMediaItem.id.toString()); SyncDelays.audioUs / 1_000L },
+                    onStepDelay = { by ->
+                        haptics.tick()
+                        SyncDelays.setAudioMs(context, SyncDelays.audioUs / 1_000L + by)
+                        SyncDelays.audioUs / 1_000L
+                    },
                     onOpenDelay = { openSyncPanel(SyncMode.AUDIO) },
                     onDismiss = { activeSheet = ActivePlayerSheet.NONE },
                 )
@@ -1614,6 +1622,18 @@ fun LumenPlayerOverlay(
                         srtPickerLauncher.launch(
                             arrayOf("application/x-subrip", "text/plain", "text/*", "*/*"),
                         )
+                    },
+                    delayMs = remember {
+                        SyncDelays.load(context, currentMediaItem.id.toString())
+                        subtitleAppliedMs = SyncDelays.subtitleUs / 1_000L
+                        subtitleReloadTick = 0
+                        subtitleAppliedMs
+                    },
+                    onStepDelay = { by ->
+                        haptics.tick()
+                        SyncDelays.setSubtitleMs(context, SyncDelays.subtitleUs / 1_000L + by)
+                        subtitleReloadTick++
+                        SyncDelays.subtitleUs / 1_000L
                     },
                     onOpenDelay = { openSyncPanel(SyncMode.SUBTITLE) },
                     onDismiss = { activeSheet = ActivePlayerSheet.NONE },

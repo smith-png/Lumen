@@ -1,5 +1,17 @@
 package com.example.ui.player
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import com.example.ui.components.LumenChip
 import com.example.ui.components.PillAction
 import com.example.ui.components.LineSlider
@@ -80,6 +92,9 @@ fun extractSelectableTracks(
 ): List<SelectableTrackInfo> {
     val result = mutableListOf<SelectableTrackInfo>()
     var counter = 1
+    val languages = tracks.groups.filter { it.type == trackType }
+        .flatMap { g -> (0 until g.length).map { g.getTrackFormat(it).language } }
+        .groupingBy { it }.eachCount()
 
     for (group in tracks.groups) {
         if (group.type != trackType) continue
@@ -99,30 +114,25 @@ fun extractSelectableTracks(
                 else -> "Track $counter"
             }
 
-            val title = buildString {
-                if (rawLabel != null) {
-                    append(rawLabel)
-                    if (langDisplay != null && !rawLabel.contains(langDisplay, ignoreCase = true)) {
-                        append(" ($langDisplay)")
-                    }
-                } else if (langDisplay != null) {
-                    append(langDisplay)
-                } else {
-                    append(fallbackTitle)
-                }
+            val shared = (languages[format.language] ?: 0) > 1
+            val title = when {
+                langDisplay != null && !shared -> langDisplay
+                langDisplay != null && rawLabel != null -> "$langDisplay · $rawLabel"
+                else -> rawLabel ?: langDisplay ?: fallbackTitle
             }
 
             val detailParts = buildList {
-                format.sampleMimeType?.substringAfter('/')?.uppercase(Locale.US)?.let { add(it) }
-                if (trackType == C.TRACK_TYPE_AUDIO && format.channelCount > 0) {
-                    add("${format.channelCount}ch")
+                if (trackType == C.TRACK_TYPE_AUDIO) {
+                    when (format.channelCount) {
+                        1 -> add("Mono")
+                        2 -> add("Stereo")
+                        6 -> add("5.1 surround")
+                        8 -> add("7.1 surround")
+                    }
+                    format.sampleMimeType?.substringAfter('/')?.uppercase(Locale.US)
+                        ?.let { add(if (it.startsWith("MP4A")) "AAC" else it) }
                 }
-                if (trackType == C.TRACK_TYPE_AUDIO && format.bitrate > 0) {
-                    add("${format.bitrate / 1000} kbps")
-                }
-                if (!isSupported) {
-                    add("Unsupported")
-                }
+                if (!isSupported) add("Unsupported")
             }
 
             result.add(
@@ -130,7 +140,7 @@ fun extractSelectableTracks(
                     mediaTrackGroup = group.mediaTrackGroup,
                     trackIndex = i,
                     title = title,
-                    subtitle = detailParts.joinToString(" • "),
+                    subtitle = detailParts.joinToString(" · "),
                     isSelected = isSelected,
                     isSupported = isSupported,
                 ),
@@ -209,8 +219,8 @@ fun SpeedSelectorSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 32.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -291,79 +301,25 @@ fun SpeedSelectorSheet(
 fun AudioTrackSelectorSheet(
     audioTracks: List<SelectableTrackInfo>,
     onSelectTrack: (SelectableTrackInfo) -> Unit,
+    delayMs: Long,
+    onStepDelay: (Long) -> Long,
     onOpenDelay: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val haptics = rememberLumenHaptics()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.player_audio_title),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            PillAction("Audio delay", { onOpenDelay() }, Modifier.fillMaxWidth().testTag("audio_delay_button"))
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            if (audioTracks.isEmpty()) {
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = Ph.FileAudio,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = stringResource(R.string.player_audio_none),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            } else {
-                audioTracks.forEachIndexed { idx, track ->
-                    TrackOptionRow(
-                        title = track.title,
-                        subtitle = track.subtitle,
-                        selected = track.isSelected,
-                        enabled = track.isSupported,
-                        onClick = {
-                            haptics.click()
-                            onSelectTrack(track)
-                            onDismiss()
-                        },
-                        testTag = "audio_track_option_$idx",
-                    )
+    TrackSheet(stringResource(R.string.player_audio_title), onDismiss) {
+        TrackGroup {
+            if (audioTracks.isEmpty()) TrackRow(stringResource(R.string.player_audio_none), "", false, false, "audio_none") {}
+            audioTracks.forEachIndexed { idx, track ->
+                if (idx > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                TrackRow(track.title, track.subtitle, track.isSelected, track.isSupported, "audio_track_option_$idx") {
+                    haptics.click()
+                    onSelectTrack(track)
+                    onDismiss()
                 }
             }
         }
+        DelayStepper(delayMs, onStepDelay, onOpenDelay, "audio_delay_button")
     }
 }
 
@@ -376,16 +332,56 @@ fun SubtitleSelectorSheet(
     onSelectSubtitle: (SelectableTrackInfo) -> Unit,
     onPickExternalSrt: () -> Unit,
     onSearchOnline: () -> Unit,
+    delayMs: Long,
+    onStepDelay: (Long) -> Long,
     onOpenDelay: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val haptics = rememberLumenHaptics()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    TrackSheet(stringResource(R.string.player_subtitles_title), onDismiss) {
+        TrackGroup {
+            TrackRow(
+                stringResource(R.string.player_subtitles_off), "",
+                subtitlesDisabled || subtitleTracks.none { it.isSelected }, true, "subtitle_option_off",
+            ) {
+                haptics.tick()
+                onDisableSubtitles()
+                onDismiss()
+            }
+            subtitleTracks.forEachIndexed { idx, track ->
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                TrackRow(
+                    track.title, track.subtitle, !subtitlesDisabled && track.isSelected,
+                    track.isSupported, "subtitle_option_$idx",
+                ) {
+                    haptics.click()
+                    onSelectSubtitle(track)
+                    onDismiss()
+                }
+            }
+        }
+        DelayStepper(delayMs, onStepDelay, onOpenDelay, "subtitle_delay_button")
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PillAction("Search online", onSearchOnline, Modifier.weight(1f))
+            PillAction(
+                "Load file",
+                {
+                    haptics.click()
+                    onPickExternalSrt()
+                },
+                Modifier.weight(1f).testTag("load_external_srt_button"),
+            )
+        }
+    }
+}
 
+@kotlin.OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TrackSheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         contentColor = MaterialTheme.colorScheme.onSurface,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
     ) {
@@ -394,155 +390,75 @@ fun SubtitleSelectorSheet(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(
-                text = stringResource(R.string.player_subtitles_title),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            PillAction("Search online", onSearchOnline, Modifier.fillMaxWidth())
-            PillAction("Subtitle delay", { onOpenDelay() }, Modifier.fillMaxWidth().testTag("subtitle_delay_button"))
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            PillAction(
-                stringResource(R.string.player_load_srt),
-                {
-                    haptics.click()
-                    onPickExternalSrt()
-                },
-                Modifier.fillMaxWidth().testTag("load_external_srt_button"),
-                primary = true,
-                icon = Ph.FileArrowUp,
-            )
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            val offSelected = subtitlesDisabled || subtitleTracks.none { it.isSelected }
-            TrackOptionRow(
-                title = stringResource(R.string.player_subtitles_off),
-                subtitle = "",
-                selected = offSelected,
-                enabled = true,
-                leadingIcon = Ph.SubtitlesSlash,
-                onClick = {
-                    haptics.tick()
-                    onDisableSubtitles()
-                    onDismiss()
-                },
-                testTag = "subtitle_option_off",
-            )
-
-            if (subtitleTracks.isEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.player_subtitles_none),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
-                )
-            } else {
-                subtitleTracks.forEachIndexed { idx, track ->
-                    TrackOptionRow(
-                        title = track.title,
-                        subtitle = track.subtitle,
-                        selected = !subtitlesDisabled && track.isSelected,
-                        enabled = track.isSupported,
-                        leadingIcon = Ph.ClosedCaptioning,
-                        onClick = {
-                            haptics.click()
-                            onSelectSubtitle(track)
-                            onDismiss()
-                        },
-                        testTag = "subtitle_option_$idx",
-                    )
-                }
-            }
+            Text(title, style = MaterialTheme.typography.headlineSmall)
+            content()
         }
     }
 }
 
 @Composable
-private fun TrackOptionRow(
-    title: String,
-    subtitle: String,
-    selected: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    testTag: String,
-    leadingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
-) {
-    Surface(
+private fun TrackGroup(content: @Composable ColumnScope.() -> Unit) {
+    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(content = content)
+    }
+}
+
+@Composable
+private fun TrackRow(title: String, detail: String, selected: Boolean, enabled: Boolean, tag: String, onClick: () -> Unit) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)
             .clickable(enabled = enabled, onClick = onClick)
-            .testTag(testTag),
-        shape = RoundedCornerShape(20.dp),
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        },
-        border = BorderStroke(
-            width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
-            },
-        ),
+            .testTag(tag)
+            .heightIn(min = 60.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (leadingIcon != null) {
-                Icon(
-                    imageVector = leadingIcon,
-                    contentDescription = null,
-                    tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-                Spacer(modifier = Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (detail.isNotEmpty()) {
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = when {
-                        !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                        else -> MaterialTheme.colorScheme.onSurface
-                    },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (subtitle.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            if (selected) {
-                Icon(
-                    imageVector = Ph.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
+        }
+        if (selected) Icon(Ph.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.primary)
+    }
+}
+
+/** 50 ms steps here; tapping "Delay" opens the full panel for larger changes. */
+@Composable
+private fun DelayStepper(initialMs: Long, onStep: (Long) -> Long, onOpenFull: () -> Unit, tag: String) {
+    var ms by remember(initialMs) { mutableLongStateOf(initialMs) }
+    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Delay",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f).clickable(onClick = onOpenFull).testTag(tag).padding(horizontal = 8.dp, vertical = 12.dp),
+            )
+            TextButton(
+                onClick = { ms = onStep(-50L) },
+                modifier = Modifier.size(48.dp).semantics { contentDescription = "Delay 50 ms less" },
+                contentPadding = PaddingValues(0.dp),
+            ) { Text("−", style = MaterialTheme.typography.headlineSmall) }
+            Text(
+                "$ms ms",
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.width(80.dp),
+            )
+            TextButton(
+                onClick = { ms = onStep(50L) },
+                modifier = Modifier.size(48.dp).semantics { contentDescription = "Delay 50 ms more" },
+                contentPadding = PaddingValues(0.dp),
+            ) { Text("+", style = MaterialTheme.typography.headlineSmall) }
         }
     }
 }

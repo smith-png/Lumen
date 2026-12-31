@@ -121,12 +121,12 @@ fun WatchTogether(player: Player?, visible: Boolean) {
         flying.forEach { f ->
             key(f.first) {
                 Floating(f.second, Modifier.align(Alignment.BottomEnd)
-                    .padding(end = side + 24.dp + (f.first % 4 * 34).dp, bottom = 150.dp)) { flying.remove(f) }
+                    .padding(end = side + 24.dp + (f.first % 4 * 34).dp, bottom = 184.dp)) { flying.remove(f) }
             }
         }
 
         if (r != null && !r.over) Column(
-            Modifier.align(Alignment.BottomEnd).padding(end = side + 16.dp, bottom = 150.dp),
+            Modifier.align(Alignment.BottomEnd).padding(end = side + 24.dp, bottom = 184.dp),
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -417,7 +417,7 @@ private fun Floating(kind: String, modifier: Modifier, done: () -> Unit) {
     Emoji(kind, modifier.graphicsLayer {
         scaleX = scale.value
         scaleY = scale.value
-        translationY = -160.dp.toPx() * rise.value
+        translationY = -90.dp.toPx() * rise.value
         this.alpha = alpha.value
-    }.size(64.dp))
+    }.size(56.dp))
 }
