@@ -1,6 +1,8 @@
 package com.example.together
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -33,7 +35,7 @@ fun WatchTogether(player: Player?, visible: Boolean) {
         scope.launch {
             val id = uri?.let { withContext(Dispatchers.IO) { fileId(context, it, duration) } }
             if (id == null || duration <= 0) error = "Could not read this video."
-            else { room?.close(); error = ""; room = WatchRoom(player, id, roomCode, host) }
+            else { room?.close(); error = ""; room = WatchRoom(player, id, roomCode, host, com.example.share.ShareName.get(context)) }
         }
     }
 
@@ -48,7 +50,7 @@ fun WatchTogether(player: Player?, visible: Boolean) {
         onDismissRequest = { open = false },
         title = { Text("Watch together") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (r == null) {
                     Text("Each person plays their own copy.")
                     Button(onClick = {
@@ -60,6 +62,26 @@ fun WatchTogether(player: Player?, visible: Boolean) {
                 } else {
                     Text(r.code, style = MaterialTheme.typography.headlineMedium)
                     Text(r.status)
+                    if (r.note.isNotEmpty()) Text(r.note)
+                    if (!r.over) {
+                        Text("You" + if (r.host) " (host)" else "")
+                        r.members.values.sortedBy { it.joined }.forEach { m ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                val away = android.os.SystemClock.elapsedRealtime() - m.seen > 8000
+                                Text(m.name + if (away) " (reconnecting)" else "", Modifier.weight(1f))
+                                if (r.host) TextButton(onClick = { r.remove(m.id) }) { Text("Remove") }
+                            }
+                        }
+                        Text("Control: " + if (r.hostOnly) "Host only" else "Everyone")
+                        if (r.host) {
+                            OutlinedButton(onClick = { r.toggleControl() }) { Text("Change control") }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Pause when someone leaves", Modifier.weight(1f))
+                                Switch(r.pauseOnLeave, { r.pauseOnLeave = it })
+                            }
+                            OutlinedButton(onClick = { r.end() }) { Text("End room") }
+                        }
+                    }
                     if (r.needsOffset) {
                         Text("Offset: ${r.offsetMs / 1000} s")
                         Slider(r.offsetMs / 1000f, { r.offsetMs = it.toLong() * 1000 }, valueRange = -30f..30f)

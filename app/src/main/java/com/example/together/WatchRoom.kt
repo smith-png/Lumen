@@ -39,11 +39,22 @@ fun fileId(context: Context, uri: Uri, duration: Long): FileId? = runCatching {
 }.getOrNull()
 
 /** One watch together room. All methods run on the main thread. */
-class WatchRoom(private val player: Player, private val file: FileId, val code: String, val host: Boolean) {
+class WatchRoom(private val player: Player, private val file: FileId, val code: String, startsAsHost: Boolean, private val name: String) {
+    data class Member(val id: String, val name: String, val joined: Long, val seen: Long)
+    var host by mutableStateOf(startsAsHost); private set
+    var hostOnly by mutableStateOf(false); private set
+    var pauseOnLeave by mutableStateOf(false)
+    var over by mutableStateOf(false); private set
+    var note by mutableStateOf(""); private set
+    var members by mutableStateOf(mapOf<String, Member>()); private set
+    private var hostId = ""
+    private var epoch = if (startsAsHost) 1 else 0
+    private var online = false
+    private val joined = System.currentTimeMillis()
     var status by mutableStateOf("Connecting…"); private set
     var offsetMs by mutableLongStateOf(0L)
     var needsOffset by mutableStateOf(false); private set
-    private var matched = host
+    private var matched = startsAsHost
     private var closed = false
     private var socket: WebSocket? = null
     private var ref = 0
@@ -59,7 +70,11 @@ class WatchRoom(private val player: Player, private val file: FileId, val code: 
         var n = 0
         override fun run() {
             if (++n % 8 == 0) push("phoenix", "heartbeat", JSONObject())
-            if (host) sendState() else if (!matched) send("hello")
+            if (!matched) send("hello") else {
+                send("beat", JSONObject().put("name", name).put("joined", joined))
+                prune()
+                if (host) sendState()
+            }
             main.postDelayed(this, 3000)
         }
     }
@@ -94,6 +109,7 @@ class WatchRoom(private val player: Player, private val file: FileId, val code: 
 
     private fun post(block: () -> Unit) { main.post { if (!closed) block() } }
     private fun retry() = post {
+        online = false
         status = "Disconnected. Retrying…"
         main.postDelayed({ if (!closed) connect() }, 3000)
     }
@@ -108,7 +124,8 @@ class WatchRoom(private val player: Player, private val file: FileId, val code: 
         push(topic, "broadcast", JSONObject().put("type", "broadcast").put("event", type).put("payload", body))
     }
 
-    private fun sendState() = send("state", JSONObject()
+    private fun sendState(cmd: Boolean = false) = send("state", JSONObject()
+        .put("cmd", cmd).put("name", name).put("epoch", epoch).put("hostOnly", hostOnly)
         .put("playing", player.playWhenReady)
         .put("pos", player.currentPosition - offsetMs)
         .put("speed", speed.toDouble())
@@ -116,27 +133,82 @@ class WatchRoom(private val player: Player, private val file: FileId, val code: 
         .put("size", file.size).put("duration", file.duration).put("hash", file.hash))
 
     private fun userAction() {
-        if (matched && SystemClock.elapsedRealtime() > quietUntil) sendState()
+        if (!matched || over || SystemClock.elapsedRealtime() <= quietUntil) return
+        if (hostOnly && !host) { note = "Only the host can control playback"; send("hello") }
+        else sendState(true)
     }
 
     private fun receive(m: JSONObject) {
         val payload = m.optJSONObject("payload") ?: return
         when (m.optString("event")) {
             "phx_reply" -> if (m.optString("topic") == topic) {
-                status = if (payload.optString("status") != "ok") "Could not join. Check the Supabase settings."
-                    else if (host) "Room open. Share the code." else "Looking for the host…"
+                online = payload.optString("status") == "ok"
+                status = if (!online) "Could not join. Check the Supabase settings."
+                    else if (host) "Room open. Share the code." else if (matched) "Connected" else "Looking for the host…"
+                // After a reconnect, give everyone a fresh minute and resync.
+                members = members.mapValues { it.value.copy(seen = SystemClock.elapsedRealtime()) }
+                if (online && !host) send("hello")
             }
             "broadcast" -> {
                 val body = payload.optJSONObject("payload") ?: return
                 when (payload.optString("event")) {
                     "hello" -> if (host) sendState()
                     "state" -> apply(body)
+                    "beat" -> {
+                        val id = body.getString("from")
+                        members = members + (id to Member(id, body.getString("name"),
+                            body.getLong("joined"), SystemClock.elapsedRealtime()))
+                    }
+                    "bye" -> drop(body.getString("from"))
+                    "kick" -> if (body.getString("from") == hostId) {
+                        if (body.getString("target") == me) finish("The host removed you.")
+                        else members = members - body.getString("target")
+                    }
+                    "end" -> if (body.getString("from") == hostId) finish("The host ended the room.")
                 }
             }
         }
     }
 
+    private fun drop(id: String) {
+        val gone = members[id] ?: return
+        members = members - id
+        note = "${gone.name} left"
+        if (host && pauseOnLeave) player.pause()
+        if (id == hostId) elect()
+    }
+
+    private fun prune() {
+        if (!online) return
+        val now = SystemClock.elapsedRealtime()
+        members.values.filter { now - it.seen > 60_000 }.forEach { drop(it.id) }
+    }
+
+    /** Control passes to whoever has been in the room longest. */
+    private fun elect() {
+        hostId = ""
+        val next = members.values.minByOrNull { it.joined }
+        if (next == null || joined <= next.joined) {
+            host = true; epoch++; note = "You are now the host"; sendState()
+        }
+    }
+
+    fun toggleControl() { if (host) { hostOnly = !hostOnly; sendState() } }
+    fun remove(id: String) {
+        if (!host) return
+        send("kick", JSONObject().put("target", id)); members = members - id
+    }
+    fun end() { if (host) { send("end"); finish("Room ended.") } }
+    private fun finish(why: String) { close(false); over = true; status = why }
+
     private fun apply(s: JSONObject) {
+        val from = s.getString("from")
+        if (s.getBoolean("host")) {
+            val theirs = s.getInt("epoch")
+            // Two hosts can exist after a dropout; the newer one wins.
+            if (theirs < epoch || (host && theirs == epoch && me < from)) return
+            host = false; hostId = from; epoch = theirs; hostOnly = s.getBoolean("hostOnly")
+        } else if (hostOnly) return
         if (!matched) {
             if (!s.optBoolean("host")) return
             val same = s.getString("hash") == file.hash && s.getLong("size") == file.size
@@ -147,6 +219,7 @@ class WatchRoom(private val player: Player, private val file: FileId, val code: 
             matched = true
             needsOffset = !same
         }
+        if (s.getBoolean("cmd")) note = "${s.getString("name")} changed playback"
         status = if (needsOffset) "Connected. Your version differs, adjust the offset." else "Connected"
         quietUntil = SystemClock.elapsedRealtime() + 800
         val playing = s.getBoolean("playing")
@@ -159,7 +232,9 @@ class WatchRoom(private val player: Player, private val file: FileId, val code: 
         if (abs(player.playbackParameters.speed - nudged) > 0.001f) player.setPlaybackSpeed(nudged)
     }
 
-    fun close() {
+    fun close(announce: Boolean = true) {
+        if (closed) return
+        if (announce) send("bye")
         closed = true
         main.removeCallbacksAndMessages(null)
         player.removeListener(listener)
