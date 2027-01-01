@@ -414,14 +414,22 @@ private fun RoomTab(r: WatchRoom) {
                     Text("Pause when someone leaves", Modifier.weight(1f))
                     Switch(r.pauseOnLeave, { r.pauseOnLeave = it })
                 }
-                TextButton(onClick = { r.end() }) { Text("End room", color = MaterialTheme.colorScheme.error) }
             }
             if (r.needsOffset) {
                 Text("Offset: ${r.offsetMs / 1000} s")
                 Slider(r.offsetMs / 1000f, { r.offsetMs = it.toLong() * 1000 }, valueRange = -30f..30f)
             }
         }
-        TextButton(onClick = { Together.leave() }) { Text("Leave") }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = { Together.leave() }, Modifier.weight(1f)) { Text("Leave") }
+            if (r.host && !r.over) Button(
+                onClick = { r.end() }, Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                ),
+            ) { Text("End room") }
+        }
     }
 }
 

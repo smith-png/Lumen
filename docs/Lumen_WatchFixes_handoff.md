@@ -4,3 +4,8 @@
 - Web (lumen-web): /watch/ without a code shows a code box.
 - Pending: room link log passcode (Smith is checking). Nothing changed there.
 - Not compiled or device-tested yet.
+
+## 2027-01-01: button placement
+- Room panel: Leave and End room sit side by side at the bottom.
+- Profile: Lock sits on the same row as the Watch together title.
+- Not compiled here; check the build action.

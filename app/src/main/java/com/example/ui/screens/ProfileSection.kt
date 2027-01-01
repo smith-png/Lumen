@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import com.example.together.Together
 import android.text.format.Formatter
@@ -182,11 +183,16 @@ private fun Stat(value: String, label: String, modifier: Modifier) {
 private fun TogetherLock() {
     val context = LocalContext.current.applicationContext
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Watch together", style = MaterialTheme.typography.titleMedium)
         if (Together.unlocked) {
-            Text("Unlocked on this device", style = MaterialTheme.typography.bodySmall)
-            TextButton({ Together.lock(context) }) { Text("Lock") }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Watch together", style = MaterialTheme.typography.titleMedium)
+                    Text("Unlocked on this device", style = MaterialTheme.typography.bodySmall)
+                }
+                OutlinedButton({ Together.lock(context) }) { Text("Lock") }
+            }
         } else {
+            Text("Watch together", style = MaterialTheme.typography.titleMedium)
             Text("Enter the password once to turn it on for this device.", style = MaterialTheme.typography.bodySmall)
             com.example.together.PasswordEntry()
         }
