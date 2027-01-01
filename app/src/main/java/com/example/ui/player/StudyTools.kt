@@ -10,9 +10,7 @@ import android.os.Build
 import android.provider.MediaStore
 import android.widget.Toast
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -73,8 +71,9 @@ private fun saveFrame(context: Context, uri: Uri, positionMs: Long): Boolean {
     }.getOrDefault(false)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun StudySection() {
+fun StudySection(loop: Boolean) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val key = PlayerTools.currentKey ?: return
@@ -94,7 +93,8 @@ fun StudySection() {
         PlayerTools.positionMs = target
     }
 
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (loop) LoopChips()
         LumenChip("Bookmark", false, { draftAt = PlayerTools.positionMs; note = "" })
         LumenChip("< Frame", false, { step(-1) })
         LumenChip("Frame >", false, { step(1) })

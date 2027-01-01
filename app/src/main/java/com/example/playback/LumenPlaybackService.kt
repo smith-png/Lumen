@@ -121,8 +121,10 @@ class LumenPlaybackService : MediaSessionService() {
                 PlayerTools.frameMs = if (rate > 0f) (1000f / rate).toLong().coerceAtLeast(1L) else 33L
                 if (player.repeatMode != PlayerTools.repeatMode) player.repeatMode = PlayerTools.repeatMode
                 if (player.shuffleModeEnabled != PlayerTools.shuffle) player.shuffleModeEnabled = PlayerTools.shuffle
-                if (player.skipSilenceEnabled != PlayerPrefs.skipSilence) {
-                    player.skipSilenceEnabled = PlayerPrefs.skipSilence
+                // Skipped silence would drift a watch together room apart.
+                val skip = PlayerPrefs.skipSilence && com.example.together.Together.room?.over != false
+                if (player.skipSilenceEnabled != skip) {
+                    player.skipSilenceEnabled = skip
                 }
                 val stop = PlayerTools.sleepAtEnd || (!PlayerPrefs.autoPlayNext &&
                     player.repeatMode != Player.REPEAT_MODE_ONE &&

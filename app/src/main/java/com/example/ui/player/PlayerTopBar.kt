@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -196,7 +197,20 @@ internal fun PlayerTopBar(
         }
         if (narrow) actions()
         if (com.example.together.Together.locked) {
+            // A blocked action outlines this notice instead of adding a second one.
+            val flash = remember { androidx.compose.animation.core.Animatable(0f) }
+            val tick = com.example.together.Together.blockedTick
+            LaunchedEffect(tick) {
+                if (android.os.SystemClock.elapsedRealtime() - com.example.together.Together.blockedAt < 1000) {
+                    flash.animateTo(1f, androidx.compose.animation.core.tween(120))
+                    kotlinx.coroutines.delay(900)
+                    flash.animateTo(0f, androidx.compose.animation.core.tween(400))
+                } else flash.snapTo(0f)
+            }
             Surface(
+                border = androidx.compose.foundation.BorderStroke(
+                    2.dp, MaterialTheme.colorScheme.primary.copy(alpha = flash.value),
+                ),
                 shape = androidx.compose.foundation.shape.CircleShape,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 modifier = Modifier.align(Alignment.CenterHorizontally),

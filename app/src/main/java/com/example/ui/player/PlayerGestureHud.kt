@@ -12,21 +12,16 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -184,49 +179,6 @@ fun VerticalGestureCapsuleHud(
                 tint = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp).size(22.dp),
             )
-        }
-    }
-}
-
-@Composable
-fun DoubleTapSeekFeedback(
-    direction: DoubleTapSeekDirection,
-    visible: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = scaleIn(LumenMotion.SnappySpring, initialScale = 0.85f) + fadeIn(),
-        exit = fadeOut(),
-        modifier = modifier,
-    ) {
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = com.example.ui.theme.LumenCharcoal.copy(alpha = 0.90f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
-            modifier = Modifier.testTag("double_tap_seek_feedback"),
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = if (direction == DoubleTapSeekDirection.BACKWARD) {
-                        Ph.ArrowCounterClockwise
-                    } else {
-                        Ph.ArrowClockwise
-                    },
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                MorphText(
-                    text = if (direction == DoubleTapSeekDirection.BACKWARD) "-${com.example.data.PlayerPrefs.seekStep}s" else "+${com.example.data.PlayerPrefs.seekStep}s",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = com.example.ui.theme.LumenCream,
-                )
-            }
         }
     }
 }

@@ -11,6 +11,9 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
@@ -178,13 +181,14 @@ internal fun ShareScreen(onBack: () -> Unit) {
                         },
                         modifier = Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(RoundedCornerShape(24.dp)),
                     )
+                    val corner = MaterialTheme.colorScheme.primary
                     Canvas(Modifier.matchParentSize().padding(48.dp)) {
                         val arm = 40.dp.toPx()
                         for (x in listOf(0f, size.width)) for (y in listOf(0f, size.height)) {
                             val dx = if (x == 0f) arm else -arm
                             val dy = if (y == 0f) arm else -arm
-                            drawLine(Color.White, Offset(x, y), Offset(x + dx, y), 4.dp.toPx())
-                            drawLine(Color.White, Offset(x, y), Offset(x, y + dy), 4.dp.toPx())
+                            drawLine(corner, Offset(x, y), Offset(x + dx, y), 6.dp.toPx(), StrokeCap.Round)
+                            drawLine(corner, Offset(x, y), Offset(x, y + dy), 6.dp.toPx(), StrokeCap.Round)
                         }
                     }
                 }
@@ -213,9 +217,19 @@ internal fun ShareScreen(onBack: () -> Unit) {
             })
 
             session.phase == Phase.IDLE -> Panes(wide, area, left = {
-                FileCard(ShareName.get(context), if (wifiOn) "Others see this name. Wi-Fi is on" else "Wi-Fi is off. Turn it on to share", ShareName.get(context)) {
+                val ring = MaterialTheme.colorScheme.primary
+                Box(Modifier.size(200.dp), contentAlignment = Alignment.Center) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        drawCircle(ring.copy(alpha = 0.2f), size.minDimension / 2 - 2.dp.toPx(), style = Stroke(2.dp.toPx()))
+                        drawCircle(ring.copy(alpha = 0.45f), size.minDimension * 0.37f, style = Stroke(2.dp.toPx()))
+                    }
+                    Avatar(ShareName.get(context), 96.dp)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(ShareName.get(context), style = MaterialTheme.typography.headlineSmall)
                     IconButton({ editing = ShareName.saved(context) }) { Icon(Ph.PencilSimple, "Change name") }
                 }
+                Note(if (wifiOn) "Others see this name. Wi-Fi is on" else "Wi-Fi is off. Turn it on to share")
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Tile("Send", "Choose files", true, Modifier.weight(1f)) { pick.launch(arrayOf("*/*")) }
                     Tile("Receive", "Show my code", false, Modifier.weight(1f)) {
@@ -258,8 +272,9 @@ internal fun ShareScreen(onBack: () -> Unit) {
                 var joined by remember(session.code) { mutableStateOf(false) }
                 val joining = session.wifiCode.isNotEmpty() && !joined
                 val shownCode = if (joining) session.wifiCode else session.code
-                val code = remember(shownCode) { qrBitmap(shownCode).asImageBitmap() }
-                Surface(shape = RoundedCornerShape(24.dp), color = Color.White) {
+                val accent = MaterialTheme.colorScheme.primary.toArgb()
+                val code = remember(shownCode, accent) { qrBitmap(shownCode, accent).asImageBitmap() }
+                Surface(shape = RoundedCornerShape(32.dp), color = Color(qrPaper(accent))) {
                     Image(code, "Pairing code", Modifier.widthIn(max = 340.dp).fillMaxWidth().aspectRatio(1f).padding(12.dp))
                 }
                 if (session.wifiCode.isNotEmpty()) {

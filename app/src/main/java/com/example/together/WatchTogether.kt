@@ -48,6 +48,11 @@ import com.airbnb.lottie.compose.*
 import com.example.R
 import com.example.share.ShareName
 import com.example.share.qrBitmap
+import com.example.share.qrPaper
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.sp
+import androidx.core.graphics.ColorUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -103,9 +108,14 @@ fun WatchTogether(player: Player?, visible: Boolean) {
     var toast by remember(r) { mutableStateOf<ChatMessage?>(null) }
     var toastShown by remember(r) { mutableStateOf(false) }
     val flying = remember(r) { mutableStateListOf<Pair<Int, String>>() }
-    LaunchedEffect(r?.reaction) { r?.reaction?.let { if (flying.size < 8) flying.add(it) } }
+    // This layer is rebuilt after pop-up, so whatever was already there is not new.
+    val oldReaction = remember(r) { r?.reaction }
+    val oldMessage = remember(r) { r?.incoming }
+    LaunchedEffect(r?.reaction) {
+        r?.reaction?.takeIf { it != oldReaction }?.let { if (flying.size < 8) flying.add(it) }
+    }
     LaunchedEffect(r?.incoming) {
-        val message = r?.incoming ?: return@LaunchedEffect
+        val message = r?.incoming?.takeIf { it != oldMessage } ?: return@LaunchedEffect
         if (Together.panel && chatTab) return@LaunchedEffect
         toast = message
         toastShown = true
@@ -252,23 +262,30 @@ private fun ColumnScope.Chat(r: WatchRoom) {
 @Composable
 private fun RoomTab(r: WatchRoom) {
     val context = LocalContext.current
-    var showQr by remember { mutableStateOf(false) }
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(r.status, style = MaterialTheme.typography.bodySmall)
         if (!r.over) {
-            Text(r.code, style = MaterialTheme.typography.displaySmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = {
-                    val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                        .putExtra(Intent.EXTRA_TEXT, "Watch with me on Lumen: ${Together.link(r.code)}")
-                    context.startActivity(Intent.createChooser(send, "Share room"))
-                }) { Text("Share link") }
-                OutlinedButton(onClick = { showQr = !showQr }) { Text("QR") }
+            val link = Together.link(r.code)
+            val accent = MaterialTheme.colorScheme.primary.toArgb()
+            val qr = remember(link, accent) { qrBitmap(link, accent).asImageBitmap() }
+            Surface(shape = RoundedCornerShape(28.dp), color = Color(qrPaper(accent)), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Image(qr, "Room QR code", Modifier.size(220.dp))
+                    Text(
+                        r.code, style = MaterialTheme.typography.headlineMedium, letterSpacing = 6.sp,
+                        color = Color(ColorUtils.blendARGB(accent, android.graphics.Color.BLACK, 0.55f)),
+                    )
+                }
             }
-            AnimatedVisibility(showQr) {
-                val qr = remember(r.code) { qrBitmap(Together.link(r.code), 480).asImageBitmap() }
-                Image(qr, "Room QR code", Modifier.size(180.dp))
-            }
+            Button(onClick = {
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_TEXT, "Watch with me on Lumen: $link")
+                context.startActivity(Intent.createChooser(send, "Share room"))
+            }, Modifier.fillMaxWidth()) { Text("Share link") }
+            if (r.host) OutlinedTextField(
+                r.hostNote, { r.editNote(it) }, Modifier.fillMaxWidth(),
+                label = { Text("Note for people joining (optional)") }, maxLines = 4, shape = RoundedCornerShape(18.dp),
+            ) else if (r.hostNote.isNotBlank()) NoteCard(r.hostNote)
             if (r.note.isNotEmpty()) Text(r.note, style = MaterialTheme.typography.bodySmall)
             Person("You", if (r.host) "Host" else "")
             r.members.values.sortedBy { it.joined }.forEach { m ->
@@ -357,7 +374,12 @@ private fun Emoji(kind: String, modifier: Modifier) {
 private fun ReactionBar(send: (String) -> Unit) {
     var held by remember { mutableIntStateOf(-1) }
     val haptics = LocalHapticFeedback.current
-    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp) {
+    // The pill sits behind the row, so an enlarged emoji can rise above it.
+    Box {
+        Surface(
+            Modifier.matchParentSize(), shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp,
+        ) {}
         Row(
             Modifier.padding(horizontal = 6.dp, vertical = 4.dp).pointerInput(Unit) {
                 awaitEachGesture {

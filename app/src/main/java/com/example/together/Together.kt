@@ -28,11 +28,14 @@ object Together {
     var scrubbing = false
     var blockedTick by mutableIntStateOf(0)
         private set
+    var blockedAt = 0L
+        private set
     val locked get() = room?.let { !it.over && !it.host && it.hostOnly } == true
 
     /** True, and shows the hint, when only the host may control playback. */
     fun blocked(): Boolean {
         if (!locked) return false
+        blockedAt = android.os.SystemClock.elapsedRealtime()
         blockedTick++
         return true
     }
@@ -61,8 +64,11 @@ object Together {
         "/realtime/v1/websocket?vsn=1.0.0&apikey=" + BuildConfig.SUPABASE_KEY
 }
 
+/** What a room's host shows before anyone joins. */
+data class RoomInfo(val file: FileId, val host: String, val note: String)
+
 /** Asks a room's host which file is playing, without joining. */
-suspend fun peekRoom(code: String): FileId? {
+suspend fun peekRoom(code: String): RoomInfo? {
     val client = OkHttpClient()
     var socket: WebSocket? = null
     val topic = "realtime:watch-$code"
@@ -86,7 +92,10 @@ suspend fun peekRoom(code: String): FileId? {
                         } else if (payload.optString("event") == "state") {
                             val s = payload.optJSONObject("payload") ?: return
                             if (s.optBoolean("host") && result.isActive) {
-                                result.resume(FileId(s.getLong("size"), s.getLong("duration"), s.getString("hash")))
+                                result.resume(RoomInfo(
+                                    FileId(s.getLong("size"), s.getLong("duration"), s.getString("hash")),
+                                    s.optString("name").take(40), s.optString("note").take(200),
+                                ))
                             }
                         }
                     }

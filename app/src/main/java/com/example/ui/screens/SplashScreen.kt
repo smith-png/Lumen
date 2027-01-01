@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.ui.theme.AccentStore
 import com.example.ui.theme.LumenCream
-import com.example.ui.theme.SyneFontFamily
+import com.example.ui.theme.DmSansFontFamily
 import kotlin.math.floor
 import kotlinx.coroutines.delay
 
@@ -96,7 +96,7 @@ internal fun LumenSplashOverlay(animationsEnabled: Boolean, onPlayed: () -> Unit
             text = "lumen",
             style = TextStyle(
                 color = ink,
-                fontFamily = SyneFontFamily,
+                fontFamily = DmSansFontFamily,
                 fontWeight = FontWeight.Medium,
                 // From dp, so the system font scale can't break the lockup.
                 fontSize = 34.dp.toSp(),

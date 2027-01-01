@@ -62,6 +62,7 @@ class ScreenOptions(
 fun PlayerOptionsPanel(screen: ScreenOptions?, onDismiss: () -> Unit) {
     val activity = LocalContext.current as? Activity
     BackHandler(onBack = onDismiss)
+    val inRoom = com.example.together.Together.room?.over == false
 
     // Upright phones get a card at the bottom; wider windows get one at the side.
     val bottomCard = LocalConfiguration.current.screenWidthDp < 600
@@ -100,7 +101,7 @@ fun PlayerOptionsPanel(screen: ScreenOptions?, onDismiss: () -> Unit) {
                 Group("Playback") {
                     Tiles {
                         if (activity != null && PlayerTools.videoSize != null && PlayerTools.canPip(activity)) {
-                            Tile("Picture-in-picture", Ph.PictureInPicture) {
+                            Tile("Pop-up", Ph.PictureInPicture) {
                                 onDismiss()
                                 PlayerTools.enterPip(activity)
                             }
@@ -109,39 +110,26 @@ fun PlayerOptionsPanel(screen: ScreenOptions?, onDismiss: () -> Unit) {
                             onDismiss()
                             ItemActions.showQueue = true
                         }
-                        val a = PlayerTools.pointA
-                        val b = PlayerTools.pointB
-                        val label = if (a == null) "Set A" else if (b == null) "Set B" else "Clear A-B"
-                        Tile(label, Ph.Repeat, active = a != null) {
-                            when {
-                                a == null -> PlayerTools.pointA = PlayerTools.positionMs
-                                b != null -> PlayerTools.clearRepeat()
-                                PlayerTools.positionMs > a + 1000 -> PlayerTools.pointB = PlayerTools.positionMs
-                            }
-                        }
-                    }
-                    if (PlayerTools.pointA != null && PlayerTools.pointB == null) {
-                        Row { LumenChip("Clear A", false, { PlayerTools.clearRepeat() }) }
-                    }
-                    Row(
-                        Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
                         val mode = PlayerTools.repeatMode
                         val repeatLabel = when (mode) {
                             Player.REPEAT_MODE_ONE -> "Repeat one"
                             Player.REPEAT_MODE_ALL -> "Repeat all"
                             else -> "Repeat off"
                         }
-                        LumenChip(repeatLabel, mode != Player.REPEAT_MODE_OFF, {
-                                PlayerTools.repeatMode = when (mode) {
-                                    Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-                                    Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-                                    else -> Player.REPEAT_MODE_OFF
-                                }
-                            })
-                        LumenChip("Shuffle", PlayerTools.shuffle, { PlayerTools.shuffle = !PlayerTools.shuffle })
+                        Tile(repeatLabel, Ph.Repeat, active = mode != Player.REPEAT_MODE_OFF) {
+                            PlayerTools.repeatMode = when (mode) {
+                                Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                                Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                                else -> Player.REPEAT_MODE_OFF
+                            }
+                        }
+                        // Shuffle, skipping and A-B loops would pull a room out of sync.
+                        if (!inRoom) Tile("Shuffle", Ph.Shuffle, active = PlayerTools.shuffle) {
+                            PlayerTools.shuffle = !PlayerTools.shuffle
+                        }
                     }
+                    // Music has no Study group, so the loop stays here.
+                    if (screen == null && !inRoom) LoopChips()
                 }
                 Group("Sound") {
                     Row(
@@ -151,7 +139,7 @@ fun PlayerOptionsPanel(screen: ScreenOptions?, onDismiss: () -> Unit) {
                         LumenChip("Voice boost", PlayerPrefs.voiceBoost, {
                                 PlayerPrefs.updateVoiceBoost(!PlayerPrefs.voiceBoost)
                             })
-                        LumenChip("Skip silence", PlayerPrefs.skipSilence, {
+                        if (!inRoom) LumenChip("Skip silence", PlayerPrefs.skipSilence, {
                                 PlayerPrefs.updateSkipSilence(!PlayerPrefs.skipSilence)
                             })
                     }
@@ -165,10 +153,28 @@ fun PlayerOptionsPanel(screen: ScreenOptions?, onDismiss: () -> Unit) {
                         }
                     }
                 }
-                if (screen != null) Group("Study") { StudySection() }
+                if (screen != null) Group("Study") { StudySection(loop = !inRoom) }
                 Group(null) { SleepSection() }
             }
         }
+    }
+}
+
+/** Tap for the start, tap again for the end, once more to clear. */
+@Composable
+internal fun LoopChips() {
+    val a = PlayerTools.pointA
+    val b = PlayerTools.pointB
+    val label = if (a == null) "A-B loop" else if (b == null) "Set end" else "Clear loop"
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LumenChip(label, a != null, {
+            when {
+                a == null -> PlayerTools.pointA = PlayerTools.positionMs
+                b != null -> PlayerTools.clearRepeat()
+                PlayerTools.positionMs > a + 1000 -> PlayerTools.pointB = PlayerTools.positionMs
+            }
+        })
+        if (a != null && b == null) LumenChip("Cancel loop", false, { PlayerTools.clearRepeat() })
     }
 }
 

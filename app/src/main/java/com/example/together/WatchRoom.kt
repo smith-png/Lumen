@@ -44,6 +44,8 @@ class WatchRoom(private val context: Context, private val player: Player, privat
     data class Member(val id: String, val name: String, val joined: Long, val seen: Long)
     var host by mutableStateOf(startsAsHost); private set
     var hostOnly by mutableStateOf(false); private set
+    /** The host's message to people joining. It travels with the room and is never stored. */
+    var hostNote by mutableStateOf(""); private set
     var pauseOnLeave by mutableStateOf(false)
     var over by mutableStateOf(false); private set
     var note by mutableStateOf(""); private set
@@ -115,7 +117,10 @@ class WatchRoom(private val context: Context, private val player: Player, privat
         }
     }
 
-    init { player.addListener(listener); connect(); main.post(tick) }
+    init {
+        com.example.playback.PlayerTools.clearRepeat()
+        player.addListener(listener); connect(); main.post(tick)
+    }
 
     private fun retarget(id: String) {
         mediaId = id
@@ -194,6 +199,7 @@ class WatchRoom(private val context: Context, private val player: Player, privat
         .put("pos", player.currentPosition - offsetMs)
         .put("speed", speed.toDouble())
         .put("host", host)
+        .put("note", hostNote)
         .put("size", file.size).put("duration", file.duration).put("hash", file.hash))
     }
 
@@ -283,6 +289,7 @@ class WatchRoom(private val context: Context, private val player: Player, privat
         send("react", JSONObject().put("kind", kind))
         reaction = ++reactions to kind
     }
+    fun editNote(text: String) { if (host) hostNote = text.take(200) }
     fun setControl(onlyHost: Boolean) { if (host && hostOnly != onlyHost) { hostOnly = onlyHost; sendState() } }
     fun start() { if (host) player.play() }
     fun remove(id: String) {
@@ -300,6 +307,7 @@ class WatchRoom(private val context: Context, private val player: Player, privat
             // Two hosts can exist after a dropout; the newer one wins.
             if (theirs < epoch || (host && theirs == epoch && me < from)) return
             host = false; hostId = from; epoch = theirs; hostOnly = s.getBoolean("hostOnly")
+            hostNote = s.optString("note").take(200)
         } else if (hostOnly) return
         if (s.getBoolean("host")) {
             val hash = s.getString("hash")

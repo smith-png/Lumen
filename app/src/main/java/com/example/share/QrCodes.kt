@@ -1,7 +1,9 @@
 package com.example.share
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.view.LifecycleCameraController
@@ -15,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
@@ -23,15 +26,46 @@ import com.google.zxing.EncodeHintType
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
-import com.google.zxing.qrcode.QRCodeWriter
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+import com.google.zxing.qrcode.encoder.Encoder
 import java.util.concurrent.Executors
 
-internal fun qrBitmap(text: String, size: Int = 720): Bitmap {
-    val hints = mapOf(EncodeHintType.MARGIN to 2, EncodeHintType.CHARACTER_SET to "UTF-8")
-    val bits = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, size, size, hints)
-    val pixels = IntArray(size * size) { if (bits.get(it % size, it / size)) Color.BLACK else Color.WHITE }
-    return Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888)
+/** A dotted code in shades of the accent. Dark on light, so every scanner reads it. */
+internal fun qrBitmap(text: String, accent: Int, size: Int = 720): Bitmap {
+    val matrix = Encoder.encode(text, ErrorCorrectionLevel.M, mapOf(EncodeHintType.CHARACTER_SET to "UTF-8")).matrix
+    val count = matrix.width
+    val cell = size.toFloat() / (count + 6)
+    val start = cell * 3
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    val paper = qrPaper(accent)
+    val ink = ColorUtils.blendARGB(accent, Color.BLACK, 0.55f)
+    val eye = ColorUtils.blendARGB(accent, Color.BLACK, 0.3f)
+    canvas.drawColor(paper)
+    paint.color = ink
+    for (y in 0 until count) for (x in 0 until count) {
+        val corner = (x < 7 && y < 7) || (x >= count - 7 && y < 7) || (x < 7 && y >= count - 7)
+        if (!corner && matrix.get(x, y).toInt() == 1) {
+            canvas.drawCircle(start + (x + 0.5f) * cell, start + (y + 0.5f) * cell, cell * 0.48f, paint)
+        }
+    }
+    fun block(x: Int, y: Int, side: Int, round: Float, color: Int) {
+        paint.color = color
+        val left = start + x * cell
+        val top = start + y * cell
+        canvas.drawRoundRect(left, top, left + side * cell, top + side * cell, round * cell, round * cell, paint)
+    }
+    for ((x, y) in listOf(0 to 0, count - 7 to 0, 0 to count - 7)) {
+        block(x, y, 7, 1.4f, ink)
+        block(x + 1, y + 1, 5, 0.9f, paper)
+        block(x + 2, y + 2, 3, 0.7f, eye)
+    }
+    return bitmap
 }
+
+/** The light tint behind a code. */
+internal fun qrPaper(accent: Int): Int = ColorUtils.blendARGB(accent, Color.WHITE, 0.92f)
 
 private fun read(image: ImageProxy): String? {
     val plane = image.planes[0]

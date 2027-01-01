@@ -20,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -142,19 +143,20 @@ internal fun PlayerControlsFooter(
                 }
             }
 
+            val corner by androidx.compose.animation.core.animateDpAsState(
+                if (isPlaying) 22.dp else 30.dp, label = "play_corner",
+            )
             PillButton(
                 onClick = onPlayPause,
                 active = true,
                 size = 76.dp,
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(corner),
                 modifier = Modifier.testTag("player_play_pause_button"),
             ) {
-                Icon(
-                        imageVector = if (isPlaying) Ph.PauseFill else Ph.PlayFill,
-                        contentDescription = stringResource(
-                            if (isPlaying) R.string.player_cd_pause else R.string.player_cd_play,
-                        ),
-                        modifier = Modifier.size(38.dp),
+                PlayPauseMorph(
+                    showPause = isPlaying,
+                    description = stringResource(if (isPlaying) R.string.player_cd_pause else R.string.player_cd_play),
+                    modifier = Modifier.size(38.dp),
                 )
             }
 

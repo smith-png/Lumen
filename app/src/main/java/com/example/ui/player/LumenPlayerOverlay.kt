@@ -222,6 +222,10 @@ fun LumenPlayerOverlay(
     var lastHapticEdge by remember { mutableIntStateOf(0) } // -1 min, +1 max, 0 middle
     var doubleTapDirection by remember { mutableStateOf(DoubleTapSeekDirection.NONE) }
     var doubleTapNonce by remember { mutableIntStateOf(0) }
+    var tapSeekStartMs by remember { mutableLongStateOf(0L) }
+    var tapSeekMs by remember { mutableStateOf<Long?>(null) }
+    var tapPlayNonce by remember { mutableIntStateOf(0) }
+    var tapPlayPaused by remember { mutableStateOf(false) }
 
     var seekPreviewMs by remember { mutableStateOf<Long?>(null) }
     var seekStartMs by remember { mutableLongStateOf(0L) }
@@ -550,11 +554,12 @@ fun LumenPlayerOverlay(
         }
     }
 
-    // Auto-dismiss double-tap seek feedback
+    // Ends a run of double-tap seeks
     LaunchedEffect(doubleTapNonce) {
         if (doubleTapNonce > 0) {
-            delay(700L)
+            delay(900L)
             doubleTapDirection = DoubleTapSeekDirection.NONE
+            tapSeekMs = null
         }
     }
 
@@ -717,7 +722,13 @@ fun LumenPlayerOverlay(
 
             if (!inPip) com.example.together.WatchTogether(player, visible = video && controlsVisible)
             val together = com.example.together.Together
-            LaunchedEffect(together.blockedTick) { if (together.blockedTick > 0) statusBannerText = "Host controls playback" }
+            // Brings up the controls, where the host notice lights up.
+            LaunchedEffect(together.blockedTick) {
+                if (android.os.SystemClock.elapsedRealtime() - together.blockedAt < 1000) {
+                    controlsVisible = true
+                    interactionTick++
+                }
+            }
             val screenSize = androidx.compose.ui.platform.LocalConfiguration.current
             val roomInset by androidx.compose.animation.core.animateDpAsState(
                 if (together.panel && video && !inPip && screenSize.screenWidthDp > screenSize.screenHeightDp) {
@@ -773,25 +784,29 @@ fun LumenPlayerOverlay(
                                         val third = stageSize.width / 3f
                                         if (offset.x >= third && offset.x <= third * 2f) {
                                             haptics.click()
+                                            tapPlayPaused = player.isPlaying
+                                            tapPlayNonce++
                                             if (player.isPlaying) player.pause() else player.play()
                                             interactionTick++
                                             return@detectTapGestures
                                         }
                                         val isLeft = offset.x < stageSize.width / 2f
-                                        val targetPos = if (isLeft) {
-                                            (player.currentPosition - (PlayerPrefs.seekStep * 1000L)).coerceAtLeast(0L)
-                                        } else {
-                                            val limit = durationMs.takeIf { it > 0L } ?: Long.MAX_VALUE
-                                            (player.currentPosition + (PlayerPrefs.seekStep * 1000L)).coerceAtMost(limit)
-                                        }
-                                        player.seekTo(targetPos)
-                                        positionMs = targetPos
-                                        haptics.tick()
-                                        doubleTapDirection = if (isLeft) {
+                                        val direction = if (isLeft) {
                                             DoubleTapSeekDirection.BACKWARD
                                         } else {
                                             DoubleTapSeekDirection.FORWARD
                                         }
+                                        // Taps in the same direction add up.
+                                        val base = tapSeekMs ?: player.currentPosition.coerceAtLeast(0L)
+                                        if (tapSeekMs == null || direction != doubleTapDirection) tapSeekStartMs = base
+                                        val step = PlayerPrefs.seekStep * 1000L
+                                        val limit = durationMs.takeIf { it > 0L } ?: Long.MAX_VALUE
+                                        val targetPos = (if (isLeft) base - step else base + step).coerceIn(0L, limit)
+                                        player.seekTo(targetPos)
+                                        positionMs = targetPos
+                                        tapSeekMs = targetPos
+                                        haptics.tick()
+                                        doubleTapDirection = direction
                                         doubleTapNonce++
                                         interactionTick++
                                     },
@@ -1008,7 +1023,13 @@ fun LumenPlayerOverlay(
                         }
 
                         // Swipe-to-seek, hold-for-speed and zoom feedback
-                        SwipeSeekBar(seekPreviewMs, seekStartMs, durationMs, Modifier.align(Alignment.BottomCenter))
+                        SwipeSeekBar(
+                            seekPreviewMs ?: tapSeekMs,
+                            if (seekPreviewMs != null) seekStartMs else tapSeekStartMs,
+                            durationMs,
+                            Modifier.align(Alignment.BottomCenter),
+                        )
+                        PlayPauseBadge(tapPlayNonce, tapPlayPaused, Modifier.align(Alignment.Center))
                         val gestureLabel = when {
                             isHoldingSpeed -> "${PlayerPrefs.holdSpeed}× speed"
                             zoom > 1f -> "Zoom ${(zoom * 100).roundToInt()}%"
@@ -1035,9 +1056,6 @@ fun LumenPlayerOverlay(
                         // Keep the last real state so the fade-out stays on its own side
                         var lastHudKind by remember { mutableStateOf(PlayerGestureKind.BRIGHTNESS) }
                         if (activeGestureKind != PlayerGestureKind.NONE) lastHudKind = activeGestureKind
-                        var lastSeekDirection by remember { mutableStateOf(DoubleTapSeekDirection.BACKWARD) }
-                        if (doubleTapDirection != DoubleTapSeekDirection.NONE) lastSeekDirection = doubleTapDirection
-
                         VerticalGestureCapsuleHud(
                             kind = lastHudKind,
                             visible = activeGestureKind != PlayerGestureKind.NONE,
@@ -1053,24 +1071,9 @@ fun LumenPlayerOverlay(
                                 .padding(horizontal = 28.dp),
                         )
 
-                        // Double-tap ±10s feedback pill
-                        DoubleTapSeekFeedback(
-                            direction = lastSeekDirection,
-                            visible = doubleTapDirection != DoubleTapSeekDirection.NONE,
-                            modifier = Modifier
-                                .align(
-                                    if (lastSeekDirection == DoubleTapSeekDirection.BACKWARD) {
-                                        Alignment.CenterStart
-                                    } else {
-                                        Alignment.CenterEnd
-                                    },
-                                )
-                                .padding(horizontal = 42.dp),
-                        )
-
                         // Controls overlay
                         AnimatedVisibility(
-                            visible = controlsVisible && !isControlsLocked && errorInfo == null && seekPreviewMs == null,
+                            visible = controlsVisible && !isControlsLocked && errorInfo == null && seekPreviewMs == null && tapSeekMs == null,
                             enter = fadeIn(),
                             exit = fadeOut(),
                             modifier = Modifier.fillMaxSize(),
