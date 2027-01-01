@@ -90,8 +90,12 @@ fun WatchTogether(player: Player?, visible: Boolean) {
                 else -> "Could not create the room. Check your connection."
             }
             if (problem != null) {
-                android.widget.Toast.makeText(context.applicationContext, problem, android.widget.Toast.LENGTH_LONG).show()
-                if (problem.startsWith("The password")) Together.lock(context.applicationContext)
+                if (answer == "wrong") {
+                    Together.lock(context.applicationContext)
+                    Together.passwordChanged = true
+                } else {
+                    android.widget.Toast.makeText(context.applicationContext, problem, android.widget.Toast.LENGTH_LONG).show()
+                }
                 return
             }
         }

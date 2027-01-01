@@ -86,6 +86,7 @@ object Together {
     var joinWith by mutableStateOf<Pair<String, String>?>(null)
     /** Non-null shows the join dialog; empty asks for the code. */
     var joinCode by mutableStateOf<String?>(null)
+    var passwordChanged by mutableStateOf(false)
     var scrubbing = false
     var blockedTick by mutableIntStateOf(0)
         private set

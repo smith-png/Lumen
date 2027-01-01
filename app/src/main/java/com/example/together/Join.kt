@@ -49,14 +49,20 @@ private fun linkCode(text: String) = inLink.find(text)?.groupValues?.get(1)?.upp
 /** Join by code, link or QR: finds the matching video on this device and opens it. */
 @Composable
 fun JoinHost(viewModel: LumenViewModel = viewModel()) {
+    if (Together.passwordChanged) {
+        if (Together.unlocked) Together.passwordChanged = false
+        else PasswordDialog("Password changed", "Enter the new password to keep using Watch together.", "Unlock") {
+            Together.passwordChanged = false
+        }
+        return
+    }
     val code = Together.joinCode ?: return
     if (!Together.unlocked) {
-        AlertDialog(
-            onDismissRequest = { Together.joinCode = null },
-            title = { Text("Watch together is locked") },
-            text = { Text("Enter the password in Settings, under Profile, then open the link again.") },
-            confirmButton = { TextButton({ Together.joinCode = null }) { Text("OK") } },
-        )
+        PasswordDialog(
+            if (code.length == 6) "Join room $code" else "Join a room",
+            "Enter the password and you’ll go straight in.",
+            "Unlock and join",
+        ) { Together.joinCode = null }
         return
     }
     val context = LocalContext.current

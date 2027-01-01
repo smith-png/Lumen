@@ -29,10 +29,11 @@ import com.google.zxing.qrcode.QRCodeReader
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import com.google.zxing.qrcode.encoder.Encoder
 import java.util.concurrent.Executors
+import kotlin.math.abs
 
-/** A dotted code in shades of the accent. Dark on light, so every scanner reads it. */
+/** A tiled code with the Lumen mark, in shades of the accent. Dark on light, so every scanner reads it. */
 internal fun qrBitmap(text: String, accent: Int, size: Int = 720): Bitmap {
-    val matrix = Encoder.encode(text, ErrorCorrectionLevel.M, mapOf(EncodeHintType.CHARACTER_SET to "UTF-8")).matrix
+    val matrix = Encoder.encode(text, ErrorCorrectionLevel.Q, mapOf(EncodeHintType.CHARACTER_SET to "UTF-8")).matrix
     val count = matrix.width
     val cell = size.toFloat() / (count + 6)
     val start = cell * 3
@@ -43,11 +44,15 @@ internal fun qrBitmap(text: String, accent: Int, size: Int = 720): Bitmap {
     val ink = ColorUtils.blendARGB(accent, Color.BLACK, 0.55f)
     val eye = ColorUtils.blendARGB(accent, Color.BLACK, 0.3f)
     canvas.drawColor(paper)
+    val mid = (count - 1) / 2
     paint.color = ink
     for (y in 0 until count) for (x in 0 until count) {
         val corner = (x < 7 && y < 7) || (x >= count - 7 && y < 7) || (x < 7 && y >= count - 7)
-        if (!corner && matrix.get(x, y).toInt() == 1) {
-            canvas.drawCircle(start + (x + 0.5f) * cell, start + (y + 0.5f) * cell, cell * 0.48f, paint)
+        val hole = abs(x - mid) <= 3 && abs(y - mid) <= 3
+        if (!corner && !hole && matrix.get(x, y).toInt() == 1) {
+            val left = start + (x + 0.05f) * cell
+            val top = start + (y + 0.05f) * cell
+            canvas.drawRoundRect(left, top, left + cell * 0.9f, top + cell * 0.9f, cell * 0.28f, cell * 0.28f, paint)
         }
     }
     fun block(x: Int, y: Int, side: Int, round: Float, color: Int) {
@@ -57,9 +62,17 @@ internal fun qrBitmap(text: String, accent: Int, size: Int = 720): Bitmap {
         canvas.drawRoundRect(left, top, left + side * cell, top + side * cell, round * cell, round * cell, paint)
     }
     for ((x, y) in listOf(0 to 0, count - 7 to 0, 0 to count - 7)) {
-        block(x, y, 7, 1.4f, ink)
-        block(x + 1, y + 1, 5, 0.9f, paper)
-        block(x + 2, y + 2, 3, 0.7f, eye)
+        block(x, y, 7, 1.2f, ink)
+        block(x + 1, y + 1, 5, 0.4f, paper)
+        block(x + 2, y + 2, 3, 0.1f, eye)
+    }
+    // Three rising panels in the middle; level Q error correction covers the gap.
+    val centre = start + (mid + 0.5f) * cell
+    for (k in 0..2) {
+        paint.color = if (k == 1) eye else ink
+        val left = centre + (-1.9f + 1.3f * k) * cell
+        val top = centre + (0.6f - k) * cell
+        canvas.drawRoundRect(left, top, left + 1.1f * cell, top + (1.6f + 0.8f * k) * cell, 0.4f * cell, 0.4f * cell, paint)
     }
     return bitmap
 }
