@@ -12,7 +12,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.graphics.Brush
-import com.example.ui.components.AppMenuButton
 import com.example.ui.components.MenuLock
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -31,7 +30,6 @@ import com.example.ui.screens.TimerSection
 import androidx.compose.ui.graphics.luminance
 import androidx.core.view.WindowCompat
 import com.example.ui.theme.AccentStore
-import com.example.ui.theme.LumenTheme
 import android.text.format.DateFormat
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.layout.positionInRoot
@@ -75,7 +73,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.ui.components.LumenChip
 import com.example.ui.components.rememberLumenHaptics
 import androidx.compose.animation.core.snap

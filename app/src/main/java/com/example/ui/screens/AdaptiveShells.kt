@@ -6,11 +6,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.Crossfade
 import com.example.ui.components.LocalOpenMenu
 import com.example.ui.components.AppMenuButton
-import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,7 +49,6 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -62,7 +59,6 @@ import com.example.R
 import com.example.model.LibraryTab
 import com.example.ui.components.LocalBottomBarInset
 import com.example.ui.components.LocalHazeState
-import com.example.ui.components.LumenEmblem
 import com.example.ui.icons.Ph
 import com.example.viewmodel.LumenUiState
 import com.example.viewmodel.LumenViewModel

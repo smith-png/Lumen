@@ -1,6 +1,5 @@
 package com.example.games
 
-import kotlin.math.abs
 
 /** The seven beginner stages. Words assume yellow on top and white underneath. */
 internal enum class Stage(val title: String, val why: String) {

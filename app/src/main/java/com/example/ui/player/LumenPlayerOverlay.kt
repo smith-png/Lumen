@@ -1,5 +1,9 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.example.ui.player
 
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.WindowInsets
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -974,7 +978,11 @@ fun LumenPlayerOverlay(
                     ) {
                         // Tabletop posture: picture above the hinge, controls in the lower half.
                         val fold = rememberFold()
-                        val tabletopInset = if (fold != null && fold.isTabletop) {
+                        // A portrait chat keeps the picture at the top, above the messages.
+                        val dock = com.example.together.Together.dockPx
+                        val tabletopInset = if (dock > 0) {
+                            with(LocalDensity.current) { (stageSize.height - dock).coerceAtLeast(0).toDp() }
+                        } else if (fold != null && fold.isTabletop) {
                             with(LocalDensity.current) {
                                 (stageSize.height - fold.bounds.top).coerceAtLeast(0).toDp()
                             }
@@ -989,16 +997,21 @@ fun LumenPlayerOverlay(
                             zoom = zoom,
                             panX = panX,
                             panY = panY,
-                            modifier = Modifier.fillMaxSize().padding(bottom = tabletopInset),
+                            modifier = Modifier.fillMaxSize().padding(
+                                top = if (dock > 0) with(LocalDensity.current) {
+                                    WindowInsets.statusBarsIgnoringVisibility.getTop(this).toDp()
+                                } else 0.dp,
+                                bottom = tabletopInset,
+                            ),
                         )
 
                         // Subtitles overlay (embedded + external .srt). The saved height applies,
                         // lifted above the controls while they are on screen.
-                        val savedHeight = with(LocalDensity.current) {
+                        val savedHeight = if (dock > 0) tabletopInset + 6.dp else with(LocalDensity.current) {
                             (stageSize.height * PlayerPrefs.subtitlePosition / 100f).toDp()
                         } + tabletopInset
                         val subtitleBottom by animateDpAsState(
-                            targetValue = if (controlsVisible && !isControlsLocked) {
+                            targetValue = if (dock == 0 && controlsVisible && !isControlsLocked) {
                                 maxOf(savedHeight, 196.dp)
                             } else {
                                 savedHeight

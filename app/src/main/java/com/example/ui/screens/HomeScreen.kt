@@ -7,18 +7,11 @@ import com.example.ui.components.friendlyTitle
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -36,13 +29,10 @@ import com.example.share.ShareActivity
 import com.example.share.ShareName
 import com.example.timer.CountdownTimer
 import com.example.timer.Pomodoro
-import com.example.ui.components.AppMenuButton
 import com.example.ui.components.LumenEmblem
 import com.example.ui.components.rememberLumenHaptics
 import com.example.ui.icons.Ph
 import kotlinx.coroutines.delay
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
 
 internal enum class HomeModule(val title: String, val detail: String) {
     MEDIA("Media Player", "Videos and music"),

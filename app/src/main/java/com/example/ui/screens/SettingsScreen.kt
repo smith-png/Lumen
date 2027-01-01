@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import com.example.ui.components.LumenLogoLockup
-import androidx.compose.ui.graphics.Color
 import com.example.ui.components.rowDivider
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
@@ -37,13 +36,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -70,7 +67,6 @@ import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.data.PlayerPrefs
 import com.example.playback.SyncDelays
-import com.example.ui.components.LumenEmblem
 import com.example.ui.icons.Ph
 import com.example.ui.player.SubtitleStyleControls
 

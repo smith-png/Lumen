@@ -59,7 +59,6 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.LibraryTab
 import com.example.model.PermissionStatus
-import com.example.ui.theme.LumenCharcoal
 
 @Composable
 fun PermissionGateScreen(

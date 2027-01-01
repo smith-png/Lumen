@@ -87,6 +87,8 @@ object Together {
     /** Non-null shows the join dialog; empty asks for the code. */
     var joinCode by mutableStateOf<String?>(null)
     var passwordChanged by mutableStateOf(false)
+    /** Height kept for the video above a portrait chat; 0 when the chat is not docked. */
+    var dockPx by mutableIntStateOf(0)
     var scrubbing = false
     var blockedTick by mutableIntStateOf(0)
         private set

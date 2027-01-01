@@ -1,16 +1,11 @@
 package com.example.wellbeing
 
 import com.example.ui.components.PageHeader
-import com.example.ui.components.LumenPage
-import com.example.ui.components.AppMenuButton
-import com.example.ui.screens.HomeModule
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.alpha
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -25,7 +20,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.MainActivity
 import com.example.ui.icons.Ph
-import com.example.ui.theme.LumenTheme
 import kotlinx.coroutines.delay
 import org.json.JSONObject
 import java.time.LocalDate

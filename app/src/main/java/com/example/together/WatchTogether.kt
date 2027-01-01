@@ -1,5 +1,10 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.example.together
 
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.activity.compose.BackHandler
 import android.content.Intent
 import android.os.SystemClock
 import androidx.compose.animation.*
@@ -125,6 +130,8 @@ fun WatchTogether(player: Player?, visible: Boolean) {
     }
 
     var chatTab by remember { mutableStateOf(false) }
+    var quick by remember(r) { mutableStateOf(false) }
+    var draft by remember(r) { mutableStateOf("") }
     var picker by remember { mutableStateOf(false) }
     var toast by remember(r) { mutableStateOf<ChatMessage?>(null) }
     var toastShown by remember(r) { mutableStateOf(false) }
@@ -148,27 +155,43 @@ fun WatchTogether(player: Player?, visible: Boolean) {
         val landscape = maxWidth > maxHeight
         val width = panelWidth(maxWidth.value.toInt())
         val side = if (Together.panel && landscape) width else 0.dp
+        val density = LocalDensity.current
+        val typing = WindowInsets.ime.getBottom(density) > 0
+        val live = r != null && !r.over
+        val docked = Together.panel && !landscape && live
+        val size = player.videoSize
+        val aspect = if (size.width > 0 && size.height > 0) size.width * size.pixelWidthHeightRatio / size.height else 16f / 9f
+        val videoHeight = minOf(maxWidth / aspect, maxHeight * 0.4f)
+        val top = with(density) { WindowInsets.statusBarsIgnoringVisibility.getTop(this).toDp() }
+        val dockPx = with(density) { if (docked) (top + videoHeight).roundToPx() else 0 }
+        SideEffect { Together.dockPx = dockPx }
+        DisposableEffect(Unit) { onDispose { Together.dockPx = 0 } }
+        val lift = if (docked) maxHeight - top - videoHeight + 8.dp else 184.dp
+        LaunchedEffect(landscape, Together.panel) { if (!landscape || Together.panel) quick = false }
 
         flying.forEach { f ->
             key(f.first) {
                 Floating(f.second, Modifier.align(Alignment.BottomEnd)
-                    .padding(end = side + 24.dp + (f.first % 4 * 34).dp, bottom = 184.dp)) { flying.remove(f) }
+                    .padding(end = side + 24.dp + (f.first % 4 * 34).dp, bottom = lift)) { flying.remove(f) }
             }
         }
 
-        if (r != null && !r.over) Column(
+        if (r != null && !r.over && !docked && !quick) Column(
             Modifier.align(Alignment.BottomEnd).padding(end = side + 24.dp, bottom = 184.dp),
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             AnimatedVisibility(
-                toastShown && !(Together.panel && chatTab),
+                toastShown && !quick && !(Together.panel && chatTab),
                 enter = fadeIn() + slideInHorizontally { it / 2 },
                 exit = fadeOut() + slideOutHorizontally { it / 2 },
             ) {
                 toast?.let { m ->
                     Surface(
-                        onClick = { Together.panel = true; chatTab = true; toastShown = false },
+                        onClick = {
+                            if (landscape && !Together.panel) quick = true else { Together.panel = true; chatTab = true }
+                            toastShown = false
+                        },
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
                     ) {
@@ -205,29 +228,39 @@ fun WatchTogether(player: Player?, visible: Boolean) {
             val drag = remember { Animatable(0f) }
             LaunchedEffect(Unit) { drag.snapTo(0f) }
             val closeAt = with(LocalDensity.current) { 120.dp.toPx() }
-            Surface(
-                modifier = Modifier.systemBarsPadding().imePadding().padding(10.dp)
-                    // The panel follows the finger and closes when pulled far or flicked.
+            val frame = if (docked) {
+                Modifier.padding(top = top + videoHeight)
+                    .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility.union(WindowInsets.ime))
+                    .fillMaxSize()
+            } else {
+                Modifier.systemBarsPadding().imePadding().padding(10.dp)
                     .graphicsLayer { if (landscape) translationX = drag.value else translationY = drag.value }
-                    .draggable(
-                        rememberDraggableState { delta -> scope.launch { drag.snapTo((drag.value + delta).coerceAtLeast(0f)) } },
-                        if (landscape) Orientation.Horizontal else Orientation.Vertical,
-                        onDragStopped = { velocity ->
-                            if (drag.value > closeAt || velocity > 1500f) Together.panel = false
-                            else drag.animateTo(0f, spring(0.75f, Spring.StiffnessMediumLow))
-                        },
-                    )
                     .then(if (landscape) Modifier.width(width - 20.dp).fillMaxHeight()
-                        else Modifier.fillMaxWidth().fillMaxHeight(0.62f)),
-                shape = RoundedCornerShape(28.dp),
+                        else Modifier.fillMaxWidth().fillMaxHeight(0.62f))
+            }
+            // Only the title pulls the card away, so scrolling messages never moves it.
+            val handle = Modifier.draggable(
+                rememberDraggableState { delta -> scope.launch { drag.snapTo((drag.value + delta).coerceAtLeast(0f)) } },
+                if (landscape) Orientation.Horizontal else Orientation.Vertical,
+                onDragStopped = { velocity ->
+                    if (drag.value > closeAt || velocity > 1500f) Together.panel = false
+                    else drag.animateTo(0f, spring(0.75f, Spring.StiffnessMediumLow))
+                },
+            )
+            Surface(
+                modifier = frame,
+                shape = if (docked) RoundedCornerShape(0.dp) else RoundedCornerShape(28.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (!docked) Row(handle, verticalAlignment = Alignment.CenterVertically) {
                         Text("Watch together", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                         IconButton(onClick = { Together.panel = false }) { Icon(painterResource(R.drawable.ic_wt_close), "Close") }
                     }
-                    if (r != null && !r.over) Segmented("Room", "Chat", chatTab) { chatTab = it }
+                    if (r != null && !r.over && !(docked && typing)) Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { Segmented("Room", "Chat", chatTab) { chatTab = it } }
+                        if (docked) IconButton(onClick = { Together.panel = false }) { Icon(painterResource(R.drawable.ic_wt_close), "Close") }
+                    }
                     when {
                         r == null -> {
                             Text("Each person plays their own copy of the video.")
@@ -235,20 +268,74 @@ fun WatchTogether(player: Player?, visible: Boolean) {
                             OutlinedButton(onClick = { Together.panel = false; Together.joinCode = "" }, Modifier.fillMaxWidth()) { Text("Join with a code") }
                             if (error.isNotEmpty()) Text(error)
                         }
-                        chatTab && !r.over -> Chat(r)
+                        chatTab && !r.over -> Chat(r, draft, { draft = it }, docked)
                         else -> RoomTab(r)
                     }
                 }
+            }
+        }
+
+        if (quick && r != null && !r.over) {
+            QuickReply(r, draft, { draft = it }, typing, { quick = false }) {
+                quick = false; Together.panel = true; chatTab = true
             }
         }
     }
 }
 
 @Composable
-private fun ColumnScope.Chat(r: WatchRoom) {
-    var draft by remember { mutableStateOf("") }
+private fun BoxScope.QuickReply(
+    r: WatchRoom, draft: String, onDraft: (String) -> Unit, typing: Boolean,
+    close: () -> Unit, openAll: () -> Unit,
+) {
+    val focus = remember { FocusRequester() }
+    var opened by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    // Hiding the keyboard goes back to watching.
+    LaunchedEffect(typing) { if (typing) opened = true else if (opened) close() }
+    BackHandler(onBack = close)
+    fun send() { r.chat(draft); onDraft("") }
+    Column(
+        Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility.union(WindowInsets.ime))
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        r.messages.takeLast(3).forEach { m ->
+            Surface(shape = CircleShape, color = Color.Black.copy(alpha = 0.6f), contentColor = Color.White) {
+                Text(
+                    "${if (m.mine) "You" else m.name}: ${m.text}", Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+                    style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedTextField(
+                draft, { onDraft(it.take(300)) }, Modifier.weight(1f).focusRequester(focus),
+                placeholder = { Text("Message") }, singleLine = true, shape = CircleShape,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = Color.Black.copy(alpha = 0.75f),
+                    unfocusedContainerColor = Color.Black.copy(alpha = 0.75f),
+                    focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                ),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { send() }),
+            )
+            FilledTonalIconButton(onClick = { send() }) { Icon(painterResource(R.drawable.ic_wt_send), "Send") }
+            FilledTonalButton(onClick = openAll) { Text("All chat") }
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.Chat(r: WatchRoom, draft: String, onDraft: (String) -> Unit, docked: Boolean) {
+    var picking by remember { mutableStateOf(false) }
+    val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)
     val list = rememberLazyListState()
-    LaunchedEffect(r.messages.size) { if (r.messages.isNotEmpty()) list.animateScrollToItem(r.messages.lastIndex) }
+    // Keyed on the last message, not the count, which stops changing at 100.
+    LaunchedEffect(r.messages.lastOrNull()?.id, keyboard) {
+        if (r.messages.isNotEmpty()) list.scrollToItem(r.messages.lastIndex)
+    }
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         items(r.messages, key = { it.id }) { m ->
             Column(
@@ -268,10 +355,12 @@ private fun ColumnScope.Chat(r: WatchRoom) {
             }
         }
     }
-    fun send() { r.chat(draft); draft = "" }
+    fun send() { r.chat(draft); onDraft("") }
+    if (docked && picking) ReactionBar { r.react(it); picking = false }
     Row(verticalAlignment = Alignment.CenterVertically) {
+        if (docked) IconButton(onClick = { picking = !picking }) { Icon(painterResource(R.drawable.ic_wt_react), "React") }
         OutlinedTextField(
-            draft, { draft = it.take(300) }, Modifier.weight(1f), placeholder = { Text("Message") },
+            draft, { onDraft(it.take(300)) }, Modifier.weight(1f), placeholder = { Text("Message") },
             singleLine = true, shape = CircleShape,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { send() }),

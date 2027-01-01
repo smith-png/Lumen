@@ -4,11 +4,8 @@ import com.example.ui.components.drawLineBar
 import com.example.ui.components.lineBarColors
 import com.example.ui.components.PageHeader
 import androidx.compose.ui.platform.LocalConfiguration
-import com.example.ui.components.AppMenuButton
 import com.example.ui.components.LumenDialog
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke

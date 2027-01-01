@@ -1,6 +1,5 @@
 package com.example.ui.components
 
-import androidx.compose.foundation.combinedClickable
 import com.example.ui.components.LumenChip
 import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.mutableStateOf
