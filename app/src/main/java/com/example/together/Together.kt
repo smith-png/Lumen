@@ -46,19 +46,38 @@ object Together {
         prefs(context).edit().clear().apply()
     }
 
-    /** "ok", "wrong" or "taken"; null if the server could not be reached. */
-    suspend fun createRoom(code: String): String? =
-        rpc("create_watch_room", JSONObject().put("pass", password).put("room_code", code))?.trim('"')
+    /** "ok", "wrong" or "taken"; null if the server could not be reached. Also logs the room. */
+    suspend fun createRoom(code: String, creator: String): String? =
+        rpc("create_watch_room", JSONObject().put("pass", password).put("room_code", code).put("creator", creator))
+            ?.trim('"')
+
+    /** Keeps the log entry marked active. */
+    fun touchRoom(code: String) = report("touch_watch_room", code)
+
+    fun endRoom(code: String) = report("end_watch_room", code)
+
+    private fun request(name: String, body: JSONObject) =
+        Request.Builder().url(BuildConfig.SUPABASE_URL.trimEnd('/') + "/rest/v1/rpc/" + name)
+            .header("apikey", BuildConfig.SUPABASE_KEY)
+            .post(body.toString().toRequestBody("application/json".toMediaType()))
+            .build()
+
+    /** Fire and forget: a failure never affects the room. */
+    private fun report(name: String, code: String) {
+        val body = JSONObject().put("pass", password).put("room_code", code)
+        OkHttpClient().newCall(request(name, body)).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: java.io.IOException) = Unit
+            override fun onResponse(call: Call, response: Response) = response.close()
+        })
+    }
 
     private suspend fun rpc(name: String, body: JSONObject): String? = withContext(Dispatchers.IO) {
         runCatching {
-            val request = Request.Builder().url(BuildConfig.SUPABASE_URL.trimEnd('/') + "/rest/v1/rpc/" + name)
-                .header("apikey", BuildConfig.SUPABASE_KEY)
-                .post(body.toString().toRequestBody("application/json".toMediaType()))
-                .build()
-            OkHttpClient().newCall(request).execute().use { if (it.isSuccessful) it.body?.string()?.trim() else null }
+            OkHttpClient().newCall(request(name, body)).execute()
+                .use { if (it.isSuccessful) it.body?.string()?.trim() else null }
         }.getOrNull()
     }
+
     var room by mutableStateOf<WatchRoom?>(null)
     var panel by mutableStateOf(false)
     /** Media id that should get a new room once it is playing. */
@@ -86,18 +105,6 @@ object Together {
         room?.close()
         room = null
         panel = false
-    }
-
-    /** Adds a new room to the link log on the Lumen site. A failure never affects the room. */
-    fun record(code: String) {
-        val request = Request.Builder().url(BuildConfig.SUPABASE_URL.trimEnd('/') + "/rest/v1/watch_links")
-            .header("apikey", BuildConfig.SUPABASE_KEY)
-            .post(JSONObject().put("code", code).toString().toRequestBody("application/json".toMediaType()))
-            .build()
-        OkHttpClient().newCall(request).enqueue(object : Callback {
-            override fun onFailure(call: Call, e: java.io.IOException) = Unit
-            override fun onResponse(call: Call, response: Response) = response.close()
-        })
     }
 
     fun newCode() = (1..6).map { "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".random() }.joinToString("")

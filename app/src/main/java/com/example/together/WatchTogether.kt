@@ -81,7 +81,7 @@ fun WatchTogether(player: Player?, visible: Boolean) {
         if (host) {
             if (creating) return
             creating = true
-            val answer = Together.createRoom(code)
+            val answer = Together.createRoom(code, ShareName.get(context))
             creating = false
             val problem = when (answer) {
                 "ok" -> null
@@ -99,7 +99,6 @@ fun WatchTogether(player: Player?, visible: Boolean) {
         error = ""
         Together.room = WatchRoom(context.applicationContext, player, id, code, host, ShareName.get(context))
         Together.panel = true
-        if (host) Together.record(code)
     }
 
     // A room asked for from the library or a link opens once its video is ready.

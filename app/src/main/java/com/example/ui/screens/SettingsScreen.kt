@@ -501,7 +501,7 @@ private fun AboutSection() {
     AboutCard(
         "Privacy",
         "Your files stay on your device. The internet is used for subtitle search, update checks and watch together " +
-            "(playback position, chat and reactions; never your video). Rooms you create are listed on the Lumen site. " +
+            "(playback position, chat and reactions; never your video). Rooms you create are listed on the Lumen site with your profile name. " +
             "File sharing goes directly between two Android devices.",
     )
     AboutCard(

@@ -89,6 +89,7 @@ class WatchRoom(private val context: Context, private val player: Player, privat
         override fun run() {
             if (++n % 8 == 0) push("phoenix", "heartbeat", JSONObject())
             if (!matched) send("hello")
+            if (host && n % 100 == 0) Together.touchRoom(code)
             // Presence every 15 s and sync every 6 s, to save Realtime messages.
             if (matched || hostHash.isNotEmpty()) {
                 if (n % 5 == 0) beat()
@@ -300,7 +301,7 @@ class WatchRoom(private val context: Context, private val player: Player, privat
         if (!host) return
         send("kick", JSONObject().put("target", id)); members = members - id
     }
-    fun end() { if (host) { send("end"); finish("Room ended.") } }
+    fun end() { if (host) { send("end"); Together.endRoom(code); finish("Room ended.") } }
     private fun finish(why: String) { close(false); over = true; status = why }
 
     private fun apply(s: JSONObject) {
@@ -373,7 +374,11 @@ class WatchRoom(private val context: Context, private val player: Player, privat
 
     fun close(announce: Boolean = true) {
         if (closed) return
-        if (announce) send("bye")
+        if (announce) {
+            send("bye")
+            // A host leaving an empty room ends it.
+            if (host && members.isEmpty()) Together.endRoom(code)
+        }
         closed = true
         main.removeCallbacksAndMessages(null)
         player.removeListener(listener)

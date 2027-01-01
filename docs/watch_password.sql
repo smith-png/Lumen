@@ -19,8 +19,15 @@ returns boolean language sql security definer set search_path = '' as $$
                  where s.hash = extensions.crypt(pass, s.hash));
 $$;
 
+-- Room link log: who made each room, and whether it is still running.
+alter table public.watch_links
+  add column if not exists creator text,
+  add column if not exists seen_at timestamptz,
+  add column if not exists ended_at timestamptz;
+
 -- 'ok', 'wrong' (password) or 'taken' (code in use). Rooms last 12 hours.
-create or replace function public.create_watch_room(pass text, room_code text)
+drop function if exists public.create_watch_room(text, text);
+create or replace function public.create_watch_room(pass text, room_code text, creator text default null)
 returns text language plpgsql security definer set search_path = '' as $$
 begin
   if not public.check_watch_password(pass) then return 'wrong'; end if;
@@ -29,7 +36,28 @@ begin
   insert into private.watch_rooms values (room_code, now() + interval '12 hours')
     on conflict (code) do nothing;
   if not found then return 'taken'; end if;
+  insert into public.watch_links (code, creator, seen_at)
+    values (room_code, nullif(left(btrim(creator), 40), ''), now());
   return 'ok';
+end $$;
+
+-- The host checks in every 5 minutes.
+create or replace function public.touch_watch_room(pass text, room_code text)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.check_watch_password(pass) then return; end if;
+  update public.watch_links l set seen_at = now()
+    where l.code = room_code and l.ended_at is null and l.created_at > now() - interval '12 hours';
+end $$;
+
+-- Ends the log entry and closes the room to new joins.
+create or replace function public.end_watch_room(pass text, room_code text)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.check_watch_password(pass) then return; end if;
+  update public.watch_links l set ended_at = now()
+    where l.code = room_code and l.ended_at is null and l.created_at > now() - interval '12 hours';
+  delete from private.watch_rooms r where r.code = room_code;
 end $$;
 
 create or replace function public.watch_room_open(topic text)
@@ -39,9 +67,11 @@ returns boolean language sql stable security definer set search_path = '' as $$
 $$;
 
 revoke all on function public.check_watch_password(text),
-  public.create_watch_room(text, text), public.watch_room_open(text) from public;
+  public.create_watch_room(text, text, text), public.touch_watch_room(text, text),
+  public.end_watch_room(text, text), public.watch_room_open(text) from public;
 grant execute on function public.check_watch_password(text),
-  public.create_watch_room(text, text), public.watch_room_open(text) to anon, authenticated;
+  public.create_watch_room(text, text, text), public.touch_watch_room(text, text),
+  public.end_watch_room(text, text), public.watch_room_open(text) to anon, authenticated;
 
 drop policy if exists "watch receive" on realtime.messages;
 create policy "watch receive" on realtime.messages for select to anon, authenticated
