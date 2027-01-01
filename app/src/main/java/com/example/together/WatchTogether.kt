@@ -70,6 +70,7 @@ fun WatchTogether(player: Player?, visible: Boolean) {
     val scope = rememberCoroutineScope()
     val r = Together.room
     var error by remember { mutableStateOf("") }
+    var creating by remember { mutableStateOf(false) }
 
     suspend fun enter(code: String, host: Boolean) {
         val uri = player.currentMediaItem?.localConfiguration?.uri
@@ -77,6 +78,23 @@ fun WatchTogether(player: Player?, visible: Boolean) {
         val duration = player.duration
         val id = uri?.let { withContext(Dispatchers.IO) { fileId(context, it, duration) } }
         if (id == null || duration <= 0) { error = "Could not read this video."; return }
+        if (host) {
+            if (creating) return
+            creating = true
+            val answer = Together.createRoom(code)
+            creating = false
+            val problem = when (answer) {
+                "ok" -> null
+                "wrong" -> "The password changed. Enter it again in Settings, under Profile."
+                "taken" -> "Could not create the room. Try again."
+                else -> "Could not create the room. Check your connection."
+            }
+            if (problem != null) {
+                android.widget.Toast.makeText(context.applicationContext, problem, android.widget.Toast.LENGTH_LONG).show()
+                if (problem.startsWith("The password")) Together.lock(context.applicationContext)
+                return
+            }
+        }
         Together.room?.close()
         error = ""
         Together.room = WatchRoom(context.applicationContext, player, id, code, host, ShareName.get(context))

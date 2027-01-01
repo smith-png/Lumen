@@ -1,5 +1,13 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import com.example.together.Together
+import kotlinx.coroutines.launch
 import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -91,6 +99,8 @@ internal fun ProfileSection() {
         )
         Text("Tap your name to change it", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
 
+        Panel { TogetherLock() }
+
         Panel {
             Row(Modifier.fillMaxWidth()) {
                 Stat("${history.filter { it.sending }.sumOf { it.count }}", "files sent", Modifier.weight(1f))
@@ -170,5 +180,48 @@ private fun Stat(value: String, label: String, modifier: Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, style = MaterialTheme.typography.titleLarge, maxLines = 1)
         Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** The master password that turns watch together on. */
+@Composable
+private fun TogetherLock() {
+    val context = LocalContext.current.applicationContext
+    val scope = rememberCoroutineScope()
+    var input by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Watch together", style = MaterialTheme.typography.titleMedium)
+        if (Together.unlocked) {
+            Text("Unlocked on this device", style = MaterialTheme.typography.bodySmall)
+            TextButton({ Together.lock(context); message = "" }) { Text("Lock") }
+        } else {
+            OutlinedTextField(
+                value = input,
+                onValueChange = { input = it; message = "" },
+                label = { Text("Password") },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (message.isNotEmpty()) Text(message, style = MaterialTheme.typography.bodySmall)
+            Button(
+                onClick = {
+                    busy = true
+                    message = ""
+                    scope.launch {
+                        when (Together.unlock(context, input)) {
+                            true -> input = ""
+                            false -> message = "Wrong password."
+                            null -> message = "Could not check. Check your connection."
+                        }
+                        busy = false
+                    }
+                },
+                enabled = input.isNotEmpty() && !busy,
+            ) { Text(if (busy) "Checking…" else "Unlock") }
+        }
     }
 }

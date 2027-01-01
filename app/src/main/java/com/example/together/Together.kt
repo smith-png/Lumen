@@ -1,11 +1,14 @@
 package com.example.together
 
+import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.example.BuildConfig
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
@@ -16,7 +19,46 @@ import kotlin.coroutines.resume
 
 /** Watch together state shared by the player, the library and join links. */
 object Together {
-    val available get() = BuildConfig.SUPABASE_URL.isNotBlank() && BuildConfig.SUPABASE_KEY.isNotBlank()
+    private val configured get() = BuildConfig.SUPABASE_URL.isNotBlank() && BuildConfig.SUPABASE_KEY.isNotBlank()
+    /** The master password, once accepted. Kept in its own file, which backups leave out. */
+    private var password by mutableStateOf("")
+    val unlocked get() = password.isNotEmpty()
+    val available get() = configured && unlocked
+
+    private fun prefs(context: Context) = context.getSharedPreferences("lumen_together", Context.MODE_PRIVATE)
+
+    fun load(context: Context) { password = prefs(context).getString("password", "").orEmpty() }
+
+    /** True if accepted, false if wrong, null if it could not be checked. */
+    suspend fun unlock(context: Context, pass: String): Boolean? {
+        val answer = rpc("check_watch_password", JSONObject().put("pass", pass)) ?: return null
+        if (answer != "true") return false
+        password = pass
+        prefs(context).edit().putString("password", pass).apply()
+        return true
+    }
+
+    fun lock(context: Context) {
+        leave()
+        startFor = null
+        joinWith = null
+        password = ""
+        prefs(context).edit().clear().apply()
+    }
+
+    /** "ok", "wrong" or "taken"; null if the server could not be reached. */
+    suspend fun createRoom(code: String): String? =
+        rpc("create_watch_room", JSONObject().put("pass", password).put("room_code", code))?.trim('"')
+
+    private suspend fun rpc(name: String, body: JSONObject): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            val request = Request.Builder().url(BuildConfig.SUPABASE_URL.trimEnd('/') + "/rest/v1/rpc/" + name)
+                .header("apikey", BuildConfig.SUPABASE_KEY)
+                .post(body.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+            OkHttpClient().newCall(request).execute().use { if (it.isSuccessful) it.body?.string()?.trim() else null }
+        }.getOrNull()
+    }
     var room by mutableStateOf<WatchRoom?>(null)
     var panel by mutableStateOf(false)
     /** Media id that should get a new room once it is playing. */
@@ -79,13 +121,17 @@ suspend fun peekRoom(code: String): RoomInfo? {
             suspendCancellableCoroutine { result ->
                 socket = client.newWebSocket(Request.Builder().url(Together.socketUrl()).build(), object : WebSocketListener() {
                     override fun onOpen(webSocket: WebSocket, response: Response) {
-                        val config = JSONObject().put("broadcast", JSONObject().put("self", false))
+                        val config = JSONObject().put("broadcast", JSONObject().put("self", false)).put("private", true)
                         webSocket.send(message("phx_join", JSONObject().put("config", config)))
                     }
                     override fun onMessage(webSocket: WebSocket, text: String) {
                         val m = JSONObject(text)
                         val payload = m.optJSONObject("payload") ?: return
                         if (m.optString("event") == "phx_reply") {
+                            if (payload.optString("status") != "ok") {
+                                if (result.isActive) result.resume(null)
+                                return
+                            }
                             val hello = JSONObject().put("from", UUID.randomUUID().toString())
                             webSocket.send(message("broadcast", JSONObject().put("type", "broadcast")
                                 .put("event", "hello").put("payload", hello)))

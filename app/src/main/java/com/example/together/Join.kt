@@ -50,6 +50,15 @@ private fun linkCode(text: String) = inLink.find(text)?.groupValues?.get(1)?.upp
 @Composable
 fun JoinHost(viewModel: LumenViewModel = viewModel()) {
     val code = Together.joinCode ?: return
+    if (!Together.unlocked) {
+        AlertDialog(
+            onDismissRequest = { Together.joinCode = null },
+            title = { Text("Watch together is locked") },
+            text = { Text("Enter the password in Settings, under Profile, then open the link again.") },
+            confirmButton = { TextButton({ Together.joinCode = null }) { Text("OK") } },
+        )
+        return
+    }
     val context = LocalContext.current
     val app = context.applicationContext
     val scope = rememberCoroutineScope()

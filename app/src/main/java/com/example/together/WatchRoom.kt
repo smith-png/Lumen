@@ -89,10 +89,11 @@ class WatchRoom(private val context: Context, private val player: Player, privat
         override fun run() {
             if (++n % 8 == 0) push("phoenix", "heartbeat", JSONObject())
             if (!matched) send("hello")
+            // Presence every 15 s and sync every 6 s, to save Realtime messages.
             if (matched || hostHash.isNotEmpty()) {
-                send("beat", JSONObject().put("name", name).put("joined", joined))
+                if (n % 5 == 0) beat()
                 prune()
-                if (host) sendState()
+                if (host && n % 2 == 0) sendState()
             }
             main.postDelayed(this, 3000)
         }
@@ -164,7 +165,7 @@ class WatchRoom(private val context: Context, private val player: Player, privat
     private fun connect() {
         socket = client.newWebSocket(Request.Builder().url(Together.socketUrl()).build(), object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) = post {
-                val config = JSONObject().put("broadcast", JSONObject().put("self", false))
+                val config = JSONObject().put("broadcast", JSONObject().put("self", false)).put("private", true)
                 push(topic, "phx_join", JSONObject().put("config", config))
             }
             override fun onMessage(webSocket: WebSocket, text: String) = post { receive(JSONObject(text)) }
@@ -189,6 +190,8 @@ class WatchRoom(private val context: Context, private val player: Player, privat
         body.put("from", me)
         push(topic, "broadcast", JSONObject().put("type", "broadcast").put("event", type).put("payload", body))
     }
+
+    private fun beat() = send("beat", JSONObject().put("name", name).put("joined", joined))
 
     private fun sendState(cmd: Boolean = false) {
         // Never pair the old file with the new video's position.
@@ -222,16 +225,17 @@ class WatchRoom(private val context: Context, private val player: Player, privat
         when (m.optString("event")) {
             "phx_reply" -> if (m.optString("topic") == topic) {
                 online = payload.optString("status") == "ok"
-                status = if (!online) "Could not join. Check the Supabase settings."
+                status = if (!online) "This room is closed or has expired."
                     else if (host) "Room open. Share the code." else if (matched) "Connected" else "Looking for the host…"
                 // After a reconnect, give everyone a fresh minute and resync.
                 members = members.mapValues { it.value.copy(seen = SystemClock.elapsedRealtime()) }
-                if (online && !host) send("hello")
+                if (online) { if (host) beat() else send("hello") }
             }
             "broadcast" -> {
                 val body = payload.optJSONObject("payload") ?: return
                 when (payload.optString("event")) {
-                    "hello" -> if (host) sendState()
+                    // Answer a newcomer at once, so the member list does not wait for the next beat.
+                    "hello" -> { if (matched) beat(); if (host) sendState() }
                     "state" -> apply(body)
                     "beat" -> {
                         val id = body.getString("from")
@@ -339,6 +343,7 @@ class WatchRoom(private val context: Context, private val player: Player, privat
                 return
             }
             matched = true
+            beat()
             needsOffset = !same
             exact = same
             hostHash = s.getString("hash")
