@@ -5,6 +5,7 @@ package com.example.together
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.detectTapGestures
 import android.content.Intent
 import android.os.SystemClock
 import androidx.compose.animation.*
@@ -276,6 +277,8 @@ fun WatchTogether(player: Player?, visible: Boolean) {
         }
 
         if (quick && r != null && !r.over) {
+            // A tap anywhere outside closes it, without reaching the player underneath.
+            Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { quick = false } })
             QuickReply(r, draft, { draft = it }, typing, { quick = false }) {
                 quick = false; Together.panel = true; chatTab = true
             }
@@ -323,6 +326,7 @@ private fun BoxScope.QuickReply(
             )
             FilledTonalIconButton(onClick = { send() }) { Icon(painterResource(R.drawable.ic_wt_send), "Send") }
             FilledTonalButton(onClick = openAll) { Text("All chat") }
+            FilledTonalIconButton(onClick = close) { Icon(painterResource(R.drawable.ic_wt_close), "Close") }
         }
     }
 }

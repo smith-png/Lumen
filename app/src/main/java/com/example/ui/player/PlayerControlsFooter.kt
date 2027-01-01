@@ -28,6 +28,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -53,6 +54,8 @@ internal fun PlayerControlsFooter(
     onReplay10: () -> Unit,
     onForward10: () -> Unit,
     modifier: Modifier = Modifier,
+    barOnly: Boolean = false,
+    seekChangeMs: Long = 0L,
 ) {
     Column(
         modifier = modifier
@@ -81,12 +84,15 @@ internal fun PlayerControlsFooter(
             }
         }
 
-        LumenSeekBar(
-            positionMs = positionMs(),
-            durationMs = durationMs,
-            onValueChange = onSeekChanged,
-            onValueChangeFinished = onSeekFinished,
-        )
+        Box(contentAlignment = Alignment.CenterStart) {
+            LumenSeekBar(
+                positionMs = positionMs(),
+                durationMs = durationMs,
+                onValueChange = onSeekChanged,
+                onValueChangeFinished = onSeekFinished,
+            )
+            if (barOnly) SeekPill(positionMs().toFloat() / durationMs.coerceAtLeast(1L), seekChangeMs)
+        }
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -106,6 +112,14 @@ internal fun PlayerControlsFooter(
 
         // Guests in a host-only room see progress, not buttons they cannot use.
         if (!com.example.together.Together.locked) {
+        // Still measured while only the bar shows, so the bar stays put; not drawn or tappable.
+        Column(
+            Modifier.layout { measurable, constraints ->
+                val placed = measurable.measure(constraints)
+                layout(placed.width, placed.height) { if (!barOnly) placed.place(0, 0) }
+            },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
         Spacer(modifier = Modifier.height(18.dp))
 
         PillGroup(
@@ -190,6 +204,7 @@ internal fun PlayerControlsFooter(
                     modifier = Modifier.size(30.dp),
                 )
             }
+        }
         }
         }
     }

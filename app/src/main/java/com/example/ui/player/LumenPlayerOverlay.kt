@@ -1035,13 +1035,7 @@ fun LumenPlayerOverlay(
                             )
                         }
 
-                        // Swipe-to-seek, hold-for-speed and zoom feedback
-                        SwipeSeekBar(
-                            seekPreviewMs ?: tapSeekMs,
-                            if (seekPreviewMs != null) seekStartMs else tapSeekStartMs,
-                            durationMs,
-                            Modifier.align(Alignment.BottomCenter),
-                        )
+                        // Hold-for-speed and zoom feedback
                         PlayPauseBadge(tapPlayNonce, tapPlayPaused, Modifier.align(Alignment.Center))
                         val gestureLabel = when {
                             isHoldingSpeed -> "${PlayerPrefs.holdSpeed}× speed"
@@ -1084,9 +1078,17 @@ fun LumenPlayerOverlay(
                                 .padding(horizontal = 28.dp),
                         )
 
-                        // Controls overlay
+                        // Controls overlay. While swiping or double-tapping, only its seek bar shows.
+                        val seekTarget = seekPreviewMs ?: tapSeekMs
+                        var barOnly by remember { mutableStateOf(false) }
+                        var seekChange by remember { mutableLongStateOf(0L) }
+                        // Held through the fade-out, so hidden buttons never flash back.
+                        if (controlsVisible || seekTarget != null) barOnly = seekTarget != null
+                        if (seekTarget != null) {
+                            seekChange = seekTarget - if (seekPreviewMs != null) seekStartMs else tapSeekStartMs
+                        }
                         AnimatedVisibility(
-                            visible = controlsVisible && !isControlsLocked && errorInfo == null && seekPreviewMs == null && tapSeekMs == null,
+                            visible = (controlsVisible || seekTarget != null) && !isControlsLocked && errorInfo == null,
                             enter = fadeIn(),
                             exit = fadeOut(),
                             modifier = Modifier.fillMaxSize(),
@@ -1097,62 +1099,66 @@ fun LumenPlayerOverlay(
                                     .systemBarsPadding()
                                     .displayCutoutPadding(),
                             ) {
-                                PlayerTopBar(
-                                    title = currentMediaItem.title,
-                                    subtitle = buildString {
-                                        append(currentMediaItem.bucketName)
-                                        if (currentMediaItem.formattedResolution.isNotEmpty()) {
-                                            append(" • ")
-                                            append(currentMediaItem.formattedResolution)
-                                        }
-                                    },
-                                    isVideo = true,
-                                    roomCount = com.example.together.Together.room?.let { it.members.size + 1 } ?: 0,
-                                    onTogether = if (com.example.together.Together.available) {
-                                        { com.example.together.Together.panel = !com.example.together.Together.panel }
-                                    } else null,
-                                    playbackSpeed = playbackSpeed,
-                                    subtitlesActive = !subtitlesDisabled && extractSelectableTracks(
-                                        currentTracks,
-                                        C.TRACK_TYPE_TEXT,
-                                    ).any { it.isSelected },
-                                    onMinimize = {
-                                        haptics.tick()
-                                        handleMinimize()
-                                    },
-                                    onLockControls = {
-                                        haptics.click()
-                                        isControlsLocked = true
-                                        controlsVisible = false
-                                        lockedHintTick++
-                                    },
-                                    onOpenOptions = { optionsOpen = true },
-                                    onOpenSpeed = {
-                                        haptics.tick()
-                                        interactionTick++
-                                        if (!com.example.together.Together.blocked()) activeSheet = ActivePlayerSheet.SPEED
-                                    },
-                                    onOpenAudioTracks = {
-                                        haptics.tick()
-                                        interactionTick++
-                                        activeSheet = ActivePlayerSheet.AUDIO_TRACKS
-                                    },
-                                    onOpenSubtitles = {
-                                        haptics.tick()
-                                        interactionTick++
-                                        activeSheet = ActivePlayerSheet.SUBTITLES
-                                    },
-                                    onClose = {
-                                        haptics.tick()
-                                        handleClose()
-                                    },
-                                    modifier = Modifier.align(Alignment.TopCenter),
-                                )
+                                if (!barOnly) {
+                                    PlayerTopBar(
+                                        title = currentMediaItem.title,
+                                        subtitle = buildString {
+                                            append(currentMediaItem.bucketName)
+                                            if (currentMediaItem.formattedResolution.isNotEmpty()) {
+                                                append(" • ")
+                                                append(currentMediaItem.formattedResolution)
+                                            }
+                                        },
+                                        isVideo = true,
+                                        roomCount = com.example.together.Together.room?.let { it.members.size + 1 } ?: 0,
+                                        onTogether = if (com.example.together.Together.available) {
+                                            { com.example.together.Together.panel = !com.example.together.Together.panel }
+                                        } else null,
+                                        playbackSpeed = playbackSpeed,
+                                        subtitlesActive = !subtitlesDisabled && extractSelectableTracks(
+                                            currentTracks,
+                                            C.TRACK_TYPE_TEXT,
+                                        ).any { it.isSelected },
+                                        onMinimize = {
+                                            haptics.tick()
+                                            handleMinimize()
+                                        },
+                                        onLockControls = {
+                                            haptics.click()
+                                            isControlsLocked = true
+                                            controlsVisible = false
+                                            lockedHintTick++
+                                        },
+                                        onOpenOptions = { optionsOpen = true },
+                                        onOpenSpeed = {
+                                            haptics.tick()
+                                            interactionTick++
+                                            if (!com.example.together.Together.blocked()) activeSheet = ActivePlayerSheet.SPEED
+                                        },
+                                        onOpenAudioTracks = {
+                                            haptics.tick()
+                                            interactionTick++
+                                            activeSheet = ActivePlayerSheet.AUDIO_TRACKS
+                                        },
+                                        onOpenSubtitles = {
+                                            haptics.tick()
+                                            interactionTick++
+                                            activeSheet = ActivePlayerSheet.SUBTITLES
+                                        },
+                                        onClose = {
+                                            haptics.tick()
+                                            handleClose()
+                                        },
+                                        modifier = Modifier.align(Alignment.TopCenter),
+                                    )
+                                }
 
                                 PlayerControlsFooter(
                                     isPlaying = isPlaying,
                                     isScrubbing = isScrubbing,
-                                    positionMs = { if (isScrubbing) scrubPositionMs else positionMs },
+                                    positionMs = { seekPreviewMs ?: tapSeekMs ?: if (isScrubbing) scrubPositionMs else positionMs },
+                                    barOnly = barOnly,
+                                    seekChangeMs = seekChange,
                                     durationMs = durationMs.coerceAtLeast(1L),
                                     hasPrevious = player?.hasPreviousMediaItem() == true,
                                     hasNext = player?.hasNextMediaItem() == true,
