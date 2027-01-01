@@ -31,7 +31,7 @@ import com.example.R
 import com.example.ui.theme.AccentStore
 import com.example.ui.theme.LumenCharcoal
 import com.example.ui.theme.LumenCream
-import com.example.ui.theme.DmSansFontFamily
+import com.example.ui.theme.SyneFontFamily
 
 /**
  * Brand surface & colorway variants defined in the LUMEN Brand & Interface Design Reference.
@@ -100,7 +100,7 @@ fun LumenEmblem(
 
 /**
  * Primary horizontal LUMEN brand lockup: geometric L emblem on the left, deliberate gap,
- * and lowercase wordmark set in DM Sans Medium, matching the splash.
+ * and lowercase wordmark set in Syne Medium, matching the splash.
  *
  * Clear space around the lockup defaults to the height of the emblem's inner triangle
  * (22 / 40 = 0.55x of emblem height) when [applyMinimumClearSpace] is enabled.
@@ -157,7 +157,7 @@ fun LumenLogoLockup(
             if (showEmblem) Spacer(modifier = Modifier.width(gap))
             Text(
                 text = "lumen",
-                fontFamily = DmSansFontFamily,
+                fontFamily = SyneFontFamily,
                 fontWeight = wordmarkWeight,
                 fontSize = wordmarkSizeSp,
                 lineHeight = wordmarkSizeSp,

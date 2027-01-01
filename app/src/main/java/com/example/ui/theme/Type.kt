@@ -8,6 +8,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.R
 
+// Branding only: the wordmark and splash.
+val SyneFontFamily = FontFamily(
+    Font(R.font.syne_medium, FontWeight.Medium),
+    Font(R.font.syne_extrabold, FontWeight.ExtraBold),
+)
+
 // Titles and headings.
 val DmSansFontFamily = FontFamily(
     Font(R.font.dm_sans_medium, FontWeight.Medium),

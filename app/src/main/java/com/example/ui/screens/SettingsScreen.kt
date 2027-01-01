@@ -508,7 +508,7 @@ private fun AboutSection() {
         "Licences",
         "Phosphor icons (MIT)\nFFmpeg (LGPL), via io.put:media3-ffmpeg-decoder\n" +
             "AndroidX, Media3, Coil, Haze and ZXing (Apache 2.0)\n" +
-            "DM Sans, Manrope and Big Shoulders fonts (OFL)\n" +
+            "DM Sans, Manrope, Syne and Big Shoulders fonts (OFL)\n" +
             "Lottie (Apache 2.0)",
     )
 }
