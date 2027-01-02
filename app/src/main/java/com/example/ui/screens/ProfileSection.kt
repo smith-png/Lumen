@@ -183,6 +183,7 @@ private fun Stat(value: String, label: String, modifier: Modifier) {
 private fun TogetherLock() {
     val context = LocalContext.current.applicationContext
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        com.example.together.ServerPicker()
         if (Together.unlocked) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

@@ -59,7 +59,7 @@ fun JoinHost(viewModel: LumenViewModel = viewModel()) {
     if (!Together.unlocked) {
         PasswordDialog(
             if (code.length == 6) "Join room $code" else "Join a room",
-            "Enter the password and you’ll go straight in.",
+            "Enter the password for ${Together.current.label} and you’ll go straight in.",
             "Unlock and join",
         ) { Together.joinCode = null }
         return
@@ -79,7 +79,7 @@ fun JoinHost(viewModel: LumenViewModel = viewModel()) {
 
     fun watch(video: VideoItem) {
         // Already in this room: the host changed videos, so switch without leaving.
-        val current = Together.room?.takeIf { !it.over && it.code == input }
+        val current = Together.room?.takeIf { !it.over && it.code == input && it.server == Together.current }
         if (current == null) {
             Together.leave()
             Together.joinWith = video.id.toString() to input
@@ -108,7 +108,7 @@ fun JoinHost(viewModel: LumenViewModel = viewModel()) {
                         .firstOrNull { fileId(app, it.contentUri, it.durationMs)?.hash == found.file.hash }
                 }
                 message = ""
-                if (match != null && Together.room?.let { !it.over && it.code == wanted } == true) {
+                if (match != null && Together.room?.let { !it.over && it.code == wanted && it.server == Together.current } == true) {
                     watch(match)
                 } else {
                     room = found
@@ -124,8 +124,21 @@ fun JoinHost(viewModel: LumenViewModel = viewModel()) {
     }
 
     fun type(value: String) {
-        val next = linkCode(value) ?: value.filter { it.isLetterOrDigit() }.uppercase().take(6)
-        if (next == input || busy) return
+        val linked = linkCode(value)
+        val next = linked ?: value.filter { it.isLetterOrDigit() }.uppercase().take(6)
+        if (busy) return
+        if (linked != null) {
+            val before = Together.current
+            if (!Together.useLink(value)) { message = "This room link is broken."; return }
+            if (before != Together.current) {
+                // Reopens for the link's server, asking for its password if needed.
+                input = next
+                Together.joinCode = next
+                if (next == code) find()
+                return
+            }
+        }
+        if (next == input) return
         input = next
         message = ""
         room = null
@@ -154,7 +167,7 @@ fun JoinHost(viewModel: LumenViewModel = viewModel()) {
                             val scanned = linkCode(text)
                             if (scanned != null) {
                                 scanning = false
-                                if (scanned == input) find() else type(scanned)
+                                if (scanned == input && Server.fromLink(text) == Together.current) find() else type(text)
                             }
                             scanned != null
                         },
@@ -174,9 +187,10 @@ fun JoinHost(viewModel: LumenViewModel = viewModel()) {
                     }, tall, enabled = !busy) { Text("Scan QR") }
                     FilledTonalButton({
                         val text = clipboard.getText()?.text.orEmpty().trim()
-                        val pasted = linkCode(text) ?: text.takeIf { bare.matches(it) }
+                        val pasted = linkCode(text) ?: text.takeIf { bare.matches(it) }?.uppercase()
                         if (pasted == null) message = "No room link on the clipboard."
-                        else if (pasted.uppercase() == input) find() else type(pasted)
+                        else if (pasted == input && (linkCode(text) == null || Server.fromLink(text) == Together.current)) find()
+                        else type(text)
                     }, tall, enabled = !busy) { Text("Paste link") }
                     TextButton({ Together.joinCode = null }, Modifier.align(Alignment.End)) { Text("Cancel") }
                 } else {

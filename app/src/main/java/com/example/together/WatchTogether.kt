@@ -86,6 +86,11 @@ fun WatchTogether(player: Player?, visible: Boolean) {
         if (id == null || duration <= 0) { error = "Could not read this video."; return }
         if (host) {
             if (creating) return
+            Together.useChosen()
+            if (!Together.chosenUnlocked) {
+                android.widget.Toast.makeText(context.applicationContext, "Unlock your server in Settings, under Profile.", android.widget.Toast.LENGTH_LONG).show()
+                return
+            }
             creating = true
             val answer = Together.createRoom(code, ShareName.get(context))
             creating = false
@@ -266,7 +271,7 @@ fun WatchTogether(player: Player?, visible: Boolean) {
                         r == null -> {
                             Text("Each person plays their own copy of the video.")
                             Button(onClick = { scope.launch { enter(Together.newCode(), true) } }, Modifier.fillMaxWidth()) { Text("Start a room") }
-                            OutlinedButton(onClick = { Together.panel = false; Together.joinCode = "" }, Modifier.fillMaxWidth()) { Text("Join with a code") }
+                            OutlinedButton(onClick = { Together.panel = false; Together.askCode() }, Modifier.fillMaxWidth()) { Text("Join with a code") }
                             if (error.isNotEmpty()) Text(error)
                         }
                         chatTab && !r.over -> Chat(r, draft, { draft = it }, docked)
@@ -379,7 +384,7 @@ private fun RoomTab(r: WatchRoom) {
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(r.status, style = MaterialTheme.typography.bodySmall)
         if (!r.over) {
-            val link = Together.link(r.code)
+            val link = Together.link(r.code, r.server)
             val accent = MaterialTheme.colorScheme.primary.toArgb()
             val qr = remember(link, accent) { qrBitmap(link, accent).asImageBitmap() }
             Surface(shape = RoundedCornerShape(28.dp), color = Color(qrPaper(accent)), modifier = Modifier.fillMaxWidth()) {

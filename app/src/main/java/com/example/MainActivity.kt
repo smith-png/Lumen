@@ -32,7 +32,7 @@ class MainActivity : ComponentActivity() {
         val link = intent.data
         if (link?.scheme == "https") {
             val room = link.getQueryParameter("room").orEmpty().uppercase()
-            if (room.length == 6) com.example.together.Together.joinCode = room
+            if (room.length == 6 && com.example.together.Together.useLink(link.toString())) com.example.together.Together.joinCode = room
             return
         }
         val knownId = intent.getLongExtra("media_id", 0L)

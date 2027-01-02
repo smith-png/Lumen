@@ -100,7 +100,7 @@ internal fun AppMenu(
                     MenuRow(com.example.update.UpdateIcon, "Update",
                         status = com.example.update.updateStatus(com.example.update.Updater.state)) { close { update = true } }
                     if (com.example.together.Together.available) {
-                        MenuRow(Ph.UsersThree, "Join room") { close { com.example.together.Together.joinCode = "" } }
+                        MenuRow(Ph.UsersThree, "Join room") { close { com.example.together.Together.askCode() } }
                     }
                     MenuRow(Ph.GearSix, "Settings") { close { onOpenSettings(SettingsPage.ROOT) } }
                     MenuRow(Ph.Info, "About") { close { onOpenSettings(SettingsPage.ABOUT) } }

@@ -3,9 +3,9 @@ package com.example.together
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.example.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -19,61 +19,106 @@ import kotlin.coroutines.resume
 
 /** Watch together state shared by the player, the library and join links. */
 object Together {
-    private val configured get() = BuildConfig.SUPABASE_URL.isNotBlank() && BuildConfig.SUPABASE_KEY.isNotBlank()
-    /** The master password, once accepted. Kept in its own file, which backups leave out. */
-    private var password by mutableStateOf("")
-    val unlocked get() = password.isNotEmpty()
-    val available get() = configured && unlocked
+    /** The server picked in Settings, used to host and to join by code. */
+    var chosen by mutableStateOf(Server.DEFAULT)
+        private set
+    /** The server in use now. A room link can point it elsewhere without changing [chosen]. */
+    var current by mutableStateOf(Server.DEFAULT)
+        private set
+    /** Accepted passwords, one per server. Kept in their own file, which backups leave out. */
+    private val passwords = mutableStateMapOf<String, String>()
+
+    private fun slot(server: Server) = if (server.ref.isEmpty()) "password" else "password:${server.ref}"
+    private fun passwordFor(server: Server) = passwords[slot(server)].orEmpty()
+    private fun ready(server: Server) = server.url.isNotBlank() && passwordFor(server).isNotEmpty()
+
+    val unlocked get() = passwordFor(current).isNotEmpty()
+    val chosenUnlocked get() = passwordFor(chosen).isNotEmpty()
+    val available get() = ready(chosen) || ready(current)
 
     private fun prefs(context: Context) = context.getSharedPreferences("lumen_together", Context.MODE_PRIVATE)
 
-    fun load(context: Context) { password = prefs(context).getString("password", "").orEmpty() }
+    fun load(context: Context) {
+        val saved = prefs(context)
+        saved.all.forEach { (name, value) -> if (name.startsWith("password") && value is String) passwords[name] = value }
+        chosen = Server.of(saved.getString("ref", "").orEmpty(), saved.getString("key", "").orEmpty()) ?: Server.DEFAULT
+        current = chosen
+    }
 
-    /** True if accepted, false if wrong, null if it could not be checked. */
-    suspend fun unlock(context: Context, pass: String): Boolean? {
-        val answer = rpc("check_watch_password", JSONObject().put("pass", pass)) ?: return null
-        if (answer != "true") return false
-        password = pass
-        prefs(context).edit().putString("password", pass).apply()
+    fun choose(context: Context, server: Server) {
+        if (server != chosen) leave()
+        chosen = server
+        current = server
+        prefs(context).edit().putString("ref", server.ref).putString("key", server.key).apply()
+    }
+
+    fun useChosen() { current = chosen }
+
+    /** Opens the join dialog to type a code on the chosen server. */
+    fun askCode() {
+        useChosen()
+        joinCode = ""
+    }
+
+    /** Switches to the server a link names. False if the link is broken. */
+    fun useLink(link: String): Boolean {
+        current = Server.fromLink(link) ?: return false
         return true
     }
 
+    /** True if the server answers and has the setup SQL. */
+    suspend fun test(server: Server): Boolean =
+        rpc(server, "check_watch_password", JSONObject().put("pass", "")) == "false"
+
+    /** True if accepted, false if wrong, null if it could not be checked. */
+    suspend fun unlock(context: Context, pass: String): Boolean? {
+        val server = current
+        val answer = rpc(server, "check_watch_password", JSONObject().put("pass", pass)) ?: return null
+        if (answer != "true") return false
+        passwords[slot(server)] = pass
+        prefs(context).edit().putString(slot(server), pass).apply()
+        return true
+    }
+
+    /** Forgets the password of the server in use. */
     fun lock(context: Context) {
         leave()
         startFor = null
         joinWith = null
-        password = ""
-        prefs(context).edit().clear().apply()
+        passwords.remove(slot(current))
+        prefs(context).edit().remove(slot(current)).apply()
     }
 
     /** "ok", "wrong" or "taken"; null if the server could not be reached. Also logs the room. */
-    suspend fun createRoom(code: String, creator: String): String? =
-        rpc("create_watch_room", JSONObject().put("pass", password).put("room_code", code).put("creator", creator))
-            ?.trim('"')
+    suspend fun createRoom(code: String, creator: String): String? {
+        val server = current
+        val body = JSONObject().put("pass", passwordFor(server)).put("room_code", code).put("creator", creator)
+        return rpc(server, "create_watch_room", body)?.trim('"')
+    }
 
     /** Keeps the log entry marked active. */
-    fun touchRoom(code: String) = report("touch_watch_room", code)
+    fun touchRoom(server: Server, code: String) = report(server, "touch_watch_room", code)
 
-    fun endRoom(code: String) = report("end_watch_room", code)
+    fun endRoom(server: Server, code: String) = report(server, "end_watch_room", code)
 
-    private fun request(name: String, body: JSONObject) =
-        Request.Builder().url(BuildConfig.SUPABASE_URL.trimEnd('/') + "/rest/v1/rpc/" + name)
-            .header("apikey", BuildConfig.SUPABASE_KEY)
+    private fun request(server: Server, name: String, body: JSONObject) =
+        Request.Builder().url(server.url + "/rest/v1/rpc/" + name)
+            .header("apikey", server.key)
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()
 
     /** Fire and forget: a failure never affects the room. */
-    private fun report(name: String, code: String) {
-        val body = JSONObject().put("pass", password).put("room_code", code)
-        OkHttpClient().newCall(request(name, body)).enqueue(object : Callback {
+    private fun report(server: Server, name: String, code: String) {
+        val body = JSONObject().put("pass", passwordFor(server)).put("room_code", code)
+        OkHttpClient().newCall(request(server, name, body)).enqueue(object : Callback {
             override fun onFailure(call: Call, e: java.io.IOException) = Unit
             override fun onResponse(call: Call, response: Response) = response.close()
         })
     }
 
-    private suspend fun rpc(name: String, body: JSONObject): String? = withContext(Dispatchers.IO) {
+    private suspend fun rpc(server: Server, name: String, body: JSONObject): String? = withContext(Dispatchers.IO) {
         runCatching {
-            OkHttpClient().newCall(request(name, body)).execute()
+            OkHttpClient().newCall(request(server, name, body)).execute()
                 .use { if (it.isSuccessful) it.body?.string()?.trim() else null }
         }.getOrNull()
     }
@@ -111,9 +156,10 @@ object Together {
     }
 
     fun newCode() = (1..6).map { "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".random() }.joinToString("")
-    fun link(code: String) = "https://lumen-web-zeta.vercel.app/watch/?room=$code"
-    internal fun socketUrl() = BuildConfig.SUPABASE_URL.trimEnd('/') +
-        "/realtime/v1/websocket?vsn=1.0.0&apikey=" + BuildConfig.SUPABASE_KEY
+    fun link(code: String, server: Server) = "https://lumen-web-zeta.vercel.app/watch/?room=$code" +
+        if (server.ref.isEmpty()) "" else "#ref=${server.ref}&key=${server.key}"
+    internal fun socketUrl(server: Server) =
+        server.url + "/realtime/v1/websocket?vsn=1.0.0&apikey=" + server.key
 }
 
 /** What a room's host shows before anyone joins. */
@@ -129,7 +175,7 @@ suspend fun peekRoom(code: String): RoomInfo? {
     try {
         return withTimeoutOrNull(8000) {
             suspendCancellableCoroutine { result ->
-                socket = client.newWebSocket(Request.Builder().url(Together.socketUrl()).build(), object : WebSocketListener() {
+                socket = client.newWebSocket(Request.Builder().url(Together.socketUrl(Together.current)).build(), object : WebSocketListener() {
                     override fun onOpen(webSocket: WebSocket, response: Response) {
                         val config = JSONObject().put("broadcast", JSONObject().put("self", false)).put("private", true)
                         webSocket.send(message("phx_join", JSONObject().put("config", config)))

@@ -41,6 +41,8 @@ data class ChatMessage(val id: Int, val name: String, val text: String, val mine
 
 /** One watch together room. All methods run on the main thread. */
 class WatchRoom(private val context: Context, private val player: Player, private var file: FileId, val code: String, startsAsHost: Boolean, private val name: String) {
+    /** Fixed for the room's life, even if another link is opened meanwhile. */
+    val server = Together.current
     data class Member(val id: String, val name: String, val joined: Long, val seen: Long)
     var host by mutableStateOf(startsAsHost); private set
     var hostOnly by mutableStateOf(false); private set
@@ -89,7 +91,7 @@ class WatchRoom(private val context: Context, private val player: Player, privat
         override fun run() {
             if (++n % 8 == 0) push("phoenix", "heartbeat", JSONObject())
             if (!matched) send("hello")
-            if (host && n % 100 == 0) Together.touchRoom(code)
+            if (host && n % 100 == 0) Together.touchRoom(server, code)
             // Presence every 15 s and sync every 6 s, to save Realtime messages.
             if (matched || hostHash.isNotEmpty()) {
                 if (n % 5 == 0) beat()
@@ -164,7 +166,7 @@ class WatchRoom(private val context: Context, private val player: Player, privat
     }
 
     private fun connect() {
-        socket = client.newWebSocket(Request.Builder().url(Together.socketUrl()).build(), object : WebSocketListener() {
+        socket = client.newWebSocket(Request.Builder().url(Together.socketUrl(server)).build(), object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) = post {
                 val config = JSONObject().put("broadcast", JSONObject().put("self", false)).put("private", true)
                 push(topic, "phx_join", JSONObject().put("config", config))
@@ -301,7 +303,7 @@ class WatchRoom(private val context: Context, private val player: Player, privat
         if (!host) return
         send("kick", JSONObject().put("target", id)); members = members - id
     }
-    fun end() { if (host) { send("end"); Together.endRoom(code); finish("Room ended.") } }
+    fun end() { if (host) { send("end"); Together.endRoom(server, code); finish("Room ended.") } }
     private fun finish(why: String) { close(false); over = true; status = why }
 
     private fun apply(s: JSONObject) {
@@ -377,7 +379,7 @@ class WatchRoom(private val context: Context, private val player: Player, privat
         if (announce) {
             send("bye")
             // A host leaving an empty room ends it.
-            if (host && members.isEmpty()) Together.endRoom(code)
+            if (host && members.isEmpty()) Together.endRoom(server, code)
         }
         closed = true
         main.removeCallbacksAndMessages(null)

@@ -201,7 +201,7 @@ private fun SettingsPill(onOpenSettings: (SettingsPage) -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (tablet) {
             if (com.example.together.Together.available) {
-                RailPill(Ph.UsersThree, "Join room", false, "join_room_button") { com.example.together.Together.joinCode = "" }
+                RailPill(Ph.UsersThree, "Join room", false, "join_room_button") { com.example.together.Together.askCode() }
             }
             val waiting = com.example.update.updateStatus(com.example.update.Updater.state) != null
             RailPill(com.example.update.UpdateIcon, "Update", waiting, "update_button") { update = true }
