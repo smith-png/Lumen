@@ -95,10 +95,10 @@ internal fun accessList(c: Context): List<Access> = buildList {
     }
     if (Build.VERSION.SDK_INT >= 29) {
         val nearby = com.example.share.sharePermissions(camera = false).all { has(c, it) }
-        add(Access("Nearby devices", "Nearby Share", nearby) {
+        add(Access("Nearby devices", "Blink", nearby) {
             openSettings(c, Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
         })
-        add(Access("Camera", "Scan a Nearby Share code", has(c, Manifest.permission.CAMERA)) {
+        add(Access("Camera", "Scan a Blink code", has(c, Manifest.permission.CAMERA)) {
             openSettings(c, Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
         })
     }

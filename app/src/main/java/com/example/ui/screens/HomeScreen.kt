@@ -38,7 +38,7 @@ internal enum class HomeModule(val title: String, val detail: String) {
     MEDIA("Media Player", "Videos and music"),
     TIMERS("Timers", "Pomodoro, timer, clock"),
     GAMES("Games", "2048 and cube"),
-    SHARE("Nearby Share", "Send files to nearby devices"),
+    SHARE("Blink", "Send files to nearby devices"),
     WELLBEING("Wellbeing", "How you use Lumen");
 
     companion object {

@@ -13,7 +13,7 @@
 
 ## Features
 
-The welcome screen opens Media Player, Timers, Games, Nearby Share and Wellbeing. You can switch between them from the menu or set one to open at launch.
+The welcome screen opens Media Player, Timers, Games, Blink and Wellbeing. You can switch between them from the menu or set one to open at launch.
 
 ### Media Player
 

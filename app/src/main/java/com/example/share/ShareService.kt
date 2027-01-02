@@ -80,7 +80,7 @@ class ShareService : Service() {
         stop()
         ShareState.session = Session(phase = if (sending) Phase.CONNECTING else Phase.STARTING, sending = sending)
         getSystemService(NotificationManager::class.java).apply {
-            createNotificationChannel(NotificationChannel(CHANNEL, "Nearby Share", NotificationManager.IMPORTANCE_LOW))
+            createNotificationChannel(NotificationChannel(CHANNEL, "Blink", NotificationManager.IMPORTANCE_LOW))
             // Separate channels, so a request pops up while ongoing progress stays quiet.
             createNotificationChannel(
                 NotificationChannel(ASK_CHANNEL, "Incoming files", NotificationManager.IMPORTANCE_HIGH),
@@ -272,7 +272,7 @@ class ShareService : Service() {
         val percent = if (session.total > 0) (session.moved * 100 / session.total).toInt() else 0
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(com.example.R.drawable.ic_notification)
-            .setContentTitle("Nearby Share")
+            .setContentTitle("Blink")
             .setContentText(text)
             .setContentIntent(page())
             .setOngoing(true)

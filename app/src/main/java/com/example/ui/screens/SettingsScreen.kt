@@ -491,7 +491,7 @@ private fun AboutSection() {
         "Media Player: videos, music, playlists and subtitles\n" +
             "Timers: clock, Pomodoro, timers and alarms\n" +
             "Games: 2048 and cube\n" +
-            "Nearby Share: send files between devices\n" +
+            "Blink: send files between devices\n" +
             "Wellbeing: how you use Lumen",
     )
     AboutCard(

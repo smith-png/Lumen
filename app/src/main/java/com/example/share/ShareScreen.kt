@@ -145,7 +145,7 @@ internal fun ShareScreen(onBack: () -> Unit) {
         session.phase == Phase.TRANSFER && session.sending -> "Sending to ${session.peer}"
         session.phase == Phase.TRANSFER -> "Receiving from ${session.peer}"
         session.phase == Phase.DONE -> "All done"
-        else -> "Nearby Share"
+        else -> "Blink"
     }
 
     val wifi = remember { context.applicationContext.getSystemService(android.net.wifi.WifiManager::class.java) }
@@ -364,7 +364,7 @@ internal fun ShareScreen(onBack: () -> Unit) {
             }, right = {
                 session.received.forEach { OpenCard(context, it) }
                 if (session.received.isEmpty()) session.offered.forEach { (name, bytes) -> FileRow(name, size(context, bytes)) }
-            }, foot = { Main("Back to Nearby Share") { ShareState.session = Session() } })
+            }, foot = { Main("Back to Blink") { ShareState.session = Session() } })
 
             session.phase == Phase.FAILED -> Panes(wide, area, left = {
                 Icon(Ph.WarningCircle, null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.error)
@@ -394,7 +394,7 @@ internal fun ShareScreen(onBack: () -> Unit) {
             }, foot = { Quiet("Cancel") { ShareService.cancel(context) } })
         }
         if (refused && session.phase == Phase.IDLE) {
-                Text("Nearby Share needs those permissions", color = MaterialTheme.colorScheme.error)
+                Text("Blink needs those permissions", color = MaterialTheme.colorScheme.error)
                 Quiet("Open app settings") {
                     context.startActivity(
                         Intent(
