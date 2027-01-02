@@ -78,6 +78,7 @@ enum class SettingsPage(val title: String, val summary: String = "", val group: 
     GESTURES("Gestures", "Swipe, pinch, hold", "Media player"),
     SUBTITLES("Captions", "Language and style", "Media player"),
     AUDIO("Audio", "Background audio, effects", "Media player"),
+    TOGETHER("Watch together", "Server and password", "Media player"),
     POMODORO("Pomodoro", "Lengths and auto-start", "Time"),
     TIMER("Timer", "Presets", "Time"),
     CLOCK("Clock", "Format, style, scene", "Time"),
@@ -137,6 +138,7 @@ fun SettingsScreen(
                             })
                             SettingsPage.PROFILE -> ProfileSection()
                             SettingsPage.PERMISSIONS -> PermissionSection()
+                            SettingsPage.TOGETHER -> Box(Modifier.padding(16.dp)) { TogetherLock() }
                             SettingsPage.PLAYBACK -> PlaybackSection()
                             SettingsPage.GESTURES -> GestureSection()
                             SettingsPage.POMODORO -> PomodoroSection()
@@ -251,6 +253,7 @@ private fun FolderPill(folder: SettingsPage, modifier: Modifier, onClick: () -> 
     val icon = when (folder) {
         SettingsPage.PROFILE -> Ph.UserCircle
         SettingsPage.PERMISSIONS -> Ph.ShieldCheck
+        SettingsPage.TOGETHER -> Ph.UsersThree
         SettingsPage.PLAYBACK -> Ph.PlayFill
         SettingsPage.GESTURES -> Ph.HandTap
         SettingsPage.POMODORO -> Ph.Timer

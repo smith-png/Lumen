@@ -94,7 +94,6 @@ internal fun ProfileSection() {
         )
         Text("Tap your name to change it", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
 
-        Panel { TogetherLock() }
 
         Panel {
             Row(Modifier.fillMaxWidth()) {
@@ -180,7 +179,7 @@ private fun Stat(value: String, label: String, modifier: Modifier) {
 
 /** The master password that turns watch together on. */
 @Composable
-private fun TogetherLock() {
+internal fun TogetherLock() {
     val context = LocalContext.current.applicationContext
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         com.example.together.ServerPicker()

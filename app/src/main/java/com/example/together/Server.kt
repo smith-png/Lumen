@@ -67,6 +67,10 @@ internal fun ServerPicker() {
             FilterChip(!own, { own = false; message = ""; Together.choose(context, Server.DEFAULT) }, { Text("Lumen default") })
             FilterChip(own, { own = true }, { Text("My Supabase") })
         }
+        val uri = androidx.compose.ui.platform.LocalUriHandler.current
+        androidx.compose.material3.TextButton({ runCatching { uri.openUri("https://lumen-web-zeta.vercel.app/setup/") } }) {
+            Text("How to set up your own Supabase")
+        }
         if (own) {
             OutlinedTextField(
                 url, { url = it; message = "" }, Modifier.fillMaxWidth(), singleLine = true,
