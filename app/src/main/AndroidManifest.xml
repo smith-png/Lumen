@@ -151,6 +151,20 @@
         </activity-alias>
 
         <activity
+            android:name=".share.ShareReceiveActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="Share with Lumen"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter android:label="Share with Lumen">
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+
+        <activity
             android:name=".share.ShareActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
             android:exported="false"
